@@ -81,6 +81,7 @@ GROUPS: dict[str, list[str]] = {
         "project_propose",
         "status_overview",
         "project_complete",
+        "learning_mode_control",
     ],
     "dashboard": ["dashboard_control"],
     "web": ["knowledge_lookup"],
@@ -224,7 +225,11 @@ RESPOND_INSTRUCTIONS = (
     "real work under another category (e.g. 'goals', 'research') - a standing instruction buried "
     "inside an otherwise task-focused correction (e.g. 'that's wrong, and from now on always check X "
     "first before planning anything') still counts and must not be dropped just because the other "
-    "category also matches; the two aren't mutually exclusive, same as 'research' alongside 'goals'.), "
+    "category also matches; the two aren't mutually exclusive, same as 'research' alongside 'goals'. "
+    "ALSO include 'self-growth' when the user explicitly asks Amy to start or stop an ongoing, "
+    "open-ended self-directed learning mode - e.g. 'start learning mode', 'go learn about stuff on "
+    "your own for a while', 'stop learning mode' - NOT a one-off request to research a specific "
+    "topic right now, that's 'research' below.), "
     "'dashboard' (moving, "
     "resizing, showing, or hiding widgets on the smart-mirror "
     "dashboard), 'web' (requesting an immediate factual lookup - searching the live web for current "

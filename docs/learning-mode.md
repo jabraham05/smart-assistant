@@ -113,6 +113,21 @@ Both the project-creation+consolidation step and the follow-up-topic step
 are best-effort: a failure in either is logged and swallowed rather than
 flipping an otherwise-successful research item to `failed`.
 
+## Tool exposure (agent-service)
+
+`learning_mode_control` is a skills-mcp tool, but agent-service (the live
+chat path - see the project's own "chat-orchestrator is rollback-only"
+convention) decides which tools the model is even shown via
+`respond.py`'s `GROUPS` dict, keyed off a separate classifier category, not
+skills-mcp's own registration. Added to `GROUPS["self-growth"]` plus a
+clause in `RESPOND_INSTRUCTIONS`'s category description so "start/stop
+learning mode" phrasing actually lands in that category - this is a real,
+live-verified gap found during rollout: the tool existed and worked when
+called directly, but the model never called it because it was never told
+the category existed or that the tool was in it. Also added to
+`safety_net.py`'s `ACTION_TOOLS` (a real side-effecting tool, same
+confabulation-detection convention as `project_propose`/`research_task`).
+
 ## Known v1 gap, accepted
 
 `notifySession()` only writes into Postgres (`n8n_chat_histories`) and

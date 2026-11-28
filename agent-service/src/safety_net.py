@@ -33,6 +33,7 @@ ACTION_TOOLS = [
     # slipped past confabulation detection entirely.
     "task_context_manage",
     "project_complete",
+    "learning_mode_control",
 ]
 
 _CLAIMS_COMPLETED_ACTION = re.compile(
