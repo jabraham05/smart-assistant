@@ -135,6 +135,19 @@ a topic connected to a real goal when one plausibly exists, best-effort
 (an unreachable event-bus just loses this one grounding signal for that
 tick, doesn't block seeding).
 
+**Same session, a second real gap**: with an active exam-prep goal, every
+tick's seed attempt independently re-derived "how to study for the exam"
+from the goal and got rejected as already-covered (a real document already
+existed from researching that exact goal earlier) - the model has no
+memory of its own prior attempt within a single call, so it kept circling
+back to the same obvious angle instead of trying something different.
+`proposeSeedTopic` now retries internally (`MAX_SEED_ATTEMPTS = 4`),
+verifying novelty itself via `checkKnowledge` before returning, and feeding
+each round's rejected topics back into the next attempt's prompt as "don't
+repeat these." One call now either returns something genuinely new or
+gives up for this tick, instead of wasting a full tick cycle finding out
+one already-covered topic at a time.
+
 ## Real-time narration
 
 Unlike the plain idle/overnight drain path (one summary at the very end,

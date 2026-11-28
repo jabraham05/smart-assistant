@@ -1,6 +1,7 @@
 import type { Config } from "../config.js";
 import * as db from "../db.js";
 import { ollamaChat, parseJsonContent } from "../ollama.js";
+import { checkKnowledge } from "./research.js";
 
 // 2026-11-28, user feedback after live testing: the first two autonomous
 // picks (synthetic biology, then neuromorphic computing chip specs) were
@@ -77,6 +78,16 @@ already researched recently, suggest exactly one new, specific, concrete topic w
 one that connects to a listed goal if a sensible connection exists. Must be genuinely different from what's already
 listed, not a close variation. Respond with exactly one JSON object: {"topic": string}.`;
 
+// Real gap found via live testing (2026-11-28): with an exam-prep goal
+// active, every single attempt independently re-derived "how to study for
+// the exam" from the goal and got rejected by checkKnowledge as already
+// covered (a real document already existed from an earlier research run
+// on that exact goal) - the model has no memory of its own prior attempt
+// within a single call, so it kept circling back to the same obvious
+// angle instead of trying something genuinely different. Each tick before
+// this fix wasted a full tick cycle finding that out one topic at a time.
+const MAX_SEED_ATTEMPTS = 4;
+
 // Used only when the queue is empty at tick time (drainQueue's own
 // branching only fires after a completed item, so an otherwise-idle queue
 // would stall the mode entirely without this). Grounded on the user's
@@ -84,10 +95,14 @@ listed, not a close variation. Respond with exactly one JSON object: {"topic": s
 // existing signal for "what's actually useful to this specific person")
 // and recent entities so it doesn't propose the same thing tick to tick.
 // `focus` is the user's optional topical steering (learning_mode_state.focus).
+// Verifies novelty itself (checkKnowledge) before returning, retrying with
+// the rejected attempts fed back as "don't suggest these again" context -
+// so one call either returns something genuinely new or gives up, rather
+// than handing back something the caller's own enqueueTopic will just
+// reject anyway, one tick at a time.
 export async function proposeSeedTopic(config: Config, focus?: string): Promise<string | undefined> {
   const recent = await db.listEntities(config, "project");
   const recentTitles = recent.slice(0, 10).map((e) => e.name);
-  const recentText = recentTitles.length ? recentTitles.join("\n") : "(nothing researched yet)";
 
   let goalsText = "(none)";
   try {
@@ -106,20 +121,41 @@ export async function proposeSeedTopic(config: Config, focus?: string): Promise<
     ? SEED_SYSTEM_PROMPT_FOCUSED.replace("{{FOCUS}}", focus)
     : SEED_SYSTEM_PROMPT_UNFOCUSED;
 
-  const { message } = await ollamaChat(config.ollamaHost, {
-    model: config.researchModel,
-    messages: [
-      { role: "system", content: systemPrompt },
-      { role: "user", content: `User's current goals:\n${goalsText}\n\nAlready researched recently:\n${recentText}` },
-    ],
-    format: {
-      type: "object",
-      properties: { topic: { type: "string" } },
-      required: ["topic"],
-    },
-  });
+  const rejected: string[] = [];
+  for (let attempt = 0; attempt < MAX_SEED_ATTEMPTS; attempt++) {
+    const alreadyListed = [...recentTitles, ...rejected];
+    const recentText = alreadyListed.length ? alreadyListed.join("\n") : "(nothing researched yet)";
+    const rejectedNote = rejected.length
+      ? `\n\nAlready tried and found to be already-covered this round, do NOT repeat or closely vary these: ${rejected.join("; ")}`
+      : "";
 
-  const parsed = parseJsonContent<{ topic: unknown }>(message.content, { topic: "" });
-  const topic = typeof parsed.topic === "string" ? parsed.topic.trim() : "";
-  return topic.length > 0 ? topic : undefined;
+    const { message } = await ollamaChat(config.ollamaHost, {
+      model: config.researchModel,
+      messages: [
+        { role: "system", content: systemPrompt },
+        {
+          role: "user",
+          content: `User's current goals:\n${goalsText}\n\nAlready researched recently:\n${recentText}${rejectedNote}`,
+        },
+      ],
+      format: {
+        type: "object",
+        properties: { topic: { type: "string" } },
+        required: ["topic"],
+      },
+    });
+
+    const parsed = parseJsonContent<{ topic: unknown }>(message.content, { topic: "" });
+    const topic = typeof parsed.topic === "string" ? parsed.topic.trim() : "";
+    if (!topic) continue;
+
+    const { route } = await checkKnowledge(config, { query: topic, domain: undefined });
+    if (route.source !== "knowledge") return topic;
+    rejected.push(topic);
+  }
+
+  // Every attempt this round turned out already-covered - genuinely
+  // nothing new to seed right now, not a failure; the next tick tries
+  // again fresh (a different random model sample, possibly new goals).
+  return undefined;
 }
