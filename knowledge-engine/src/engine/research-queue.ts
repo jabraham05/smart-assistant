@@ -111,6 +111,7 @@ export async function drainQueue(
   config: Config,
   limit: number,
   learningModeSessionId?: string,
+  learningModeFocus?: string,
 ): Promise<DrainResult> {
   const claimed = await db.claimNextResearchQueueEntries(config, limit);
   let succeeded = 0;
@@ -163,7 +164,7 @@ export async function drainQueue(
       if (ok) {
         succeeded++;
         if (detail && isLearningMode) {
-          const { summary, followUps } = await runLearningModeFollowUp(config, item, session.id, detail);
+          const { summary, followUps } = await runLearningModeFollowUp(config, item, session.id, detail, learningModeFocus);
           completed.push({ topic: item.topic, summary });
           if (learningModeSessionId) {
             const nextText = followUps.length
@@ -202,6 +203,7 @@ async function runLearningModeFollowUp(
   item: db.ResearchQueueRow,
   sessionId: number,
   detail: db.ResearchSessionDetail,
+  focus?: string,
 ): Promise<{ summary: string; followUps: string[] }> {
   const topClaims = detail.findings.filter((f) => f.confidence !== "unverified").slice(0, 2).map((f) => f.claim);
   const highlights = topClaims.length ? ` Found: ${topClaims.join(" ")}` : "";
@@ -229,7 +231,7 @@ async function runLearningModeFollowUp(
 
   let followUps: string[] = [];
   try {
-    followUps = await proposeFollowUpTopics(config, item.topic, detail.findings);
+    followUps = await proposeFollowUpTopics(config, item.topic, detail.findings, focus);
     for (const topic of followUps) {
       await enqueueTopic(config, { topic, domain: item.domain ?? undefined, triggerSource: "learning_mode" });
     }

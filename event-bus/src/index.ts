@@ -821,9 +821,12 @@ app.post("/overnight-digest-check", async (_req, res) => {
 // tool when the user explicitly asks to start/stop autonomous learning
 // mode (see docs/learning-mode.md). enabled:true requires sessionId (the
 // thread to post proactive updates into); enabled:false just flips the
-// switch off, leaving session_id as-is for a later resume.
+// switch off, leaving session_id/focus as-is for a later resume. focus is
+// optional free text (e.g. "AI developments and technology") steering what
+// gets researched - if omitted on an already-focused mode, the existing
+// focus carries over rather than being cleared.
 app.post("/learning-mode/toggle", async (req, res) => {
-  const body = req.body as { enabled?: boolean; sessionId?: string };
+  const body = req.body as { enabled?: boolean; sessionId?: string; focus?: string };
   if (typeof body.enabled !== "boolean") {
     return res.status(400).json({ error: "enabled (boolean) is required" });
   }
@@ -831,7 +834,11 @@ app.post("/learning-mode/toggle", async (req, res) => {
     return res.status(400).json({ error: "sessionId is required to enable learning mode" });
   }
   try {
-    const state = await db.setLearningModeState(config, { enabled: body.enabled, sessionId: body.sessionId });
+    const state = await db.setLearningModeState(config, {
+      enabled: body.enabled,
+      sessionId: body.sessionId,
+      focus: body.focus,
+    });
     res.json(state);
   } catch (e) {
     console.error("failed to toggle learning mode:", e);
@@ -882,7 +889,11 @@ app.post("/learning-mode/tick", async (_req, res) => {
     const drainRes = await fetch(`${config.knowledgeEngineUrl}/research-queue/drain`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ limit: 1, learningModeSessionId: state.session_id ?? undefined }),
+      body: JSON.stringify({
+        limit: 1,
+        learningModeSessionId: state.session_id ?? undefined,
+        learningModeFocus: state.focus ?? undefined,
+      }),
     });
     if (!drainRes.ok) throw new Error(`research-queue/drain returned ${drainRes.status}`);
     const drainResult = (await drainRes.json()) as {
@@ -897,7 +908,11 @@ app.post("/learning-mode/tick", async (_req, res) => {
     // feed it. The seeded topic's own "starting..." narration happens on
     // the NEXT tick, once it's actually drained.
     if (drainResult.attempted === 0) {
-      const seedRes = await fetch(`${config.knowledgeEngineUrl}/learning-mode/seed-topic`, { method: "POST" });
+      const seedRes = await fetch(`${config.knowledgeEngineUrl}/learning-mode/seed-topic`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ focus: state.focus ?? undefined }),
+      });
       if (!seedRes.ok) throw new Error(`learning-mode/seed-topic returned ${seedRes.status}`);
       const seeded = (await seedRes.json()) as { seeded: boolean; topic?: string };
       return res.json({ ...drainResult, seeded });

@@ -91,6 +91,33 @@ narration" below for what that drives.
 prevents overlapping research runs regardless of tick cadence — no new
 concurrency control needed here.
 
+## Focus (user-steered topics)
+
+**2026-11-28 — live-verified gap**: the first autonomously-seeded topic
+("Synthetic Biology in Sustainable Agriculture") had zero grounding in the
+user - `proposeSeedTopic` only avoided repeating recent entities, nothing
+tied it to their actual interests. Added `learning_mode_state.focus`
+(`postgres/init/34-add-learning-mode-focus.sql`) - free text like "AI
+developments and technology," set via `learning_mode_control`'s optional
+`focus` param (extracted by the model from whatever the user said when
+starting, e.g. "start learning mode, focus on AI and tech" - omitted on a
+bare "start learning mode" carries the existing focus over rather than
+clearing it) or the toggle endpoint directly.
+
+Threaded through both branch-topics functions:
+- `proposeSeedTopic(config, focus?)` - swaps in a focused system prompt
+  instructing the model to only suggest topics within/related to the
+  focus area, still avoiding repeats of recently-researched entities.
+- `proposeFollowUpTopics(config, topic, findings, focus?)` - same
+  constraint applied to branching, so a tangential finding doesn't drag
+  the mode outside the focus area just because it was mentioned.
+
+`focus` flows: toggle → `learning_mode_state.focus` → tick passes
+`learningModeFocus` to both `/research-queue/drain` and
+`/learning-mode/seed-topic` → `drainQueue`/`proposeSeedTopic`. No focus set
+= original unconstrained behavior (any novel topic), same as before this
+was added.
+
 ## Real-time narration
 
 Unlike the plain idle/overnight drain path (one summary at the very end,

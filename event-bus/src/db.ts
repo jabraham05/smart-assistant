@@ -581,6 +581,11 @@ export interface LearningModeStateRow {
   session_id: string | null;
   started_at: string | null;
   updated_at: string;
+  // User-requested steering (see 34-add-learning-mode-focus.sql) - free
+  // text like "AI developments and technology" that knowledge-engine's
+  // proposeSeedTopic/proposeFollowUpTopics use to stay grounded in the
+  // user's own interests instead of picking anything novel.
+  focus: string | null;
 }
 
 // Singleton row (see 32-create-learning-mode-state.sql) - "autonomous
@@ -588,7 +593,7 @@ export interface LearningModeStateRow {
 // continuous drain loop runs regardless of which thread toggled it.
 export async function getLearningModeState(config: Config): Promise<LearningModeStateRow> {
   const result = await getPool(config).query<LearningModeStateRow>(
-    `SELECT enabled, session_id, started_at, updated_at FROM learning_mode_state WHERE id = true`,
+    `SELECT enabled, session_id, started_at, updated_at, focus FROM learning_mode_state WHERE id = true`,
   );
   // Seeded once via the init SQL, same "should never actually happen"
   // reasoning as getScannerLastRun's missing-key check.
@@ -598,17 +603,18 @@ export async function getLearningModeState(config: Config): Promise<LearningMode
 
 export async function setLearningModeState(
   config: Config,
-  fields: { enabled: boolean; sessionId?: string },
+  fields: { enabled: boolean; sessionId?: string; focus?: string },
 ): Promise<LearningModeStateRow> {
   const result = await getPool(config).query<LearningModeStateRow>(
     `UPDATE learning_mode_state
      SET enabled = $1,
          session_id = CASE WHEN $1 THEN COALESCE($2, session_id) ELSE session_id END,
+         focus = CASE WHEN $1 THEN COALESCE($3, focus) ELSE focus END,
          started_at = CASE WHEN $1 AND NOT enabled THEN now() ELSE started_at END,
          updated_at = now()
      WHERE id = true
-     RETURNING enabled, session_id, started_at, updated_at`,
-    [fields.enabled, fields.sessionId ?? null],
+     RETURNING enabled, session_id, started_at, updated_at, focus`,
+    [fields.enabled, fields.sessionId ?? null, fields.focus ?? null],
   );
   return result.rows[0];
 }

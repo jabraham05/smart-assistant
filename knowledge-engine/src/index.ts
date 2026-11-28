@@ -364,10 +364,10 @@ app.get("/research-queue", async (req, res) => {
 // test entry point, same "real automatic trigger + standalone manual hit"
 // shape as /overnight-digest-check.
 app.post("/research-queue/drain", async (req, res) => {
-  const body = req.body as { limit?: number; learningModeSessionId?: string };
+  const body = req.body as { limit?: number; learningModeSessionId?: string; learningModeFocus?: string };
   const limit = typeof body.limit === "number" && body.limit > 0 ? body.limit : config.researchQueueDrainLimit;
   try {
-    const result = await drainQueue(config, limit, body.learningModeSessionId);
+    const result = await drainQueue(config, limit, body.learningModeSessionId, body.learningModeFocus);
     res.json(result);
   } catch (e) {
     console.error("failed to drain research queue:", e);
@@ -379,9 +379,10 @@ app.post("/research-queue/drain", async (req, res) => {
 // when the research queue is empty, so autonomous learning mode never idles
 // out waiting for an external seed path (chat/goal-created). Enqueues
 // through the normal enqueueTopic dedup gate like any other topic.
-app.post("/learning-mode/seed-topic", async (_req, res) => {
+app.post("/learning-mode/seed-topic", async (req, res) => {
+  const body = req.body as { focus?: string };
   try {
-    const topic = await proposeSeedTopic(config);
+    const topic = await proposeSeedTopic(config, body.focus);
     if (!topic) return res.json({ seeded: false });
     const result = await enqueueTopic(config, { topic, triggerSource: "learning_mode" });
     res.json({ seeded: result.queued, topic, reason: result.reason });
