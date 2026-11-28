@@ -118,6 +118,23 @@ Threaded through both branch-topics functions:
 = original unconstrained behavior (any novel topic), same as before this
 was added.
 
+**2026-11-28 — prioritize usefulness over trivia, grounded in active
+goals.** Live testing with a focus set surfaced a real quality gap: topics
+picked within the focus area were genuinely on-topic but not useful -
+"Neuromorphic Computing Chips for Low-Power Edge AI Devices" produced real
+findings (chip power-consumption figures in picojoules) that are
+interesting but not something the user could act on. The user's own
+framing: prioritize information that's useful and can help the user,
+branch out from there. Both `proposeSeedTopic` and `proposeFollowUpTopics`
+now share a `USEFULNESS_INSTRUCTION` clause weighting "could help someone
+decide, solve a problem, learn a skill, choose a tool" over academic/trivia
+angles on the same subject. `proposeSeedTopic` is also now grounded in the
+user's actual active goals (`GET {eventBusUrl}/goals?status=active` - the
+closest existing signal for "useful to this specific person"), preferring
+a topic connected to a real goal when one plausibly exists, best-effort
+(an unreachable event-bus just loses this one grounding signal for that
+tick, doesn't block seeding).
+
 ## Real-time narration
 
 Unlike the plain idle/overnight drain path (one summary at the very end,
