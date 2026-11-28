@@ -69,10 +69,19 @@ struct APIClient: Sendable {
         ])
     }
 
+    /// Fixed, not a per-install choice (the app has no identity picker,
+    /// unlike chat-ui's test/real selector) - lets agent-service tell this
+    /// app's real usage apart from chat-ui's "test" default (see
+    /// config.py's is_test_user/TEST_USER_ID). Without this, every iOS
+    /// request silently fell back to TEST_USER_ID server-side, so this
+    /// app's own learning-mode runs, memory, and Honcho profile writes
+    /// were indistinguishable from throwaway test traffic.
+    static let userId = "admin"
+
     /// POST /api/chat - returns the decoded NDJSON event stream.
     func chat(message: String, sessionId: String) async throws -> AsyncThrowingStream<StreamEvent, Error> {
         var req = request(path: "api/chat", method: "POST")
-        req.httpBody = try JSONEncoder().encode(["message": message, "sessionId": sessionId])
+        req.httpBody = try JSONEncoder().encode(["message": message, "sessionId": sessionId, "userId": Self.userId])
         req.timeoutInterval = 300 // slow (research/coding) turns hold the stream open a while
         let (bytes, response) = try await sendStreaming(req)
         try check(response)
