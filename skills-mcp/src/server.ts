@@ -29,6 +29,7 @@ import { registerSkillExamples } from "./tools/skill-examples.js";
 import { registerDriveSearch } from "./tools/drive-search.js";
 import { registerKnowledgeLookup } from "./tools/knowledge-lookup.js";
 import { registerGrowthResearchRequest } from "./tools/growth-research-request.js";
+import { registerLearningModeControl } from "./tools/learning-mode-control.js";
 
 export interface RequestContext {
   // The n8n Chat workflow's session id, threaded in via the MCP Client
@@ -83,5 +84,6 @@ export function createServer(config: Config, context: RequestContext = {}): McpS
   registerDriveSearch(server, config);
   registerKnowledgeLookup(server, config);
   registerGrowthResearchRequest(server, config, context.chatSessionId);
+  registerLearningModeControl(server, config, context.chatSessionId);
   return server;
 }

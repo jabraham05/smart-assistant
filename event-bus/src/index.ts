@@ -817,6 +817,103 @@ app.post("/overnight-digest-check", async (_req, res) => {
   }
 });
 
+// POST /learning-mode/toggle - called by skills-mcp's learning_mode_control
+// tool when the user explicitly asks to start/stop autonomous learning
+// mode (see docs/learning-mode.md). enabled:true requires sessionId (the
+// thread to post proactive updates into); enabled:false just flips the
+// switch off, leaving session_id as-is for a later resume.
+app.post("/learning-mode/toggle", async (req, res) => {
+  const body = req.body as { enabled?: boolean; sessionId?: string };
+  if (typeof body.enabled !== "boolean") {
+    return res.status(400).json({ error: "enabled (boolean) is required" });
+  }
+  if (body.enabled && !body.sessionId) {
+    return res.status(400).json({ error: "sessionId is required to enable learning mode" });
+  }
+  try {
+    const state = await db.setLearningModeState(config, { enabled: body.enabled, sessionId: body.sessionId });
+    res.json(state);
+  } catch (e) {
+    console.error("failed to toggle learning mode:", e);
+    res.status(500).json({ error: e instanceof Error ? e.message : String(e) });
+  }
+});
+
+// GET /learning-mode/status - current toggle state, for the tick loop and
+// manual inspection.
+app.get("/learning-mode/status", async (_req, res) => {
+  try {
+    const state = await db.getLearningModeState(config);
+    res.json(state);
+  } catch (e) {
+    console.error("failed to read learning mode status:", e);
+    res.status(500).json({ error: e instanceof Error ? e.message : String(e) });
+  }
+});
+
+// POST /learning-mode/tick - called every ~2min by learningmode0001's
+// Schedule Trigger. All real logic lives here, not in n8n - same "n8n is
+// just a cron" shape as /goals/nudge-check and /idle-reflection-check.
+// Unlike idle_reflection, this has no idle/time-based gate of its own: the
+// toggle itself is the permission to run continuously. Still reuses the
+// exact same work-level gate as the idle drain path, so this never piles
+// Ollama load on top of a live coding/research task.
+app.post("/learning-mode/tick", async (_req, res) => {
+  try {
+    const state = await db.getLearningModeState(config);
+    if (!state.enabled) {
+      return res.json({ skipped: "disabled" });
+    }
+
+    const { level } = await getWorkLevel(config);
+    if (level === "high") {
+      return res.json({ skipped: "work level high" });
+    }
+
+    // One topic per tick - the tick interval itself is the real pacing
+    // control, not the drain limit (unlike the idle path's drain of up to
+    // several at once during an overnight window).
+    const drainRes = await fetch(`${config.knowledgeEngineUrl}/research-queue/drain`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ limit: 1 }),
+    });
+    if (!drainRes.ok) throw new Error(`research-queue/drain returned ${drainRes.status}`);
+    let drainResult = (await drainRes.json()) as {
+      attempted: number;
+      succeeded: number;
+      failed: number;
+      completed?: { topic: string; summary: string }[];
+    };
+
+    // Queue was empty (nothing claimed) - seed one topic so the mode never
+    // idles out waiting for an external seed path (chat/goal-created) to
+    // feed it.
+    if (drainResult.attempted === 0) {
+      const seedRes = await fetch(`${config.knowledgeEngineUrl}/learning-mode/seed-topic`, { method: "POST" });
+      if (!seedRes.ok) throw new Error(`learning-mode/seed-topic returned ${seedRes.status}`);
+      const seeded = (await seedRes.json()) as { seeded: boolean; topic?: string };
+      return res.json({ ...drainResult, seeded });
+    }
+
+    if (state.session_id && drainResult.completed?.length) {
+      const lastMessaged = await db.getScannerLastRun(config, "learning_mode_message");
+      if (hoursSince(lastMessaged) * 60 >= config.learningModeMessageMinMinutes) {
+        const summary = drainResult.completed
+          .map((c) => `Learned about "${c.topic}": ${c.summary}`)
+          .join("\n\n");
+        await notifySession(config, state.session_id, summary);
+        await db.touchScannerLastRun(config, "learning_mode_message");
+      }
+    }
+
+    res.json(drainResult);
+  } catch (e) {
+    console.error("failed to run learning-mode tick:", e);
+    res.status(500).json({ error: e instanceof Error ? e.message : String(e) });
+  }
+});
+
 app.listen(config.port, "0.0.0.0", () => {
   console.log(`event-bus listening on :${config.port}`);
 });

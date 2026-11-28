@@ -2,6 +2,8 @@ import type { Config } from "../config.js";
 import * as db from "../db.js";
 import { checkKnowledge, runWebResearchAndPersist } from "./research.js";
 import type { SearchResult } from "./search.js";
+import { proposeFollowUpTopics } from "./branch-topics.js";
+import { consolidateProject } from "./consolidate.js";
 
 export interface EnqueueInput {
   topic: string;
@@ -81,6 +83,12 @@ export interface DrainResult {
   attempted: number;
   succeeded: number;
   failed: number;
+  // Per-item summary for anything that actually finished researching this
+  // drain - learning mode (see below) uses this to post a proactive
+  // chat-thread update without a second query back into research_sessions.
+  // Empty for the non-learning-mode drain path (idle/overnight), which has
+  // no caller that needs it.
+  completed: { topic: string; summary: string }[];
 }
 
 // The self-learning research queue's read/drain path. Called from
@@ -94,6 +102,7 @@ export async function drainQueue(config: Config, limit: number): Promise<DrainRe
   const claimed = await db.claimNextResearchQueueEntries(config, limit);
   let succeeded = 0;
   let failed = 0;
+  const completed: { topic: string; summary: string }[] = [];
 
   for (const item of claimed) {
     try {
@@ -129,8 +138,16 @@ export async function drainQueue(config: Config, limit: number): Promise<DrainRe
       const detail = await db.getResearchSessionDetail(config, session.id);
       const ok = detail?.session.status !== "failed";
       await db.updateResearchQueueStatus(config, item.id, ok ? "done" : "failed", session.id);
-      if (ok) succeeded++;
-      else failed++;
+
+      if (ok) {
+        succeeded++;
+        if (detail && item.trigger_source === "learning_mode") {
+          const summary = await runLearningModeFollowUp(config, item, session.id, detail);
+          completed.push({ topic: item.topic, summary });
+        }
+      } else {
+        failed++;
+      }
     } catch (e) {
       console.error(`research queue item ${item.id} failed:`, e);
       await db.updateResearchQueueStatus(config, item.id, "failed");
@@ -138,5 +155,54 @@ export async function drainQueue(config: Config, limit: number): Promise<DrainRe
     }
   }
 
-  return { attempted: claimed.length, succeeded, failed };
+  return { attempted: claimed.length, succeeded, failed, completed };
+}
+
+// Autonomous learning mode's two extra steps on top of the plain drain
+// above (see docs/learning-mode.md): auto-create and auto-approve a
+// 'project' for the just-completed topic so it produces a real document
+// (entity + markdown file) without a human clicking Approve - this mode is
+// explicitly opted into and low-stakes, unlike skill_gap_scanner's
+// proposals - then propose follow-up topics from the findings and enqueue
+// them through the normal dedup gate. Both steps are best-effort: a
+// failure here shouldn't flip an otherwise-successful research item to
+// failed, so errors are logged and swallowed rather than rethrown.
+async function runLearningModeFollowUp(
+  config: Config,
+  item: db.ResearchQueueRow,
+  sessionId: number,
+  detail: db.ResearchSessionDetail,
+): Promise<string> {
+  let summary = `researched "${item.topic}"`;
+
+  try {
+    const project = await db.insertProject(config, {
+      title: item.topic,
+      rationale: `Autonomously queued by learning mode${item.domain ? ` (${item.domain})` : ""}.`,
+      domain: item.domain ?? undefined,
+      origin: "amy_proposed",
+      activityType: "research",
+    });
+    await db.updateProject(config, project.id, {
+      status: "active",
+      approvedAt: new Date(),
+      researchQueueId: item.id,
+      researchSessionId: sessionId,
+    });
+    const result = await consolidateProject(config, project.id);
+    summary = `researched "${item.topic}" and wrote up document #${result.documentId}`;
+  } catch (e) {
+    console.error(`learning mode: failed to auto-create/consolidate project for queue item ${item.id}:`, e);
+  }
+
+  try {
+    const followUps = await proposeFollowUpTopics(config, item.topic, detail.findings);
+    for (const topic of followUps) {
+      await enqueueTopic(config, { topic, domain: item.domain ?? undefined, triggerSource: "learning_mode" });
+    }
+  } catch (e) {
+    console.error(`learning mode: failed to propose follow-up topics for queue item ${item.id}:`, e);
+  }
+
+  return summary;
 }

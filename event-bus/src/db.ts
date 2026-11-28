@@ -576,6 +576,43 @@ export async function touchScannerLastRun(config: Config, key: string): Promise<
   await getPool(config).query(`UPDATE scanner_state SET last_run = now() WHERE key = $1`, [key]);
 }
 
+export interface LearningModeStateRow {
+  enabled: boolean;
+  session_id: string | null;
+  started_at: string | null;
+  updated_at: string;
+}
+
+// Singleton row (see 32-create-learning-mode-state.sql) - "autonomous
+// learning mode" is a global on/off switch, not per-session, since the
+// continuous drain loop runs regardless of which thread toggled it.
+export async function getLearningModeState(config: Config): Promise<LearningModeStateRow> {
+  const result = await getPool(config).query<LearningModeStateRow>(
+    `SELECT enabled, session_id, started_at, updated_at FROM learning_mode_state WHERE id = true`,
+  );
+  // Seeded once via the init SQL, same "should never actually happen"
+  // reasoning as getScannerLastRun's missing-key check.
+  if (result.rows.length === 0) throw new Error("learning_mode_state row is missing");
+  return result.rows[0];
+}
+
+export async function setLearningModeState(
+  config: Config,
+  fields: { enabled: boolean; sessionId?: string },
+): Promise<LearningModeStateRow> {
+  const result = await getPool(config).query<LearningModeStateRow>(
+    `UPDATE learning_mode_state
+     SET enabled = $1,
+         session_id = CASE WHEN $1 THEN COALESCE($2, session_id) ELSE session_id END,
+         started_at = CASE WHEN $1 AND NOT enabled THEN now() ELSE started_at END,
+         updated_at = now()
+     WHERE id = true
+     RETURNING enabled, session_id, started_at, updated_at`,
+    [fields.enabled, fields.sessionId ?? null],
+  );
+  return result.rows[0];
+}
+
 export interface CalendarWatcherStateRow {
   event_id: string;
   summary: string | null;

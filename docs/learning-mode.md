@@ -1,0 +1,140 @@
+# Autonomous learning mode (manually toggled continuous research/branch/document loop)
+
+Part of the [Smart Assistant](../README.md) project. Builds directly on
+[`docs/knowledge-engine.md`](knowledge-engine.md)'s self-learning research
+queue (`research_queue`/`drainQueue`/`consolidateProject`/`createEntity`)
+rather than a new pipeline — see that file for the queue/consolidation
+machinery this reuses as-is. See
+[`docs/idle-reflection.md`](idle-reflection.md) for the sibling autonomous
+workflow this is deliberately *not* gated like: idle_reflection only runs
+when the user is idle and messages at most once a day; learning mode is
+explicitly opted into and runs continuously, with a much shorter message
+cooldown, until explicitly turned off.
+
+**2026-11-27 — built from the user's own framing**: *"an autonomous
+learning mode, this is just a continuous stream of messages. She can find
+things she wants to learn, search, create documents, and then branch to
+new things she might want to learn."* Manually toggled (not idle- or
+schedule-only — the toggle itself is the permission to run), delivers
+updates into the existing chat thread as it goes, and auto-creates a real
+document per topic (an approved `project` → `consolidateProject` →
+`createEntity`, skipping the human-click step for this trigger source
+only, since this mode is explicitly opted into and low-stakes).
+
+## Toggle
+
+Singleton row, `events` database (`postgres/init/32-create-learning-mode-state.sql`):
+`learning_mode_state(enabled, session_id, started_at, updated_at)`. One
+global on/off, not per-thread — the mode runs continuously while on
+regardless of which thread toggled it; `session_id` records which chat
+thread to post proactive updates into.
+
+`event-bus/src/db.ts`'s `getLearningModeState`/`setLearningModeState`,
+exposed via `POST /learning-mode/toggle` (`{enabled, sessionId?}` —
+`sessionId` required when enabling) and `GET /learning-mode/status`.
+
+`skills-mcp/src/tools/learning-mode-control.ts` registers the chat-invoked
+`learning_mode_control` tool (`{enabled: boolean}`), scoped in its
+description to explicit "start/stop learning mode" requests — distinct
+from `research_task`'s single-topic, non-continuous ask. POSTs directly to
+event-bus's toggle route with the live `chatSessionId` threaded in the same
+way `research_task`/`goal_manage` already do.
+
+## Continuous drain loop
+
+`n8n/workflows/learningmode0001.json` — a pure Schedule Trigger (every 2
+min) → `POST event-bus:3004/learning-mode/tick`, same "n8n is just a cron,
+all real logic lives in event-bus" shape as `idlereflection0001`/
+`calendarwatch0001`. Needs building/publishing in the n8n UI and exporting
+per this repo's convention (`n8n/workflows/README.md`) — the JSON
+committed here mirrors the existing workflows' exact shape as a reference,
+not a substitute for that step.
+
+`POST /learning-mode/tick` (`event-bus/src/index.ts`):
+1. If disabled, `{skipped: "disabled"}`.
+2. Reuses `getWorkLevel` exactly as the idle-reflection/research-queue-drain
+   paths already do — an active coding/research task means Amy is busy, so
+   this defers rather than piling on more background Ollama load. No
+   idle/time-based gate beyond that: the toggle itself is the permission to
+   run continuously, unlike `idle_reflection`'s 4h reflect / 24h message
+   gates.
+3. `POST knowledge-engine:3005/research-queue/drain {limit: 1}` — one topic
+   per tick; the tick interval itself is the real pacing control, not the
+   drain limit (contrast the idle path's drain of up to several at once
+   during an overnight window).
+4. If nothing was claimed (queue empty), `POST knowledge-engine:3005/learning-mode/seed-topic`
+   so the mode never idles out waiting for an external seed (chat-classifier
+   knowledge gaps, goal creation) to feed it.
+5. If anything completed this tick and the toggle's `session_id` is set,
+   checks a cooldown (`scanner_state` key `learning_mode_message`,
+   `LEARNING_MODE_MESSAGE_MIN_MINUTES`, default 15 — code-enforced, not left
+   to prompt discretion, matching this project's general proactive-
+   notification convention) and, if clear, posts a summary via
+   `notify.ts`'s `notifySession()` and advances the cooldown.
+
+`drainQueue`'s own sequential claim-and-run loop (unchanged) already
+prevents overlapping research runs regardless of tick cadence — no new
+concurrency control needed here.
+
+## Branching into follow-up topics
+
+New `knowledge-engine/src/engine/branch-topics.ts`:
+- `proposeFollowUpTopics(config, topic, findings)` — one Ollama call
+  (`config.researchModel`, same model `consolidate.ts` already uses) over a
+  completed topic's verified findings, returning 0-3 concrete follow-up
+  topics or none if nothing specific stands out.
+- `proposeSeedTopic(config)` — used only by `/learning-mode/seed-topic` when
+  the queue is empty; lightly grounded on the 10 most recent `entities`
+  (type `project`) so it doesn't repeat itself tick to tick.
+
+Wired into `research-queue.ts`'s `drainQueue`, gated on
+`trigger_source === "learning_mode"` (the column already existed, free
+text, no migration needed) so the pre-existing chat/goal-seeded queue
+behavior is completely unaffected — branching and auto-document-creation
+are new, learning-mode-only behavior. Every follow-up candidate still goes
+through `enqueueTopic`'s existing dedup gate (exact match, lexeme-overlap,
+already-known check) — no second dedup mechanism.
+
+## Auto document creation per topic
+
+`drainQueue`'s new `runLearningModeFollowUp()` helper: for a
+`learning_mode`-sourced item that just finished researching, creates a
+`project` row directly in the `active` state (skipping the normal
+`proposed` → human-approve step, for this trigger source only) wired to the
+just-completed `research_session_id`, then immediately calls the existing
+`consolidateProject()` — the same function the `/amy` dashboard's "Mark
+done" button already calls, just invoked in-process instead of by a click.
+This reuses `createEntity` (via `consolidate.ts`'s
+`recordConsolidatedEntity`) completely unchanged: every learning-mode topic
+gets a real document (Postgres `documents` row + markdown, plus an
+`entities` row + knowledge-store file) with no new document-writing logic.
+
+Both the project-creation+consolidation step and the follow-up-topic step
+are best-effort: a failure in either is logged and swallowed rather than
+flipping an otherwise-successful research item to `failed`.
+
+## Known v1 gap, accepted
+
+`notifySession()` only writes into Postgres (`n8n_chat_histories`) and
+Honcho's session history — chat-ui has no websocket/SSE
+(`useEvents.ts`/`ChatWindow.tsx` are refresh-on-demand only), so a message
+posted mid-learning-mode will not appear live in an already-open browser
+tab. It shows up the next time that thread is reloaded/reopened. Accepted
+for v1 rather than adding chat-ui polling — see the plan this was built
+from for the trade-off this was weighed against.
+
+## Config
+
+`event-bus/src/config.ts` / `.env.example`:
+- `LEARNING_MODE_MESSAGE_MIN_MINUTES` (default 15) — the chat-thread message
+  cooldown described above.
+
+No new knowledge-engine config — branch-topics reuses `config.researchModel`
+and `config.ollamaHost` as-is.
+
+## Verification
+
+See the plan's verification section for the full end-to-end checklist
+(toggle on via chat → watch the queue drain → confirm a document and
+follow-up topics appear → confirm a chat message lands within one cooldown
+window → toggle off and confirm the loop stops).

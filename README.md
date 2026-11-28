@@ -102,6 +102,9 @@ eventually tested) on its own.
   during idle/overnight time
 - [`docs/research-workflow.md`](docs/research-workflow.md) — superseded,
   kept for history
+- [`docs/learning-mode.md`](docs/learning-mode.md) — manually-toggled
+  continuous research/branch/document loop, built on the self-learning
+  research queue above
 - [`docs/known-gotchas.md`](docs/known-gotchas.md) — generic n8n/Docker/
   tooling gotchas not specific to any one system above
 

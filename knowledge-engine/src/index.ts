@@ -23,6 +23,7 @@ import { search } from "./engine/search.js";
 import { gatherWebPassages } from "./engine/web-search.js";
 import { checkKnowledge, runWebResearchAndPersist } from "./engine/research.js";
 import { enqueueTopic, drainQueue } from "./engine/research-queue.js";
+import { proposeSeedTopic } from "./engine/branch-topics.js";
 import { consolidateProject, consolidateFromExistingKnowledge } from "./engine/consolidate.js";
 import { startCodingTask, getCodingTask } from "./lib/coding-orchestrator-client.js";
 import { createEntity, readEntityFile, listKnowledgeStoreFiles, readKnowledgeStoreFile } from "./engine/entities.js";
@@ -370,6 +371,22 @@ app.post("/research-queue/drain", async (req, res) => {
     res.json(result);
   } catch (e) {
     console.error("failed to drain research queue:", e);
+    res.status(500).json({ error: e instanceof Error ? e.message : String(e) });
+  }
+});
+
+// POST /learning-mode/seed-topic - called by event-bus's /learning-mode/tick
+// when the research queue is empty, so autonomous learning mode never idles
+// out waiting for an external seed path (chat/goal-created). Enqueues
+// through the normal enqueueTopic dedup gate like any other topic.
+app.post("/learning-mode/seed-topic", async (_req, res) => {
+  try {
+    const topic = await proposeSeedTopic(config);
+    if (!topic) return res.json({ seeded: false });
+    const result = await enqueueTopic(config, { topic, triggerSource: "learning_mode" });
+    res.json({ seeded: result.queued, topic, reason: result.reason });
+  } catch (e) {
+    console.error("failed to seed learning-mode topic:", e);
     res.status(500).json({ error: e instanceof Error ? e.message : String(e) });
   }
 });
