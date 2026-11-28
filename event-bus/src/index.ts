@@ -885,24 +885,36 @@ app.post("/learning-mode/tick", async (_req, res) => {
     // returns early rather than also draining this same tick - the planned
     // subtopics' own "starting..." narration happens next tick, once
     // they're actually drained, same as the single-seed path already did.
+    //
+    // claimLearningModePlanFocus is an atomic claim, not a plain read check
+    // - real bug found via live testing: two near-simultaneous ticks (a
+    // manual test racing the n8n cron) both read plan_focus as stale before
+    // either had written it, so both called the expensive plan-topics
+    // endpoint and enqueued two different (LLM-nondeterministic) subtopic
+    // lists for the same focus. The claim's WHERE clause re-checks
+    // plan_focus at write time; a caller that loses the race (0 rows
+    // returned) must not call plan-topics at all, not just skip recording.
     if (state.focus && state.focus !== state.plan_focus) {
-      const planRes = await fetch(`${config.knowledgeEngineUrl}/learning-mode/plan-topics`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ focus: state.focus }),
-      });
-      if (!planRes.ok) throw new Error(`learning-mode/plan-topics returned ${planRes.status}`);
-      const plan = (await planRes.json()) as { focus: string; queued: string[]; skipped: string[] };
-      await db.setLearningModePlanFocus(config, state.focus);
-      if (state.session_id && plan.queued.length) {
-        const planList = plan.queued.map((t, i) => `${i + 1}. ${t}`).join("\n");
-        await notifySession(
-          config,
-          state.session_id,
-          `Here's my plan for learning about "${state.focus}":\n${planList}`,
-        );
+      const won = await db.claimLearningModePlanFocus(config, state.focus);
+      if (won) {
+        const planRes = await fetch(`${config.knowledgeEngineUrl}/learning-mode/plan-topics`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ focus: state.focus }),
+        });
+        if (!planRes.ok) throw new Error(`learning-mode/plan-topics returned ${planRes.status}`);
+        const plan = (await planRes.json()) as { focus: string; queued: string[]; skipped: string[] };
+        if (state.session_id && plan.queued.length) {
+          const planList = plan.queued.map((t, i) => `${i + 1}. ${t}`).join("\n");
+          await notifySession(
+            config,
+            state.session_id,
+            `Here's my plan for learning about "${state.focus}":\n${planList}`,
+          );
+        }
+        return res.json({ planned: plan });
       }
-      return res.json({ planned: plan });
+      return res.json({ skipped: "plan already claimed by a concurrent tick" });
     }
 
     // One topic per tick - the tick interval itself is the real pacing

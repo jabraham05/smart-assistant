@@ -328,11 +328,24 @@ concrete, ordered subtopics, fundamentals first, same `USEFULNESS_INSTRUCTION`
 bias as seeding/branching) and enqueues each subtopic that passes
 `isGenuinelyAlreadyKnown`'s stricter check through the normal `enqueueTopic`
 dedup gate (`skipAlreadyKnownCheck: true`, same reasoning as the single-seed
-path). `setLearningModePlanFocus` records the focus so the next tick doesn't
-regenerate the same plan. A tick that just planned returns early rather than
-also draining - the planned subtopics' own "starting..." narration happens
-on the next tick, once they're actually drained, same precedent as the
-single-seed path.
+path). A tick that just planned returns early rather than also draining -
+the planned subtopics' own "starting..." narration happens on the next
+tick, once they're actually drained, same precedent as the single-seed
+path.
+
+**Real bug found via live testing, same session**: two near-simultaneous
+ticks (a manual test call racing the n8n cron's automatic one) both read
+`plan_focus` as stale before either had written it, so both independently
+called the expensive `plan-topics` endpoint and enqueued two different
+(LLM-nondeterministic) subtopic lists for the same focus - two separate
+"Here's my plan for..." messages landed in the chat thread for one
+`robotics` focus. `setLearningModePlanFocus` (plain read-then-later-write)
+was replaced with `claimLearningModePlanFocus` - a single atomic
+`UPDATE ... WHERE plan_focus IS DISTINCT FROM $1 RETURNING plan_focus`
+that re-checks staleness at write time, not just when the request first
+read state several round-trips earlier. A tick that loses the claim (0
+rows returned) skips calling `plan-topics` entirely rather than just
+skipping the record-keeping afterward.
 
 A focus change (toggle with a new `focus` string) naturally makes
 `plan_focus` stale (new `focus` != old `plan_focus`) with no extra reset

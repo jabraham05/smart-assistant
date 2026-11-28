@@ -627,11 +627,26 @@ export async function setLearningModeState(
   return result.rows[0];
 }
 
-// Called by event-bus's /learning-mode/tick right after knowledge-engine
-// confirms a curriculum was planned and enqueued for a given focus -
-// records that so the next tick doesn't regenerate the same plan.
-export async function setLearningModePlanFocus(config: Config, planFocus: string): Promise<void> {
-  await getPool(config).query(`UPDATE learning_mode_state SET plan_focus = $1 WHERE id = true`, [planFocus]);
+// Real bug found via live testing: two near-simultaneous ticks (a manual
+// test call racing the n8n cron's automatic one) both read plan_focus as
+// stale before either had written it, so both independently called
+// knowledge-engine's /learning-mode/plan-topics with the same focus,
+// generating two different (LLM-nondeterministic) subtopic lists and
+// enqueuing both. Atomic claim-then-plan instead of read-then-write-later:
+// this UPDATE only succeeds (returns a row) for whichever request's claim
+// actually lands first - the WHERE clause re-checks plan_focus is still
+// stale at write time, not just at the read moment several HTTP round-trips
+// earlier. A caller that gets 0 rows back lost the race (or focus changed
+// again) and must not call the expensive plan-topics endpoint at all.
+export async function claimLearningModePlanFocus(config: Config, focus: string): Promise<boolean> {
+  const result = await getPool(config).query(
+    `UPDATE learning_mode_state
+     SET plan_focus = $1
+     WHERE id = true AND focus = $1 AND plan_focus IS DISTINCT FROM $1
+     RETURNING plan_focus`,
+    [focus],
+  );
+  return result.rows.length > 0;
 }
 
 export interface CalendarWatcherStateRow {
