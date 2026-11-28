@@ -103,6 +103,38 @@ export async function updateTodo(
   return res.json();
 }
 
+export interface LearningModeState {
+  enabled: boolean;
+  session_id: string | null;
+  started_at: string | null;
+  updated_at: string;
+}
+
+// Amy Lab / chat header toggle (see docs/learning-mode.md) - a direct UI
+// control alongside the chat-invoked learning_mode_control tool, so the
+// mode doesn't depend on the classifier correctly routing phrasing every
+// time. sessionId is required to enable (event-bus rejects enabling without
+// one - it's where proactive updates get posted), optional to disable.
+export async function getLearningModeStatus(): Promise<LearningModeState> {
+  const res = await fetch(`${EVENT_BUS_URL}/learning-mode/status`, { cache: "no-store" });
+  if (!res.ok) {
+    throw new Error(`event-bus /learning-mode/status failed with ${res.status}`);
+  }
+  return res.json();
+}
+
+export async function setLearningMode(enabled: boolean, sessionId?: string): Promise<LearningModeState> {
+  const res = await fetch(`${EVENT_BUS_URL}/learning-mode/toggle`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ enabled, sessionId }),
+  });
+  if (!res.ok) {
+    throw new Error(`event-bus POST /learning-mode/toggle failed with ${res.status}`);
+  }
+  return res.json();
+}
+
 export async function updateGoal(
   id: number,
   fields: Partial<Pick<Goal, "title" | "description" | "status">>,

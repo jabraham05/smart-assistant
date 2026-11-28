@@ -5,6 +5,7 @@ import type { ChatMessage } from "@/types/chat";
 import { useChat } from "@/hooks/useChat";
 import { useEvents } from "@/hooks/useEvents";
 import { useRegistry } from "@/hooks/useRegistry";
+import { useLearningMode } from "@/hooks/useLearningMode";
 import { MessageBubble } from "./MessageBubble";
 import { InputBar } from "./InputBar";
 import { EventLogPanel } from "./EventLogPanel";
@@ -42,6 +43,7 @@ export function ChatWindow() {
   // global feed Home's Recent Activity card shows.
   const eventsState = useEvents(WEB_THREAD_ID);
   const registryState = useRegistry();
+  const learningMode = useLearningMode(WEB_THREAD_ID);
 
   const toggleSidePanel = (panel: SidePanel) => {
     setSelectedTurnId(null);
@@ -88,6 +90,19 @@ export function ChatWindow() {
                 </option>
               ))}
             </select>
+          </label>
+          <label
+            className="flex items-center gap-1.5 text-xs text-zinc-500"
+            title="Continuous, self-directed research/learning - picks topics, writes documents, and posts updates here as it goes"
+          >
+            <input
+              type="checkbox"
+              checked={learningMode.enabled}
+              disabled={learningMode.isLoading}
+              onChange={(e) => learningMode.toggle(e.target.checked)}
+              className="accent-indigo-500"
+            />
+            learning mode
           </label>
           <label className="flex items-center gap-1.5 text-xs text-zinc-500">
             <input
