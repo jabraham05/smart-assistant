@@ -186,6 +186,19 @@ EXPLICIT_RESEARCH_REQUEST = re.compile(
     re.IGNORECASE,
 )
 
+# Real gap found via live testing (2026-11-28): "can you start learning
+# mode please" got groups=[] from the model's own classification despite
+# RESPOND_INSTRUCTIONS explicitly describing this case under 'self-growth'
+# - same "don't trust the model to be disciplined when a deterministic
+# constraint can enforce it instead" lesson as every other guard in this
+# file, this project's own documented qwen3.5:9b tool-selection reliability
+# gap. Narrow by design: only the explicit start/stop phrasing, not any
+# mention of "learning" in general (e.g. "I'm learning Python").
+LEARNING_MODE_INTENT = re.compile(
+    r"\b(start|stop|turn\s+(on|off)|enable|disable)\b.{0,30}\blearning\s+mode\b",
+    re.IGNORECASE,
+)
+
 BEHAVIOR_FEEDBACK_CATEGORIES = [
     "communication",
     "tool_selection",
@@ -511,6 +524,13 @@ def _normalize_output(
     # context_builder.py so the one normalization function owns every
     # deterministic group override, not two.
     if open_teaching_session and "self-growth" not in relevant_groups:
+        relevant_groups.append("self-growth")
+        multi_turn = True
+
+    # Forces self-growth for explicit "start/stop learning mode" phrasing -
+    # see LEARNING_MODE_INTENT's comment above for why the prompt clause
+    # alone wasn't enough.
+    if LEARNING_MODE_INTENT.search(chat_input) and "self-growth" not in relevant_groups:
         relevant_groups.append("self-growth")
         multi_turn = True
 

@@ -168,6 +168,18 @@ the category existed or that the tool was in it. Also added to
 `safety_net.py`'s `ACTION_TOOLS` (a real side-effecting tool, same
 confabulation-detection convention as `project_propose`/`research_task`).
 
+**2026-11-28 — the prompt clause alone still wasn't enough, live-verified
+from the iOS app**: "can you start learning mode please" classified to
+`groups=[]` - the classifier (an LLM call, this project's own documented
+qwen3.5:9b tool-selection reliability gap) simply didn't pick `self-growth`
+despite the added instruction text. Same "don't trust the model to be
+disciplined when a deterministic constraint can enforce it instead"
+pattern as every other guard in `_normalize_output` (standing-instruction
+detection, explicit-lookup detection, etc.) - added `LEARNING_MODE_INTENT`,
+a narrow regex matching only explicit start/stop/enable/disable + "learning
+mode" phrasing (not any mention of "learning" in general), forcing
+`self-growth` + `multi_turn=True` deterministically.
+
 ## Known v1 gap, accepted
 
 Both `notifySession()` implementations (event-bus's and knowledge-engine's)
