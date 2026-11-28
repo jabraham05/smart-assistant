@@ -259,7 +259,8 @@ async function runLearningModeFollowUp(
 
   let followUps: string[] = [];
   try {
-    followUps = await proposeFollowUpTopics(config, item.topic, detail.findings, focus);
+    const queueContext = await db.listResearchQueueByDomain(config, item.domain ?? null);
+    followUps = await proposeFollowUpTopics(config, item.topic, detail.findings, focus, queueContext);
     for (const topic of followUps) {
       await enqueueTopic(config, { topic, domain: item.domain ?? undefined, triggerSource: "learning_mode" });
     }

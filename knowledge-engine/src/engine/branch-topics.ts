@@ -52,8 +52,11 @@ Given a topic it just finished researching and the verified findings from that r
 specific, concrete follow-up topics - natural next questions the findings themselves raise, not generic
 restatements of the original topic. ${USEFULNESS_INSTRUCTION} If a focus area is given, only suggest
 follow-ups that genuinely stay within or clearly relate to it - skip anything that would drift outside it,
-even if the findings raise it. If nothing specific stands out, return an empty list. Respond with exactly
-one JSON object: {"topics": string[]}.`;
+even if the findings raise it. You are also told what's already queued/in-progress and what's already been
+completed for this focus area - do NOT propose anything that duplicates or closely overlaps either list, even
+if worded differently; the point is to cover genuinely new ground, not re-ask something already covered or
+already coming up. If nothing specific stands out, return an empty list. Respond with exactly one JSON
+object: {"topics": string[]}.`;
 
 // Autonomous learning mode's branching step (see docs/learning-mode.md):
 // after a learning_mode-sourced queue item finishes, one Ollama call looks
@@ -64,23 +67,34 @@ one JSON object: {"topics": string[]}.`;
 // `focus` is the user's optional steering (learning_mode_state.focus, e.g.
 // "AI developments and technology") - keeps branching from drifting into
 // unrelated territory just because a finding happened to mention it.
+// `queueContext` (pending/done topics for this focus, from
+// listResearchQueueByDomain) is what makes this "decide where to go next"
+// aware of the whole plan rather than reacting to one topic in isolation -
+// real gap found via user feedback: without it, a branch could propose
+// something that overlaps a still-pending planned subtopic, just worded
+// differently enough to slip past the exact/lexeme-overlap dedup check.
 export async function proposeFollowUpTopics(
   config: Config,
   topic: string,
   findings: db.FindingDetail[],
   focus?: string,
+  queueContext?: { pending: string[]; done: string[] },
 ): Promise<string[]> {
   const grounded = findings.filter((f) => f.confidence !== "unverified");
   if (grounded.length === 0) return [];
 
   const findingsText = grounded.map((f, i) => `${i + 1}. [${f.confidence}] ${f.claim}`).join("\n");
   const focusLine = focus ? `\n\nFocus area to stay within: ${focus}` : "";
+  const queueLine = queueContext
+    ? `\n\nAlready queued/in-progress for this focus (don't duplicate): ${queueContext.pending.join("; ") || "(none)"}` +
+      `\nAlready completed for this focus (don't duplicate): ${queueContext.done.join("; ") || "(none)"}`
+    : "";
 
   const { message } = await ollamaChat(config.ollamaHost, {
     model: config.researchModel,
     messages: [
       { role: "system", content: FOLLOW_UP_SYSTEM_PROMPT },
-      { role: "user", content: `Topic researched: ${topic}\n\nFindings:\n${findingsText}${focusLine}` },
+      { role: "user", content: `Topic researched: ${topic}\n\nFindings:\n${findingsText}${focusLine}${queueLine}` },
     ],
     format: {
       type: "object",
@@ -132,7 +146,13 @@ const MAX_SEED_ATTEMPTS = 4;
 // reject anyway, one tick at a time.
 export async function proposeSeedTopic(config: Config, focus?: string): Promise<string | undefined> {
   const recent = await db.listEntities(config, "project");
-  const recentTitles = recent.slice(0, 10).map((e) => e.name);
+  // Merged with the domain-scoped research_queue "done" list (not just
+  // entities, which only exist for consolidated projects and can lag) -
+  // this is only ever called with an empty queue, so there's no "pending"
+  // list to worry about here, just making sure it doesn't re-propose
+  // something already completed for this exact focus area.
+  const { done: domainDone } = await db.listResearchQueueByDomain(config, focus ?? null);
+  const recentTitles = Array.from(new Set([...recent.slice(0, 10).map((e) => e.name), ...domainDone]));
 
   let goalsText = "(none)";
   try {

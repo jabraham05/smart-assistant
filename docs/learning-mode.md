@@ -370,6 +370,33 @@ panels in `lib/event-bus-client.ts`. Added because the user wanted a
 guaranteed way to flip it that doesn't depend on the classifier routing
 phrasing correctly every time.
 
+## Queue awareness for branching/seeding
+
+**2026-11-28 — user feedback**: *"the next thing it researches needs to be
+added to a queue or list, so based on the plan and the next thing... it
+can decide where to go next, while still making sure all things are
+[covered]."* The queue's FIFO ordering already guaranteed planned
+curriculum subtopics drain before any later-branched topic (inserted
+earlier = claimed first - `claimNextResearchQueueEntries`'s `ORDER BY
+created_at ASC`), but `proposeFollowUpTopics`/`proposeSeedTopic` had no
+visibility into what was actually still pending or already done for the
+focus area when deciding what's next - they only reacted to the single
+most-recently-completed topic in isolation, with no sense of the rest of
+the plan.
+
+New `db.listResearchQueueByDomain(config, domain)` (`domain IS NOT
+DISTINCT FROM $1`, so unfocused/null-domain topics still group together)
+returns `{pending, done}` topic lists for a focus area. Threaded into
+`proposeFollowUpTopics` as an optional `queueContext` param (fetched in
+`runLearningModeFollowUp` for the just-completed item's own domain) and
+into `proposeSeedTopic` (merged with its existing entity-based "recently
+researched" list) - both prompts now explicitly list what's already
+queued/in-progress and already completed, instructed not to propose
+anything that duplicates or closely overlaps either, even if worded
+differently. This is additional context for the same existing calls, not
+a second dedup mechanism - `enqueueTopic`'s own exact/overlap/already-known
+checks still run as the final gate regardless.
+
 ## Verification
 
 Toggle on (via chat or the header checkbox) → manually fire a tick

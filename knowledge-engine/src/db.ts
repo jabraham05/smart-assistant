@@ -520,6 +520,33 @@ export interface ResearchQueueRow {
   updated_at: string;
 }
 
+// User-requested (2026-11-28): branching/seeding should know what's
+// already queued or done for the current focus area before deciding what's
+// next, not just react to the single most-recently-completed topic in
+// isolation - otherwise it can propose something redundant with a
+// still-pending planned subtopic, worded differently enough to slip past
+// the exact/lexeme-overlap dedup check. Grouped by status so a caller can
+// show "already coming up" separately from "already covered" in its
+// prompt. domain is null-safe (`domain IS NOT DISTINCT FROM $1`) so an
+// unfocused topic (domain null) still groups with its own siblings.
+export async function listResearchQueueByDomain(
+  config: Config,
+  domain: string | null,
+): Promise<{ pending: string[]; done: string[] }> {
+  const result = await getPool(config).query<{ topic: string; status: string }>(
+    `SELECT topic, status FROM research_queue
+     WHERE domain IS NOT DISTINCT FROM $1 AND status IN ('pending', 'researching', 'done')
+     ORDER BY created_at ASC`,
+    [domain],
+  );
+  const pending: string[] = [];
+  const done: string[] = [];
+  for (const row of result.rows) {
+    (row.status === "done" ? done : pending).push(row.topic);
+  }
+  return { pending, done };
+}
+
 export async function countPendingResearchQueue(config: Config): Promise<number> {
   const result = await getPool(config).query<{ count: number }>(
     `SELECT COUNT(*) FROM research_queue WHERE status IN ('pending', 'researching')`,
