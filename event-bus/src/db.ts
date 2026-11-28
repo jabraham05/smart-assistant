@@ -586,6 +586,14 @@ export interface LearningModeStateRow {
   // proposeSeedTopic/proposeFollowUpTopics use to stay grounded in the
   // user's own interests instead of picking anything novel.
   focus: string | null;
+  // Which focus string the current curriculum plan was generated for (see
+  // 35-add-learning-mode-plan-focus.sql) - compared against `focus` by
+  // knowledge-engine's /learning-mode/plan-topic to decide whether a fresh
+  // plan is needed (different/null) or the existing curriculum is still
+  // in progress (same). Deliberately not touched by setLearningModeState -
+  // a focus change naturally makes this stale (new focus != old plan_focus)
+  // without any extra reset logic.
+  plan_focus: string | null;
 }
 
 // Singleton row (see 32-create-learning-mode-state.sql) - "autonomous
@@ -593,7 +601,7 @@ export interface LearningModeStateRow {
 // continuous drain loop runs regardless of which thread toggled it.
 export async function getLearningModeState(config: Config): Promise<LearningModeStateRow> {
   const result = await getPool(config).query<LearningModeStateRow>(
-    `SELECT enabled, session_id, started_at, updated_at, focus FROM learning_mode_state WHERE id = true`,
+    `SELECT enabled, session_id, started_at, updated_at, focus, plan_focus FROM learning_mode_state WHERE id = true`,
   );
   // Seeded once via the init SQL, same "should never actually happen"
   // reasoning as getScannerLastRun's missing-key check.
@@ -613,10 +621,17 @@ export async function setLearningModeState(
          started_at = CASE WHEN $1 AND NOT enabled THEN now() ELSE started_at END,
          updated_at = now()
      WHERE id = true
-     RETURNING enabled, session_id, started_at, updated_at, focus`,
+     RETURNING enabled, session_id, started_at, updated_at, focus, plan_focus`,
     [fields.enabled, fields.sessionId ?? null, fields.focus ?? null],
   );
   return result.rows[0];
+}
+
+// Called by event-bus's /learning-mode/tick right after knowledge-engine
+// confirms a curriculum was planned and enqueued for a given focus -
+// records that so the next tick doesn't regenerate the same plan.
+export async function setLearningModePlanFocus(config: Config, planFocus: string): Promise<void> {
+  await getPool(config).query(`UPDATE learning_mode_state SET plan_focus = $1 WHERE id = true`, [planFocus]);
 }
 
 export interface CalendarWatcherStateRow {

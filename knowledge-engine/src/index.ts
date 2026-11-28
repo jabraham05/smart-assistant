@@ -23,7 +23,7 @@ import { search } from "./engine/search.js";
 import { gatherWebPassages } from "./engine/web-search.js";
 import { checkKnowledge, runWebResearchAndPersist } from "./engine/research.js";
 import { enqueueTopic, drainQueue } from "./engine/research-queue.js";
-import { proposeSeedTopic } from "./engine/branch-topics.js";
+import { proposeSeedTopic, planCurriculum, isGenuinelyAlreadyKnown } from "./engine/branch-topics.js";
 import { consolidateProject, consolidateFromExistingKnowledge } from "./engine/consolidate.js";
 import { startCodingTask, getCodingTask } from "./lib/coding-orchestrator-client.js";
 import { createEntity, readEntityFile, listKnowledgeStoreFiles, readKnowledgeStoreFile } from "./engine/entities.js";
@@ -392,6 +392,44 @@ app.post("/learning-mode/seed-topic", async (req, res) => {
     res.json({ seeded: result.queued, topic, reason: result.reason });
   } catch (e) {
     console.error("failed to seed learning-mode topic:", e);
+    res.status(500).json({ error: e instanceof Error ? e.message : String(e) });
+  }
+});
+
+// POST /learning-mode/plan-topics - called by event-bus's /learning-mode/tick
+// once per focus area (see docs/learning-mode.md), not once per tick: breaks
+// a broad subject (e.g. "robotics") into a concrete, ordered curriculum via
+// planCurriculum, then enqueues each subtopic through the normal dedup gate.
+// Verifies novelty itself first (isGenuinelyAlreadyKnown, the same stricter
+// local bar /learning-mode/seed-topic uses) so an already-covered subtopic
+// is dropped before ever reaching enqueueTopic, rather than relying on
+// enqueueTopic's permissive global check to catch it.
+app.post("/learning-mode/plan-topics", async (req, res) => {
+  const body = req.body as { focus?: string };
+  if (!body.focus || typeof body.focus !== "string") {
+    return res.status(400).json({ error: "focus is required" });
+  }
+  try {
+    const subtopics = await planCurriculum(config, body.focus);
+    const queued: string[] = [];
+    const skipped: string[] = [];
+    for (const subtopic of subtopics) {
+      if (await isGenuinelyAlreadyKnown(config, subtopic)) {
+        skipped.push(subtopic);
+        continue;
+      }
+      const result = await enqueueTopic(config, {
+        topic: subtopic,
+        domain: body.focus,
+        triggerSource: "learning_mode",
+        skipAlreadyKnownCheck: true,
+      });
+      if (result.queued) queued.push(subtopic);
+      else skipped.push(subtopic);
+    }
+    res.json({ focus: body.focus, queued, skipped });
+  } catch (e) {
+    console.error("failed to plan learning-mode curriculum:", e);
     res.status(500).json({ error: e instanceof Error ? e.message : String(e) });
   }
 });

@@ -308,6 +308,45 @@ No new config beyond what shipped originally - the message cooldown config
 narration" above. `branch-topics.ts` reuses `config.researchModel` and
 `config.ollamaHost` as-is.
 
+## Curriculum planning (vs. picking one topic at a time)
+
+**2026-11-28 — user feedback**: *"I don't know if just blindly researching
+topics is a good idea... say learn about robotics, it should plan out what
+is needed to learn, then explore those topics, with that knowledge what
+else should I look into next."* Before this, every topic (seeded or
+branched) was decided one at a time with no notion of an overall
+curriculum - the first thing learning mode did with a fresh focus was pick
+one arbitrary subtopic, not a deliberate plan.
+
+`learning_mode_state.plan_focus` (`postgres/init/35-add-learning-mode-plan-focus.sql`)
+tracks which focus string the current curriculum was generated for. In
+`/learning-mode/tick`, before the normal drain/seed logic, if
+`state.focus && state.focus !== state.plan_focus`: calls knowledge-engine's
+new `POST /learning-mode/plan-topics {focus}`, which runs `planCurriculum`
+(`branch-topics.ts` - one Ollama call breaking the focus area into 5-8
+concrete, ordered subtopics, fundamentals first, same `USEFULNESS_INSTRUCTION`
+bias as seeding/branching) and enqueues each subtopic that passes
+`isGenuinelyAlreadyKnown`'s stricter check through the normal `enqueueTopic`
+dedup gate (`skipAlreadyKnownCheck: true`, same reasoning as the single-seed
+path). `setLearningModePlanFocus` records the focus so the next tick doesn't
+regenerate the same plan. A tick that just planned returns early rather than
+also draining - the planned subtopics' own "starting..." narration happens
+on the next tick, once they're actually drained, same precedent as the
+single-seed path.
+
+A focus change (toggle with a new `focus` string) naturally makes
+`plan_focus` stale (new `focus` != old `plan_focus`) with no extra reset
+logic needed - the next tick re-plans for the new subject automatically.
+
+**Deliberately not a second mechanism**: once the planned subtopics are
+exhausted, the queue empties out and falls back to the existing
+`proposeSeedTopic`/`proposeFollowUpTopics` adaptive continuation (goal-
+grounded, usefulness-biased, self-correcting retry loop) exactly as before
+- this only adds the upfront "break it down into a curriculum" step, not a
+parallel branching system. The user's "with that knowledge what else
+should I look into next" was already satisfied by `proposeFollowUpTopics`;
+the planning step was the actual gap.
+
 ## Chat header toggle (chat-ui)
 
 Alongside the chat-invoked `learning_mode_control` tool, a direct checkbox

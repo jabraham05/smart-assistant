@@ -200,3 +200,40 @@ export async function proposeSeedTopic(config: Config, focus?: string): Promise<
   // again fresh (a different random model sample, possibly new goals).
   return undefined;
 }
+
+const PLAN_SYSTEM_PROMPT = `You help an autonomous research assistant build a learning plan for a broad subject,
+instead of picking one random topic at a time. Given a subject area, break it down into 5-8 concrete,
+specific subtopics that together build a solid working understanding of it - ordered so fundamentals and
+foundational concepts come before more advanced or niche ones. ${USEFULNESS_INSTRUCTION} Each subtopic should
+be something a person could actually research and learn as its own topic, not a vague restatement of the
+overall subject. Respond with exactly one JSON object: {"subtopics": string[]}.`;
+
+// User-requested (2026-11-28): "shouldn't she prioritize... create a plan
+// and then keep exploring... it should plan out what is needed to learn,
+// then explore those topics." Before this, every topic (seeded or
+// branched) was decided one at a time with no notion of an overall
+// curriculum. Called once per focus area (see learning_mode_state.
+// plan_focus) rather than once per tick - a broad subject like "robotics"
+// gets broken into a concrete, ordered list of subtopics up front; each
+// one still goes through enqueueTopic's normal dedup once the caller
+// enqueues it, and proposeFollowUpTopics/proposeSeedTopic still handle
+// what happens once the planned subtopics are exhausted (adaptive
+// continuation, not a second planning mechanism).
+export async function planCurriculum(config: Config, focus: string): Promise<string[]> {
+  const { message } = await ollamaChat(config.ollamaHost, {
+    model: config.researchModel,
+    messages: [
+      { role: "system", content: PLAN_SYSTEM_PROMPT },
+      { role: "user", content: `Subject: ${focus}` },
+    ],
+    format: {
+      type: "object",
+      properties: { subtopics: { type: "array", items: { type: "string" } } },
+      required: ["subtopics"],
+    },
+  });
+
+  const parsed = parseJsonContent<{ subtopics: unknown }>(message.content, { subtopics: [] });
+  if (!Array.isArray(parsed.subtopics)) return [];
+  return parsed.subtopics.filter((t): t is string => typeof t === "string" && t.trim().length > 0).slice(0, 8);
+}

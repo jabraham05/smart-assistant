@@ -877,6 +877,34 @@ app.post("/learning-mode/tick", async (_req, res) => {
       return res.json({ skipped: "work level high" });
     }
 
+    // User-requested (2026-11-28): instead of picking topics one at a time
+    // with no plan, learning mode should first break a focus area down
+    // into a concrete curriculum, then work through it. Only runs once per
+    // focus (plan_focus tracks which focus the current plan was generated
+    // for - a changed focus naturally makes this stale, see db.ts), and
+    // returns early rather than also draining this same tick - the planned
+    // subtopics' own "starting..." narration happens next tick, once
+    // they're actually drained, same as the single-seed path already did.
+    if (state.focus && state.focus !== state.plan_focus) {
+      const planRes = await fetch(`${config.knowledgeEngineUrl}/learning-mode/plan-topics`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ focus: state.focus }),
+      });
+      if (!planRes.ok) throw new Error(`learning-mode/plan-topics returned ${planRes.status}`);
+      const plan = (await planRes.json()) as { focus: string; queued: string[]; skipped: string[] };
+      await db.setLearningModePlanFocus(config, state.focus);
+      if (state.session_id && plan.queued.length) {
+        const planList = plan.queued.map((t, i) => `${i + 1}. ${t}`).join("\n");
+        await notifySession(
+          config,
+          state.session_id,
+          `Here's my plan for learning about "${state.focus}":\n${planList}`,
+        );
+      }
+      return res.json({ planned: plan });
+    }
+
     // One topic per tick - the tick interval itself is the real pacing
     // control, not the drain limit (unlike the idle path's drain of up to
     // several at once during an overnight window). learningModeSessionId
