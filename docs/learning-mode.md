@@ -174,6 +174,17 @@ touch blind), `proposeSeedTopic` now does its own stricter local check:
 `decideRoute()` directly with `SEED_TOPIC_MIN_KEYWORD_OVERLAP = 3`, not
 `checkKnowledge`'s shared global-config path.
 
+**Still rejected after that fix - a second, redundant check**:
+`proposeSeedTopic`'s stricter verification correctly passed, but
+`/learning-mode/seed-topic`'s own call to `enqueueTopic()` runs its *own*
+independent `checkKnowledge` call (the permissive global overlap=1) as
+part of its normal dedup gate, re-rejecting the already-verified-novel
+topic anyway. `EnqueueInput` gained `skipAlreadyKnownCheck` (set only by
+`/learning-mode/seed-topic`) - skips just the already-known routing check
+inside `enqueueTopic`, leaving its exact-match/overlapping-pending dedup
+checks (a different concern: duplicate queue entries, not already-known
+content) running as normal.
+
 ## Real-time narration
 
 Unlike the plain idle/overnight drain path (one summary at the very end,

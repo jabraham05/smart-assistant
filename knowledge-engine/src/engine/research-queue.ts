@@ -11,6 +11,18 @@ export interface EnqueueInput {
   domain?: string;
   originSessionId?: string;
   triggerSource?: string;
+  // Set only by learning mode's /learning-mode/seed-topic (see
+  // docs/learning-mode.md) - proposeSeedTopic already verified novelty
+  // itself via a much stricter local keyword-overlap bar
+  // (isGenuinelyAlreadyKnown, overlap >= 3) than this function's own
+  // already-known check uses (config.minKeywordOverlap, default 1 - tuned
+  // for the live knowledge_lookup chat tool's short natural questions, not
+  // a topic generator's long multi-clause sentences). Running the
+  // permissive check again here would just re-reject what was already
+  // confirmed novel. The exact-match/overlapping-pending checks above
+  // still run regardless - a different concern (duplicate queue entries),
+  // not the already-known routing decision.
+  skipAlreadyKnownCheck?: boolean;
 }
 
 export interface EnqueueResult {
@@ -60,10 +72,14 @@ export async function enqueueTopic(config: Config, input: EnqueueInput): Promise
   // /research already makes (engine/research.ts's checkKnowledge) - if
   // it's already well covered, there's nothing to queue. This is also why
   // this check runs last: it's a real hybrid-search query, more expensive
-  // than the two lexeme/exact checks above.
-  const { route, knowledgeResults } = await checkKnowledge(config, { query: topic, domain: input.domain });
-  if (route.source === "knowledge") {
-    return { queued: false, reason: `already known: ${route.reason}`, alreadyKnown: true, knowledgeResults };
+  // than the two lexeme/exact checks above. Skipped when the caller
+  // already verified novelty with a stricter bar (see EnqueueInput's
+  // skipAlreadyKnownCheck comment).
+  if (!input.skipAlreadyKnownCheck) {
+    const { route, knowledgeResults } = await checkKnowledge(config, { query: topic, domain: input.domain });
+    if (route.source === "knowledge") {
+      return { queued: false, reason: `already known: ${route.reason}`, alreadyKnown: true, knowledgeResults };
+    }
   }
 
   const pendingCount = await db.countPendingResearchQueue(config);

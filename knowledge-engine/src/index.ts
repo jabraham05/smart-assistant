@@ -378,13 +378,17 @@ app.post("/research-queue/drain", async (req, res) => {
 // POST /learning-mode/seed-topic - called by event-bus's /learning-mode/tick
 // when the research queue is empty, so autonomous learning mode never idles
 // out waiting for an external seed path (chat/goal-created). Enqueues
-// through the normal enqueueTopic dedup gate like any other topic.
+// through enqueueTopic's exact/overlap dedup checks like any other topic,
+// but skips its already-known check - proposeSeedTopic already verified
+// novelty with a much stricter local bar (see branch-topics.ts's
+// isGenuinelyAlreadyKnown), so re-running the permissive global check here
+// would just reject what was already confirmed novel.
 app.post("/learning-mode/seed-topic", async (req, res) => {
   const body = req.body as { focus?: string };
   try {
     const topic = await proposeSeedTopic(config, body.focus);
     if (!topic) return res.json({ seeded: false });
-    const result = await enqueueTopic(config, { topic, triggerSource: "learning_mode" });
+    const result = await enqueueTopic(config, { topic, triggerSource: "learning_mode", skipAlreadyKnownCheck: true });
     res.json({ seeded: result.queued, topic, reason: result.reason });
   } catch (e) {
     console.error("failed to seed learning-mode topic:", e);
