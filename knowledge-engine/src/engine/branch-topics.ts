@@ -22,7 +22,12 @@ import { decideRoute } from "./router.js";
 // seed-topic verification uses.
 const SEED_TOPIC_MIN_KEYWORD_OVERLAP = 3;
 
-async function isGenuinelyAlreadyKnown(config: Config, topic: string): Promise<boolean> {
+// Exported for drainQueue's own "already known" fast-path (research-queue.ts)
+// to reuse for learning_mode items specifically - the same false-positive
+// shape showed up there too: a freshly-verified-novel seeded topic still
+// got skipped as "already known" because that check used checkKnowledge's
+// permissive global overlap, not this stricter one.
+export async function isGenuinelyAlreadyKnown(config: Config, topic: string): Promise<boolean> {
   const results = await search(config, { query: topic, topK: 5 });
   const route = decideRoute(results[0], config.routeToWebThreshold, SEED_TOPIC_MIN_KEYWORD_OVERLAP);
   return route.source === "knowledge";

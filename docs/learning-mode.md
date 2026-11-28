@@ -185,6 +185,22 @@ inside `enqueueTopic`, leaving its exact-match/overlapping-pending dedup
 checks (a different concern: duplicate queue entries, not already-known
 content) running as normal.
 
+**A third occurrence of the same bug, inside `drainQueue` itself**: with
+both fixes above in place, a freshly-seeded, already-verified-novel topic
+("How to use reinforcement learning techniques to generate personalized
+exam practice problems...") still came back "already knew about this, no
+new research needed" and skipped research entirely - live-verified via the
+real chat messages that landed (`Starting to research...` immediately
+followed by `Turns out I already knew about...`, no `Finished
+researching...` in between). Root cause: `drainQueue`'s own top-of-loop
+"is this already covered" check (right after the `Starting to research`
+post) is a *third* independent call to `checkKnowledge`'s permissive
+global overlap, unrelated to either of the first two call sites. For
+`learning_mode` items specifically, this now calls the exported
+`isGenuinelyAlreadyKnown` (same stricter bar) instead - non-`learning_mode`
+items (idle/overnight, chat/goal-seeded) keep the original `checkKnowledge`
+call, left alone as out of scope for this pass.
+
 ## Real-time narration
 
 Unlike the plain idle/overnight drain path (one summary at the very end,

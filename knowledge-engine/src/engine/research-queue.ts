@@ -2,7 +2,7 @@ import type { Config } from "../config.js";
 import * as db from "../db.js";
 import { checkKnowledge, runWebResearchAndPersist } from "./research.js";
 import type { SearchResult } from "./search.js";
-import { proposeFollowUpTopics } from "./branch-topics.js";
+import { proposeFollowUpTopics, isGenuinelyAlreadyKnown } from "./branch-topics.js";
 import { consolidateProject } from "./consolidate.js";
 import { notifySession } from "../notify.js";
 
@@ -141,8 +141,20 @@ export async function drainQueue(
     }
 
     try {
-      const { route } = await checkKnowledge(config, { query: item.topic, domain: item.domain ?? undefined });
-      if (route.source === "knowledge") {
+      // Real gap found via live testing: a topic learning mode just
+      // seeded (and already verified novel via proposeSeedTopic's
+      // stricter check - see branch-topics.ts) still got flagged
+      // "already known" here, because this check used checkKnowledge's
+      // permissive global overlap (default 1), not the stricter bar that
+      // already cleared it moments ago. For learning_mode items, reuse
+      // the same stricter check instead of re-litigating with a more
+      // permissive one. Non-learning_mode items (idle/overnight,
+      // chat/goal-seeded) keep the original checkKnowledge call -
+      // out of scope to retune that broader path right now.
+      const alreadyKnown = isLearningMode
+        ? await isGenuinelyAlreadyKnown(config, item.topic)
+        : (await checkKnowledge(config, { query: item.topic, domain: item.domain ?? undefined })).route.source === "knowledge";
+      if (alreadyKnown) {
         // Already covered by the time this got drained (e.g. a duplicate
         // topic was researched first earlier in the same drain run) -
         // nothing new to report, no digest entry needed.
