@@ -1,7 +1,32 @@
 import type { Config } from "../config.js";
 import * as db from "../db.js";
 import { ollamaChat, parseJsonContent } from "../ollama.js";
-import { checkKnowledge } from "./research.js";
+import { search } from "./search.js";
+import { decideRoute } from "./router.js";
+
+// Real gap found via live testing (2026-11-28): checkKnowledge's global
+// minKeywordOverlap (config.minKeywordOverlap, default 1 - tuned for the
+// live knowledge_lookup chat tool's natural-language questions) is far too
+// permissive for the long, generic, many-clause sentences a topic
+// generator produces ("Prompt Engineering Techniques to Improve Code
+// Generation Accuracy...", "Practical Migration Paths from Cloud-Native
+// Microservices..."). Four completely unrelated candidate topics (a
+// Porsche oil change, cloud migration, LLM legal hallucinations, exam
+// prep) all scored the identical 0.0164 and all passed the overlap-1 gate
+// purely on sharing one generic word somewhere in a 400+ chunk corpus -
+// 100% false-positive rate, not a goal-specific quirk. Rather than
+// loosening/raising the global config (used by the live chat tool and
+// research_queue's own dedup, too much blast radius to retune blind right
+// now), this does its own stricter local check: same search()+decideRoute()
+// pipeline, but a much higher keyword-overlap bar that only this
+// seed-topic verification uses.
+const SEED_TOPIC_MIN_KEYWORD_OVERLAP = 3;
+
+async function isGenuinelyAlreadyKnown(config: Config, topic: string): Promise<boolean> {
+  const results = await search(config, { query: topic, topK: 5 });
+  const route = decideRoute(results[0], config.routeToWebThreshold, SEED_TOPIC_MIN_KEYWORD_OVERLAP);
+  return route.source === "knowledge";
+}
 
 // 2026-11-28, user feedback after live testing: the first two autonomous
 // picks (synthetic biology, then neuromorphic computing chip specs) were
@@ -161,8 +186,7 @@ export async function proposeSeedTopic(config: Config, focus?: string): Promise<
     const topic = typeof parsed.topic === "string" ? parsed.topic.trim() : "";
     if (!topic) continue;
 
-    const { route } = await checkKnowledge(config, { query: topic, domain: undefined });
-    if (route.source !== "knowledge") return topic;
+    if (!(await isGenuinelyAlreadyKnown(config, topic))) return topic;
     rejected.push(topic);
   }
 

@@ -157,6 +157,23 @@ replaced entirely with an instruction to ignore the user's goals and pick
 something useful-but-unrelated within the focus area, rather than trusting
 the model to notice on its own that it should pivot away from the goal.
 
+**Even after that fix, still 100% rejected**: added a debug log and found
+four *completely unrelated* candidate topics (a Porsche oil change, cloud-
+native microservices migration, LLM hallucinations in legal filings, exam
+prep) all scored the identical `0.0164` and all got flagged "already
+known." Root cause: `checkKnowledge`'s global `minKeywordOverlap` (default
+1, tuned for the live `knowledge_lookup` chat tool's natural-language
+questions) is far too permissive for a topic generator's long, many-clause
+sentences - sharing even one generic word ("techniques," "guide,"
+"accuracy") anywhere across 400+ chunks in 15 documents is enough to pass.
+Not a goal-specific quirk, a 100% false-positive rate on the verification
+step itself. Rather than retuning the global config (used by the live
+chat tool and `research_queue`'s own dedup - too much blast radius to
+touch blind), `proposeSeedTopic` now does its own stricter local check:
+`isGenuinelyAlreadyKnown()` in `branch-topics.ts` calls `search()` +
+`decideRoute()` directly with `SEED_TOPIC_MIN_KEYWORD_OVERLAP = 3`, not
+`checkKnowledge`'s shared global-config path.
+
 ## Real-time narration
 
 Unlike the plain idle/overnight drain path (one summary at the very end,
