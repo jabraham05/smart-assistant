@@ -106,6 +106,48 @@ export async function notifyResearchComplete(
   }
 }
 
+// Generic chat-thread post, independent of any research session's own
+// origin_session_id - learning mode's target thread is whatever session
+// toggled it on (event-bus's learning_mode_state.session_id), not any one
+// topic's origin, since branched/seeded topics have no origin session of
+// their own. Mirrors event-bus's own notify.ts notifySession exactly
+// (small cross-service duplication, same convention as the n8nPool above).
+export async function notifySession(config: Config, sessionId: string, summary: string): Promise<void> {
+  try {
+    await getN8nPool(config).query(`INSERT INTO n8n_chat_histories (session_id, message) VALUES ($1, $2::jsonb)`, [
+      `${sessionId}__Postgres_Chat_Memory`,
+      JSON.stringify({
+        type: "ai",
+        content: summary,
+        tool_calls: [],
+        additional_kwargs: {},
+        response_metadata: {},
+        invalid_tool_calls: [],
+      }),
+    ]);
+  } catch (e) {
+    console.error(`notifySession: failed to write n8n_chat_histories for session ${sessionId}:`, e);
+  }
+
+  if (!config.honchoApiKey) return;
+
+  try {
+    const res = await fetch(
+      `https://api.honcho.dev/v3/workspaces/${config.honchoWorkspaceId}/sessions/${sessionId}/messages`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${config.honchoApiKey}` },
+        body: JSON.stringify({ messages: [{ content: summary, peer_id: "amy" }] }),
+      },
+    );
+    if (!res.ok) {
+      console.error(`notifySession: Honcho notify failed for session ${sessionId}: ${res.status}`);
+    }
+  } catch (e) {
+    console.error(`notifySession: failed to notify Honcho for session ${sessionId}:`, e);
+  }
+}
+
 // Used instead of notifyResearchComplete when the triggering message
 // classified background=true (see chat-orchestrator/classify-tools.ts) -
 // a task explicitly started "for later" shouldn't ping the user the

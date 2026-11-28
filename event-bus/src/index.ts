@@ -872,14 +872,20 @@ app.post("/learning-mode/tick", async (_req, res) => {
 
     // One topic per tick - the tick interval itself is the real pacing
     // control, not the drain limit (unlike the idle path's drain of up to
-    // several at once during an overnight window).
+    // several at once during an overnight window). learningModeSessionId
+    // tells knowledge-engine's drainQueue which thread to post real-time
+    // "starting.../found.../next I want to look into..." updates into as
+    // it goes - deliberately no cooldown gate here (removed after the user
+    // asked for this mode to actually feel like a running commentary, not
+    // a single end-of-run digest); the structural pacing (one topic per
+    // tick, sequential, each a genuinely slow research run) is the real cap.
     const drainRes = await fetch(`${config.knowledgeEngineUrl}/research-queue/drain`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ limit: 1 }),
+      body: JSON.stringify({ limit: 1, learningModeSessionId: state.session_id ?? undefined }),
     });
     if (!drainRes.ok) throw new Error(`research-queue/drain returned ${drainRes.status}`);
-    let drainResult = (await drainRes.json()) as {
+    const drainResult = (await drainRes.json()) as {
       attempted: number;
       succeeded: number;
       failed: number;
@@ -888,23 +894,13 @@ app.post("/learning-mode/tick", async (_req, res) => {
 
     // Queue was empty (nothing claimed) - seed one topic so the mode never
     // idles out waiting for an external seed path (chat/goal-created) to
-    // feed it.
+    // feed it. The seeded topic's own "starting..." narration happens on
+    // the NEXT tick, once it's actually drained.
     if (drainResult.attempted === 0) {
       const seedRes = await fetch(`${config.knowledgeEngineUrl}/learning-mode/seed-topic`, { method: "POST" });
       if (!seedRes.ok) throw new Error(`learning-mode/seed-topic returned ${seedRes.status}`);
       const seeded = (await seedRes.json()) as { seeded: boolean; topic?: string };
       return res.json({ ...drainResult, seeded });
-    }
-
-    if (state.session_id && drainResult.completed?.length) {
-      const lastMessaged = await db.getScannerLastRun(config, "learning_mode_message");
-      if (hoursSince(lastMessaged) * 60 >= config.learningModeMessageMinMinutes) {
-        const summary = drainResult.completed
-          .map((c) => `Learned about "${c.topic}": ${c.summary}`)
-          .join("\n\n");
-        await notifySession(config, state.session_id, summary);
-        await db.touchScannerLastRun(config, "learning_mode_message");
-      }
     }
 
     res.json(drainResult);

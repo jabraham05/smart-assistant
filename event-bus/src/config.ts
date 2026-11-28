@@ -79,12 +79,6 @@ export interface Config {
   // POST /goals fires a fire-and-forget episode write here on a real new
   // goal, same pattern as its existing research-queue auto-seed call.
   graphitiServiceUrl: string;
-  // Autonomous learning mode (see docs/learning-mode.md): minimum minutes
-  // between proactive chat-thread messages while the mode is toggled on -
-  // deliberately much shorter than idleReflectionMessageMinHours since this
-  // is an explicitly opted-into, continuous mode meant to feel like an
-  // ongoing stream, not a sparse digest.
-  learningModeMessageMinMinutes: number;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv): Config {
@@ -137,8 +131,5 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     tavilyApiKey: env.TAVILY_API_KEY || undefined,
     knowledgeEngineUrl: env.KNOWLEDGE_ENGINE_URL || "http://knowledge-engine:3005",
     graphitiServiceUrl: env.GRAPHITI_SERVICE_URL || "http://graphiti-service:3012",
-    learningModeMessageMinMinutes: env.LEARNING_MODE_MESSAGE_MIN_MINUTES
-      ? Number(env.LEARNING_MODE_MESSAGE_MIN_MINUTES)
-      : 15,
   };
 }

@@ -364,10 +364,10 @@ app.get("/research-queue", async (req, res) => {
 // test entry point, same "real automatic trigger + standalone manual hit"
 // shape as /overnight-digest-check.
 app.post("/research-queue/drain", async (req, res) => {
-  const body = req.body as { limit?: number };
+  const body = req.body as { limit?: number; learningModeSessionId?: string };
   const limit = typeof body.limit === "number" && body.limit > 0 ? body.limit : config.researchQueueDrainLimit;
   try {
-    const result = await drainQueue(config, limit);
+    const result = await drainQueue(config, limit, body.learningModeSessionId);
     res.json(result);
   } catch (e) {
     console.error("failed to drain research queue:", e);

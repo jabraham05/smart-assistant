@@ -4,6 +4,7 @@ import { checkKnowledge, runWebResearchAndPersist } from "./research.js";
 import type { SearchResult } from "./search.js";
 import { proposeFollowUpTopics } from "./branch-topics.js";
 import { consolidateProject } from "./consolidate.js";
+import { notifySession } from "../notify.js";
 
 export interface EnqueueInput {
   topic: string;
@@ -84,10 +85,9 @@ export interface DrainResult {
   succeeded: number;
   failed: number;
   // Per-item summary for anything that actually finished researching this
-  // drain - learning mode (see below) uses this to post a proactive
-  // chat-thread update without a second query back into research_sessions.
-  // Empty for the non-learning-mode drain path (idle/overnight), which has
-  // no caller that needs it.
+  // drain, for a caller that wants it without a second query back into
+  // research_sessions. Empty for the non-learning-mode drain path
+  // (idle/overnight), which has no caller that needs it.
   completed: { topic: string; summary: string }[];
 }
 
@@ -98,13 +98,31 @@ export interface DrainResult {
 // item's completion uses deferNotify:true, so it folds into event-bus's
 // existing overnight-digest bullet list (getPendingDigestEvents) rather
 // than needing any new notification path.
-export async function drainQueue(config: Config, limit: number): Promise<DrainResult> {
+//
+// learningModeSessionId is set only by event-bus's /learning-mode/tick
+// (see docs/learning-mode.md) - when present, a learning_mode-sourced item
+// gets real-time "starting.../found.../next I want to look into..." posts
+// into that chat thread as it goes, not just a single end-of-drain summary.
+// Deliberately no cooldown on these: the user explicitly opted into a
+// chatty, continuous mode, and the real pacing is already structural - one
+// topic per tick, sequential, each a genuinely slow multi-step research
+// run - not something that needs an artificial throttle layered on top.
+export async function drainQueue(
+  config: Config,
+  limit: number,
+  learningModeSessionId?: string,
+): Promise<DrainResult> {
   const claimed = await db.claimNextResearchQueueEntries(config, limit);
   let succeeded = 0;
   let failed = 0;
   const completed: { topic: string; summary: string }[] = [];
 
   for (const item of claimed) {
+    const isLearningMode = item.trigger_source === "learning_mode";
+    if (isLearningMode && learningModeSessionId) {
+      await notifySession(config, learningModeSessionId, `Starting to research "${item.topic}"...`);
+    }
+
     try {
       const { route } = await checkKnowledge(config, { query: item.topic, domain: item.domain ?? undefined });
       if (route.source === "knowledge") {
@@ -113,6 +131,9 @@ export async function drainQueue(config: Config, limit: number): Promise<DrainRe
         // nothing new to report, no digest entry needed.
         await db.updateResearchQueueStatus(config, item.id, "done");
         succeeded++;
+        if (isLearningMode && learningModeSessionId) {
+          await notifySession(config, learningModeSessionId, `Turns out I already knew about "${item.topic}" - no new research needed.`);
+        }
         continue;
       }
 
@@ -141,12 +162,21 @@ export async function drainQueue(config: Config, limit: number): Promise<DrainRe
 
       if (ok) {
         succeeded++;
-        if (detail && item.trigger_source === "learning_mode") {
-          const summary = await runLearningModeFollowUp(config, item, session.id, detail);
+        if (detail && isLearningMode) {
+          const { summary, followUps } = await runLearningModeFollowUp(config, item, session.id, detail);
           completed.push({ topic: item.topic, summary });
+          if (learningModeSessionId) {
+            const nextText = followUps.length
+              ? ` Next I want to look into: ${followUps.map((t) => `"${t}"`).join(", ")}.`
+              : "";
+            await notifySession(config, learningModeSessionId, `${summary}${nextText}`);
+          }
         }
       } else {
         failed++;
+        if (isLearningMode && learningModeSessionId) {
+          await notifySession(config, learningModeSessionId, `Couldn't find anything solid on "${item.topic}" this time.`);
+        }
       }
     } catch (e) {
       console.error(`research queue item ${item.id} failed:`, e);
@@ -172,8 +202,10 @@ async function runLearningModeFollowUp(
   item: db.ResearchQueueRow,
   sessionId: number,
   detail: db.ResearchSessionDetail,
-): Promise<string> {
-  let summary = `researched "${item.topic}"`;
+): Promise<{ summary: string; followUps: string[] }> {
+  const topClaims = detail.findings.filter((f) => f.confidence !== "unverified").slice(0, 2).map((f) => f.claim);
+  const highlights = topClaims.length ? ` Found: ${topClaims.join(" ")}` : "";
+  let summary = `Finished researching "${item.topic}".${highlights}`;
 
   try {
     const project = await db.insertProject(config, {
@@ -190,13 +222,14 @@ async function runLearningModeFollowUp(
       researchSessionId: sessionId,
     });
     const result = await consolidateProject(config, project.id);
-    summary = `researched "${item.topic}" and wrote up document #${result.documentId}`;
+    summary = `${summary} Wrote it up as document #${result.documentId}.`;
   } catch (e) {
     console.error(`learning mode: failed to auto-create/consolidate project for queue item ${item.id}:`, e);
   }
 
+  let followUps: string[] = [];
   try {
-    const followUps = await proposeFollowUpTopics(config, item.topic, detail.findings);
+    followUps = await proposeFollowUpTopics(config, item.topic, detail.findings);
     for (const topic of followUps) {
       await enqueueTopic(config, { topic, domain: item.domain ?? undefined, triggerSource: "learning_mode" });
     }
@@ -204,5 +237,5 @@ async function runLearningModeFollowUp(
     console.error(`learning mode: failed to propose follow-up topics for queue item ${item.id}:`, e);
   }
 
-  return summary;
+  return { summary, followUps };
 }

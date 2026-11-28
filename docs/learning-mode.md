@@ -8,8 +8,23 @@ machinery this reuses as-is. See
 [`docs/idle-reflection.md`](idle-reflection.md) for the sibling autonomous
 workflow this is deliberately *not* gated like: idle_reflection only runs
 when the user is idle and messages at most once a day; learning mode is
-explicitly opted into and runs continuously, with a much shorter message
-cooldown, until explicitly turned off.
+explicitly opted into and runs continuously, narrating as it goes, until
+explicitly turned off.
+
+**2026-11-28 — real-time narration, no message cooldown.** Live testing
+surfaced that the original design (a single post-drain summary, gated by a
+`LEARNING_MODE_MESSAGE_MIN_MINUTES` cooldown) didn't match what was asked
+for: *"I am starting learning, I will research this: this is what I found,
+I want to explore this, so on and so forth."* Replaced with real-time
+per-topic posts straight from `drainQueue` itself (not a once-per-tick
+summary built in event-bus after the fact) - see "Real-time narration"
+below. The cooldown is gone entirely: the user explicitly opted into a
+chatty, continuous mode, and artificially throttling it defeated the
+point. The `scanner_state` row from the superseded cooldown
+(`postgres/init/33-add-learning-mode-message-state.sql`) is left in place,
+unused, same "don't delete an applied migration, just stop referencing it"
+precedent `knowledge-engine.md` already established for
+`research_pipeline`'s old tables.
 
 **2026-11-27 — built from the user's own framing**: *"an autonomous
 learning mode, this is just a continuous stream of messages. She can find
@@ -64,17 +79,42 @@ not a substitute for that step.
    during an overnight window).
 4. If nothing was claimed (queue empty), `POST knowledge-engine:3005/learning-mode/seed-topic`
    so the mode never idles out waiting for an external seed (chat-classifier
-   knowledge gaps, goal creation) to feed it.
-5. If anything completed this tick and the toggle's `session_id` is set,
-   checks a cooldown (`scanner_state` key `learning_mode_message`,
-   `LEARNING_MODE_MESSAGE_MIN_MINUTES`, default 15 — code-enforced, not left
-   to prompt discretion, matching this project's general proactive-
-   notification convention) and, if clear, posts a summary via
-   `notify.ts`'s `notifySession()` and advances the cooldown.
+   knowledge gaps, goal creation) to feed it. The seeded topic's own
+   "starting..." narration happens on the next tick, once it's actually
+   drained.
+
+Passes the toggle's `session_id` through to knowledge-engine as
+`learningModeSessionId` in the drain request body - see "Real-time
+narration" below for what that drives.
 
 `drainQueue`'s own sequential claim-and-run loop (unchanged) already
 prevents overlapping research runs regardless of tick cadence — no new
 concurrency control needed here.
+
+## Real-time narration
+
+Unlike the plain idle/overnight drain path (one summary at the very end,
+folded into the next digest), a `learning_mode`-sourced item posts directly
+into the toggle's chat thread at each real beat, straight from
+`research-queue.ts`'s `drainQueue` (not built up and sent once by
+event-bus after the whole tick returns):
+- The moment an item is claimed: `Starting to research "X"...`
+- If it turns out already known: `Turns out I already knew about "X" - no
+  new research needed.`
+- On completion: a summary built from up to 2 of the topic's grounded
+  findings' actual claims, the auto-created document id, and - if
+  `proposeFollowUpTopics` returned any - `Next I want to look into: "Y", "Z".`
+- On failure: `Couldn't find anything solid on "X" this time.`
+
+All via a new generic `notifySession(config, sessionId, summary)` in
+knowledge-engine's own `notify.ts` (mirrors event-bus's `notify.ts`
+function of the same name - same small-cross-service-duplication
+convention already used for `n8nPool`/`getN8nPool` elsewhere), since
+learning mode's target thread is the toggle's `session_id`, not any one
+topic's `origin_session_id` (branched/seeded topics have none). No
+cooldown on any of these - the real pacing is structural (one topic per
+tick, sequential, each a genuinely slow multi-step research run), not
+something that needs an artificial throttle layered on top.
 
 ## Branching into follow-up topics
 
@@ -130,8 +170,9 @@ confabulation-detection convention as `project_propose`/`research_task`).
 
 ## Known v1 gap, accepted
 
-`notifySession()` only writes into Postgres (`n8n_chat_histories`) and
-Honcho's session history — chat-ui has no websocket/SSE
+Both `notifySession()` implementations (event-bus's and knowledge-engine's)
+only write into Postgres (`n8n_chat_histories`) and Honcho's session
+history — chat-ui has no websocket/SSE
 (`useEvents.ts`/`ChatWindow.tsx` are refresh-on-demand only), so a message
 posted mid-learning-mode will not appear live in an already-open browser
 tab. It shows up the next time that thread is reloaded/reopened. Accepted
@@ -140,16 +181,26 @@ from for the trade-off this was weighed against.
 
 ## Config
 
-`event-bus/src/config.ts` / `.env.example`:
-- `LEARNING_MODE_MESSAGE_MIN_MINUTES` (default 15) — the chat-thread message
-  cooldown described above.
+No new config beyond what shipped originally - the message cooldown config
+(`LEARNING_MODE_MESSAGE_MIN_MINUTES`) was removed, see "real-time
+narration" above. `branch-topics.ts` reuses `config.researchModel` and
+`config.ollamaHost` as-is.
 
-No new knowledge-engine config — branch-topics reuses `config.researchModel`
-and `config.ollamaHost` as-is.
+## Chat header toggle (chat-ui)
+
+Alongside the chat-invoked `learning_mode_control` tool, a direct checkbox
+in `ChatWindow.tsx`'s header bar (next to "agent registry"/"session
+activity") - `useLearningMode.ts` hook, `/api/learning-mode` proxy route
+(`GET` status, `POST` toggle), same pattern as the existing events/registry
+panels in `lib/event-bus-client.ts`. Added because the user wanted a
+guaranteed way to flip it that doesn't depend on the classifier routing
+phrasing correctly every time.
 
 ## Verification
 
-See the plan's verification section for the full end-to-end checklist
-(toggle on via chat → watch the queue drain → confirm a document and
-follow-up topics appear → confirm a chat message lands within one cooldown
-window → toggle off and confirm the loop stops).
+Toggle on (via chat or the header checkbox) → manually fire a tick
+(`POST /learning-mode/tick`) → watch the queue drain and real-time messages
+land in the thread for each beat (starting/found/next) → confirm a document
+appears (`GET /entities?type=project`) and follow-up topics get queued
+(`GET /research-queue?status=pending`, `trigger_source: "learning_mode"`)
+→ toggle off and confirm a subsequent tick returns `{skipped: "disabled"}`.
