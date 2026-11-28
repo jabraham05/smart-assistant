@@ -148,6 +148,15 @@ repeat these." One call now either returns something genuinely new or
 gives up for this tick, instead of wasting a full tick cycle finding out
 one already-covered topic at a time.
 
+**Still not enough on its own**: feeding back rejected *phrasings* didn't
+stop the model from re-deriving the same angle on the same goal every
+attempt - closely-worded variations of "how to study for the exam" all
+collided with the one already-researched document regardless of wording.
+After 2 rejections within a call, the goals section of the prompt is
+replaced entirely with an instruction to ignore the user's goals and pick
+something useful-but-unrelated within the focus area, rather than trusting
+the model to notice on its own that it should pivot away from the goal.
+
 ## Real-time narration
 
 Unlike the plain idle/overnight drain path (one summary at the very end,

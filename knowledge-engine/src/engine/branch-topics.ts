@@ -128,6 +128,18 @@ export async function proposeSeedTopic(config: Config, focus?: string): Promise<
     const rejectedNote = rejected.length
       ? `\n\nAlready tried and found to be already-covered this round, do NOT repeat or closely vary these: ${rejected.join("; ")}`
       : "";
+    // Real gap found via live testing: feeding back rejected *phrasings*
+    // alone wasn't enough - every retry kept re-deriving the same angle on
+    // the same goal (closely-worded variations of "how to study for the
+    // exam" all collide with one already-researched document). After 2
+    // rejections, drop the goal-connection framing entirely rather than
+    // trusting the model to notice it should pivot on its own.
+    const goalsSection =
+      attempt < 2
+        ? `User's current goals:\n${goalsText}`
+        : "Ignore the user's goals entirely for this attempt - every goal-connected angle tried so far was " +
+          "already covered. Pick something useful and within the focus area that has nothing to do with " +
+          "any of their current goals.";
 
     const { message } = await ollamaChat(config.ollamaHost, {
       model: config.researchModel,
@@ -135,7 +147,7 @@ export async function proposeSeedTopic(config: Config, focus?: string): Promise<
         { role: "system", content: systemPrompt },
         {
           role: "user",
-          content: `User's current goals:\n${goalsText}\n\nAlready researched recently:\n${recentText}${rejectedNote}`,
+          content: `${goalsSection}\n\nAlready researched recently:\n${recentText}${rejectedNote}`,
         },
       ],
       format: {
