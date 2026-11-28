@@ -6,6 +6,7 @@ import type { CandidateBatch } from "./web-search.js";
 import type { SearchResult } from "./search.js";
 import { proposeFollowUpTopics, isGenuinelyAlreadyKnown } from "./branch-topics.js";
 import { consolidateProject } from "./consolidate.js";
+import { updateMasteryDocument } from "./mastery.js";
 import { notifySession } from "../notify.js";
 
 export interface EnqueueInput {
@@ -257,30 +258,42 @@ async function runLearningModeFollowUp(
   const highlights = topClaims.length ? ` Found: ${topClaims.join(" ")}` : "";
   let summary = `Finished researching "${item.topic}".${highlights}`;
 
+  // User-requested (2026-11-28): "the goal here is to learn and become a
+  // master or expert in that topic" - a focus area's subtopics now merge
+  // into ONE growing mastery document (mastery.ts) instead of each
+  // producing its own disconnected one. Only applies when a domain/focus
+  // is actually set, since mastery is inherently a per-focus-area concept
+  // - unfocused items (no domain) keep the original one-project-per-topic
+  // path, unchanged.
   try {
-    const project = await db.insertProject(config, {
-      title: item.topic,
-      rationale: `Autonomously queued by learning mode${item.domain ? ` (${item.domain})` : ""}.`,
-      domain: item.domain ?? undefined,
-      origin: "amy_proposed",
-      activityType: "research",
-    });
-    await db.updateProject(config, project.id, {
-      status: "active",
-      approvedAt: new Date(),
-      researchQueueId: item.id,
-      researchSessionId: sessionId,
-    });
-    const result = await consolidateProject(config, project.id);
-    summary = `${summary} Wrote it up as document #${result.documentId}.`;
+    if (item.domain) {
+      const result = await updateMasteryDocument(config, item.domain, item.topic, detail.findings);
+      summary = `${summary} Updated the "${item.domain}" mastery document (#${result.documentId}).`;
+    } else {
+      const project = await db.insertProject(config, {
+        title: item.topic,
+        rationale: "Autonomously queued by learning mode.",
+        origin: "amy_proposed",
+        activityType: "research",
+      });
+      await db.updateProject(config, project.id, {
+        status: "active",
+        approvedAt: new Date(),
+        researchQueueId: item.id,
+        researchSessionId: sessionId,
+      });
+      const result = await consolidateProject(config, project.id);
+      summary = `${summary} Wrote it up as document #${result.documentId}.`;
+    }
   } catch (e) {
-    console.error(`learning mode: failed to auto-create/consolidate project for queue item ${item.id}:`, e);
+    console.error(`learning mode: failed to update document for queue item ${item.id}:`, e);
   }
 
   let followUps: string[] = [];
   try {
     const queueContext = await db.listResearchQueueByDomain(config, item.domain ?? null);
-    followUps = await proposeFollowUpTopics(config, item.topic, detail.findings, focus, queueContext);
+    const masteryDoc = item.domain ? await db.findMasteryDocument(config, item.domain) : undefined;
+    followUps = await proposeFollowUpTopics(config, item.topic, detail.findings, focus, queueContext, masteryDoc?.markdown);
     for (const topic of followUps) {
       await enqueueTopic(config, { topic, domain: item.domain ?? undefined, triggerSource: "learning_mode" });
     }

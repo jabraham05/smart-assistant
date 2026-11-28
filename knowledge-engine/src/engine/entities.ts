@@ -60,6 +60,21 @@ export async function createEntity(config: Config, input: CreateEntityInput): Pr
   return updated ?? entity;
 }
 
+// User-requested (2026-11-28): the mastery-document feature (mastery.ts)
+// needs to rewrite the SAME entity's file repeatedly as a focus area's
+// body of knowledge grows, not create a new entity every time the way
+// createEntity does. Overwrites the file in place at the entity's existing
+// source_path and updates its description in Postgres to match.
+export async function updateEntityFile(config: Config, entity: db.EntityRow, description: string): Promise<db.EntityRow> {
+  const updated = (await db.updateEntity(config, entity.id, { description })) ?? entity;
+  if (updated.source_path) {
+    const absPath = path.join(config.knowledgeStorePath, updated.source_path);
+    await mkdir(path.dirname(absPath), { recursive: true });
+    await writeFile(absPath, toFrontmatter(updated) + description, "utf8");
+  }
+  return updated;
+}
+
 export async function readEntityFile(config: Config, entity: db.EntityRow): Promise<string | undefined> {
   if (!entity.source_path) return undefined;
   const absPath = path.join(config.knowledgeStorePath, entity.source_path);

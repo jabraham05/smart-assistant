@@ -47,16 +47,33 @@ const USEFULNESS_INSTRUCTION =
   "use to someone who isn't a specialist in that exact field (e.g. a chip's power-consumption figures in " +
   "picojoules) - prefer the practical angle on a subject over the academic one.";
 
+// User-requested (2026-11-28): "the goal here is to learn and become a
+// master or expert in that topic" - before this, branching always reached
+// outward for new adjacent subject matter, which surveys a neighborhood
+// rather than building expertise in one thing. Depth now comes before
+// breadth: given the mastery document's current coverage, prefer a
+// follow-up that deepens or fills a real gap in what's already there
+// over a brand-new tangential subject, even if the tangent is reachable
+// from the findings.
+const DEPTH_PRIORITY_INSTRUCTION =
+  "You are shown the current state of the mastery document for this focus area, if one exists. Prefer " +
+  "proposing a follow-up that deepens, extends, or fills a genuine gap in a section that's already there " +
+  "(the next level of detail, a related sub-question the document doesn't yet answer, a practical angle " +
+  "it's missing) over a brand-new topic that would start an unrelated section - the goal is depth and " +
+  "genuine expertise in this one subject, not breadth across many loosely related ones. Only propose " +
+  "something outside the document's current coverage if there's a clearly important gap a real expert in " +
+  "this subject would be expected to know, not just because it's interesting or reachable from the findings.";
+
 const FOLLOW_UP_SYSTEM_PROMPT = `You help an autonomous research assistant decide what to learn next.
 Given a topic it just finished researching and the verified findings from that research, suggest 0-3
 specific, concrete follow-up topics - natural next questions the findings themselves raise, not generic
-restatements of the original topic. ${USEFULNESS_INSTRUCTION} If a focus area is given, only suggest
-follow-ups that genuinely stay within or clearly relate to it - skip anything that would drift outside it,
-even if the findings raise it. You are also told what's already queued/in-progress and what's already been
-completed for this focus area - do NOT propose anything that duplicates or closely overlaps either list, even
-if worded differently; the point is to cover genuinely new ground, not re-ask something already covered or
-already coming up. If nothing specific stands out, return an empty list. Respond with exactly one JSON
-object: {"topics": string[]}.`;
+restatements of the original topic. ${USEFULNESS_INSTRUCTION} ${DEPTH_PRIORITY_INSTRUCTION} If a focus area
+is given, only suggest follow-ups that genuinely stay within or clearly relate to it - skip anything that
+would drift outside it, even if the findings raise it. You are also told what's already queued/in-progress
+and what's already been completed for this focus area - do NOT propose anything that duplicates or closely
+overlaps either list, even if worded differently; the point is to cover genuinely new ground, not re-ask
+something already covered or already coming up. If nothing specific stands out, return an empty list.
+Respond with exactly one JSON object: {"topics": string[]}.`;
 
 // Autonomous learning mode's branching step (see docs/learning-mode.md):
 // after a learning_mode-sourced queue item finishes, one Ollama call looks
@@ -79,6 +96,7 @@ export async function proposeFollowUpTopics(
   findings: db.FindingDetail[],
   focus?: string,
   queueContext?: { pending: string[]; done: string[] },
+  masteryMarkdown?: string | null,
 ): Promise<string[]> {
   const grounded = findings.filter((f) => f.confidence !== "unverified");
   if (grounded.length === 0) return [];
@@ -89,12 +107,18 @@ export async function proposeFollowUpTopics(
     ? `\n\nAlready queued/in-progress for this focus (don't duplicate): ${queueContext.pending.join("; ") || "(none)"}` +
       `\nAlready completed for this focus (don't duplicate): ${queueContext.done.join("; ") || "(none)"}`
     : "";
+  const masteryLine = masteryMarkdown
+    ? `\n\nCurrent mastery document for this focus area:\n${masteryMarkdown.slice(0, 4000)}`
+    : "";
 
   const { message } = await ollamaChat(config.ollamaHost, {
     model: config.researchModel,
     messages: [
       { role: "system", content: FOLLOW_UP_SYSTEM_PROMPT },
-      { role: "user", content: `Topic researched: ${topic}\n\nFindings:\n${findingsText}${focusLine}${queueLine}` },
+      {
+        role: "user",
+        content: `Topic researched: ${topic}\n\nFindings:\n${findingsText}${focusLine}${queueLine}${masteryLine}`,
+      },
     ],
     format: {
       type: "object",
@@ -110,11 +134,13 @@ export async function proposeFollowUpTopics(
 
 const SEED_SYSTEM_PROMPT_FOCUSED = `You help an autonomous research assistant pick its next topic to learn about when
 it has nothing queued. The user has asked it to stay within this focus area: {{FOCUS}}. ${USEFULNESS_INSTRUCTION}
-Given the user's current goals (if any) and a short list of things already researched recently, suggest exactly
-one new, specific, concrete topic within or clearly related to the focus area - prefer one that connects to a
-listed goal if a sensible connection exists, otherwise prefer the practical/applied angle on the focus area over
-an academic one. Must be genuinely different from what's already listed, not a close variation, and NOT something
-outside the focus area even if it seems interesting. Respond with exactly one JSON object: {"topic": string}.`;
+${DEPTH_PRIORITY_INSTRUCTION} Given the user's current goals (if any), the current mastery document for this
+focus area (if any), and a short list of things already researched recently, suggest exactly one new, specific,
+concrete topic within or clearly related to the focus area - prefer one that deepens/fills a gap in the
+existing mastery document, then one that connects to a listed goal, otherwise prefer the practical/applied
+angle on the focus area over an academic one. Must be genuinely different from what's already listed, not a
+close variation, and NOT something outside the focus area even if it seems interesting. Respond with exactly
+one JSON object: {"topic": string}.`;
 
 const SEED_SYSTEM_PROMPT_UNFOCUSED = `You help an autonomous research assistant pick its next topic to learn about when
 it has nothing queued. ${USEFULNESS_INSTRUCTION} Given the user's current goals (if any) and a short list of things
@@ -153,6 +179,15 @@ export async function proposeSeedTopic(config: Config, focus?: string): Promise<
   // something already completed for this exact focus area.
   const { done: domainDone } = await db.listResearchQueueByDomain(config, focus ?? null);
   const recentTitles = Array.from(new Set([...recent.slice(0, 10).map((e) => e.name), ...domainDone]));
+
+  // Depth-first continuation: once the planned curriculum is exhausted,
+  // the "what's next" fallback should still prefer deepening the existing
+  // mastery document over inventing a new tangent - see
+  // DEPTH_PRIORITY_INSTRUCTION.
+  const masteryDoc = focus ? await db.findMasteryDocument(config, focus) : undefined;
+  const masterySection = masteryDoc?.markdown
+    ? `\n\nCurrent mastery document for this focus area:\n${masteryDoc.markdown.slice(0, 4000)}`
+    : "";
 
   let goalsText = "(none)";
   try {
@@ -197,7 +232,7 @@ export async function proposeSeedTopic(config: Config, focus?: string): Promise<
         { role: "system", content: systemPrompt },
         {
           role: "user",
-          content: `${goalsSection}\n\nAlready researched recently:\n${recentText}${rejectedNote}`,
+          content: `${goalsSection}\n\nAlready researched recently:\n${recentText}${rejectedNote}${masterySection}`,
         },
       ],
       format: {

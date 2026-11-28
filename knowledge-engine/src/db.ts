@@ -94,6 +94,21 @@ export async function getDocument(config: Config, documentId: number): Promise<D
   return result.rows[0];
 }
 
+// User-requested (2026-11-28): "the goal here is to learn and become a
+// master or expert in that topic" - before this, every learning-mode
+// subtopic got its own disconnected document, so even after researching a
+// focus area for days there was never one cohesive body of knowledge, just
+// scattered fragments. One document per focus area (domain), found by
+// kind='mastery' - a free-text kind value, same no-CHECK-constraint
+// convention as every other kind on this table.
+export async function findMasteryDocument(config: Config, domain: string): Promise<DocumentRow | undefined> {
+  const result = await getPool(config).query<DocumentRow>(
+    `SELECT * FROM documents WHERE domain = $1 AND kind = 'mastery' LIMIT 1`,
+    [domain],
+  );
+  return result.rows[0];
+}
+
 export interface SourceRow {
   id: number;
   document_id: number;

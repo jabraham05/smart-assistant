@@ -360,6 +360,43 @@ parallel branching system. The user's "with that knowledge what else
 should I look into next" was already satisfied by `proposeFollowUpTopics`;
 the planning step was the actual gap.
 
+## Mastery documents: depth over breadth
+
+**2026-11-28 — user feedback, after reviewing the overnight run's output**:
+*"the goal here is to learn and become a master or expert in that topic, is
+this the right way to do this?"* It wasn't - every subtopic produced its
+own disconnected document, and branching always reached for new adjacent
+subject matter, which surveys a neighborhood rather than building
+expertise in one thing. Two changes:
+
+**One document per focus area, not one per subtopic.** New
+`knowledge-engine/src/engine/mastery.ts`'s `updateMasteryDocument(config,
+focus, topic, findings)`: finds-or-creates a single `documents` row per
+focus (`domain = focus`, `kind = 'mastery'`, via new `db.findMasteryDocument`),
+then one Ollama call merges the new subtopic's findings into the
+*existing* document's content - expanding/refining the relevant section,
+adding a new one if needed, organized by theme rather than chronologically.
+Only applies when an item has a domain/focus set; unfocused items keep the
+original one-project-per-topic path unchanged. Entities follow the same
+shape - `entities.ts` gained `updateEntityFile` (overwrite an existing
+entity's file in place) alongside the existing create-only `createEntity`,
+so there's one `mastery_topic` entity per focus area too, not one per
+subtopic. Known limitation: the existing markdown fed into each merge call
+is capped at 4000-6000 chars, not the full accumulated document - a very
+large mastery document could in principle lose old content on a later
+rewrite rather than preserve it verbatim; revisit (e.g. section-aware
+editing) if real usage shows this actually happening, not speculatively.
+
+**Depth-priority branching.** New `DEPTH_PRIORITY_INSTRUCTION`
+(`branch-topics.ts`), added to both `proposeFollowUpTopics` and
+`proposeSeedTopic`'s focused prompt: shown the mastery document's current
+content, instructed to prefer deepening/filling a gap in an existing
+section over starting a new tangential one, unless there's a clearly
+important gap a real expert in the subject would be expected to know.
+`proposeFollowUpTopics` gained an optional `masteryMarkdown` param (an
+excerpt of the current document); `proposeSeedTopic` fetches it itself via
+`findMasteryDocument` when a focus is set.
+
 ## Chat header toggle (chat-ui)
 
 Alongside the chat-invoked `learning_mode_control` tool, a direct checkbox
