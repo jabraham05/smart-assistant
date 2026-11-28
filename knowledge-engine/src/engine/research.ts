@@ -3,6 +3,7 @@ import * as db from "../db.js";
 import { search, type SearchResult } from "./search.js";
 import { decideRoute, type RouteDecision } from "./router.js";
 import { runResearchAgent } from "./research-agent.js";
+import type { CandidateBatch } from "./web-search.js";
 import { clusterFindings } from "./cluster-findings.js";
 import { verifyClusters, type VerifiedFinding } from "./verify.js";
 import { persistResearch } from "./persist-research.js";
@@ -38,11 +39,19 @@ export async function checkKnowledge(
 // this without awaiting it (see index.ts's POST /research handler) against
 // an already-created research_sessions row, updating its status when done
 // rather than returning a value directly.
-export async function runWebResearchAndPersist(config: Config, input: ResearchInput, sessionId: number): Promise<void> {
+export async function runWebResearchAndPersist(
+  config: Config,
+  input: ResearchInput,
+  sessionId: number,
+  // Set by drainQueue's parallel prefetch phase (research-queue.ts) - skips
+  // runResearchAgent's own fetchCandidatePassages call for this topic since
+  // it already ran concurrently with the rest of the claimed batch.
+  prefetched?: CandidateBatch,
+): Promise<void> {
   const notifyInfo = { sessionId, topic: input.query, originSessionId: input.originSessionId };
 
   try {
-    const agentResult = await runResearchAgent(config, input.query, input.domain);
+    const agentResult = await runResearchAgent(config, input.query, input.domain, prefetched);
     const clusters = clusterFindings(agentResult.findings, input.query);
     const findings = await verifyClusters(config, clusters);
 

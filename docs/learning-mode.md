@@ -397,6 +397,18 @@ differently. This is additional context for the same existing calls, not
 a second dedup mechanism - `enqueueTopic`'s own exact/overlap/already-known
 checks still run as the final gate regardless.
 
+## Parallel search/fetch across a drained batch
+
+**2026-11-28 — user feedback on efficiency**: moved to
+[`docs/knowledge-engine.md`](knowledge-engine.md)'s own dated entry - this
+is a `drainQueue`-wide change (shared with the idle/overnight path), not
+learning-mode-specific. Short version: the GPU has no spare VRAM for
+parallel inference, but the search/fetch half of research is pure network
+I/O, so it now runs concurrently across a whole claimed batch while the
+GPU-touching rank/extract step stays strictly serial. Learning mode itself
+still claims one topic per tick, so it doesn't see a wall-clock win from
+this yet - that needs a separate decision to raise its per-tick batch size.
+
 ## Verification
 
 Toggle on (via chat or the header checkbox) → manually fire a tick

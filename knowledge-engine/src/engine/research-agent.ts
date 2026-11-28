@@ -1,6 +1,6 @@
 import type { Config } from "../config.js";
 import { ollamaChat, parseJsonContent } from "../ollama.js";
-import { gatherWebPassages } from "./web-search.js";
+import { fetchCandidatePassages, rankPassages, type CandidateBatch } from "./web-search.js";
 import { isGrounded } from "./grounding.js";
 
 export interface Finding {
@@ -41,9 +41,32 @@ const SYNTHESIS_SYSTEM_PROMPT =
   "topic, return an empty findings list rather than padding one out. Respond with exactly one JSON object: " +
   '{"findings": [{"claim": string, "passageNumber": integer}]}.';
 
-export async function runResearchAgent(config: Config, topic: string, domain?: string): Promise<ResearchAgentResult> {
-  const { passages, noMatch } = await gatherWebPassages(config, topic, {
-    maxSources: 6,
+// User-requested (2026-11-28): the search/fetch half of research is pure
+// network I/O (no Ollama call), so it's safe to run concurrently across
+// several queued topics even on a GPU with no spare VRAM for parallel
+// inference - see web-search.ts's fetchCandidatePassages/rankPassages
+// split. Exported so drainQueue (research-queue.ts) can prefetch a whole
+// claimed batch via Promise.all before processing items one at a time.
+export async function prefetchResearchCandidates(config: Config, topic: string): Promise<CandidateBatch> {
+  return fetchCandidatePassages(config, topic, { maxSources: 6 });
+}
+
+// `prefetched`, when given, skips fetchCandidatePassages entirely and goes
+// straight to the GPU-touching rank+extract steps - the serialized half of
+// a drainQueue batch that already ran prefetchResearchCandidates in
+// parallel for every claimed item.
+export async function runResearchAgent(
+  config: Config,
+  topic: string,
+  domain?: string,
+  prefetched?: CandidateBatch,
+): Promise<ResearchAgentResult> {
+  const candidateBatch = prefetched ?? (await fetchCandidatePassages(config, topic, { maxSources: 6 }));
+  if (candidateBatch.noMatch) {
+    return { findings: [], iterations: 1, exhaustedIterations: false };
+  }
+
+  const { passages, noMatch } = await rankPassages(config, topic, candidateBatch.candidates, {
     maxPassages: 10,
     minScore: 0.35,
   });

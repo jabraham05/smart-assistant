@@ -85,34 +85,43 @@ export function keywordOverlapScore(query: string, passage: string): number {
   return overlap / queryKeywords.size;
 }
 
-interface Candidate {
+export interface Candidate {
   text: string;
   url: string;
   title: string;
 }
 
-// Search the live web, fetch full page text for the top candidates, split
-// each into passages, and rank every passage against the query - returning
-// only the ones that clear minScore. Replaces letting the model itself
-// decide relevance by reading raw fetched pages in-context (research-agent.ts's
-// old design): ranking and filtering happen here, deterministically, before
-// any LLM ever sees a token of this content.
-export async function gatherWebPassages(
+export interface CandidateBatch {
+  candidates: Candidate[];
+  noMatch: boolean;
+}
+
+// User-requested (2026-11-28): with only a 9GB GPU, running multiple LLM
+// calls concurrently isn't viable (effectively no free VRAM once the chat
+// + embedding models are resident - see docker-compose.yml's own
+// OLLAMA_FLASH_ATTENTION/OLLAMA_KV_CACHE_TYPE comments), so true parallel
+// *inference* across topics is off the table. But the search/fetch step
+// below is pure network I/O - no Ollama call at all - so it's genuinely
+// safe to run concurrently across multiple queued topics while the GPU-
+// touching rank/extract step (rankPassages, and research-agent.ts's
+// synthesis call) stays strictly serialized. Split out of the old single
+// gatherWebPassages so drainQueue (research-queue.ts) can run this phase
+// for a whole claimed batch via Promise.all before processing items one
+// at a time as before.
+export async function fetchCandidatePassages(
   config: Config,
   query: string,
-  options: GatherPassagesOptions = {},
-): Promise<GatheredPassages> {
+  options: Pick<GatherPassagesOptions, "maxSources" | "topic"> = {},
+): Promise<CandidateBatch> {
   const maxSources = options.maxSources ?? 5;
-  const maxPassages = options.maxPassages ?? 8;
-  const minScore = options.minScore ?? 0.35;
 
   if (!config.tavilyApiKey) {
-    return { passages: [], noMatch: true };
+    return { candidates: [], noMatch: true };
   }
 
   const searchResults = await tavilySearch(config.tavilyApiKey, query, { maxResults: maxSources, topic: options.topic });
   if (searchResults.length === 0) {
-    return { passages: [], noMatch: true };
+    return { candidates: [], noMatch: true };
   }
 
   const pages = await Promise.all(
@@ -137,6 +146,24 @@ export async function gatherWebPassages(
     }
   }
 
+  return { candidates, noMatch: candidates.length === 0 };
+}
+
+// The GPU-touching half: embed query+candidates (one batched call to the
+// small/cheap embedding model, not the big chat model) and rank/filter
+// deterministically - no LLM call here either, just cosine similarity +
+// keyword overlap. Kept separate from fetchCandidatePassages above so a
+// caller that already has a prefetched batch (drainQueue's parallel
+// phase) can skip straight to this, serialized, without re-fetching.
+export async function rankPassages(
+  config: Config,
+  query: string,
+  candidates: Candidate[],
+  options: Pick<GatherPassagesOptions, "maxPassages" | "minScore"> = {},
+): Promise<GatheredPassages> {
+  const maxPassages = options.maxPassages ?? 8;
+  const minScore = options.minScore ?? 0.35;
+
   if (candidates.length === 0) {
     return { passages: [], noMatch: true };
   }
@@ -159,4 +186,23 @@ export async function gatherWebPassages(
   const kept = scored.filter((p) => p.score >= minScore).slice(0, maxPassages);
 
   return { passages: kept, noMatch: kept.length === 0 };
+}
+
+// Search the live web, fetch full page text for the top candidates, split
+// each into passages, and rank every passage against the query - returning
+// only the ones that clear minScore. Replaces letting the model itself
+// decide relevance by reading raw fetched pages in-context (research-agent.ts's
+// old design): ranking and filtering happen here, deterministically, before
+// any LLM ever sees a token of this content. Thin wrapper over
+// fetchCandidatePassages + rankPassages for every caller that just wants one
+// topic's passages synchronously (the live web_search tool, /web-search) -
+// unchanged behavior/signature from before the split above.
+export async function gatherWebPassages(
+  config: Config,
+  query: string,
+  options: GatherPassagesOptions = {},
+): Promise<GatheredPassages> {
+  const { candidates, noMatch } = await fetchCandidatePassages(config, query, options);
+  if (noMatch) return { passages: [], noMatch: true };
+  return rankPassages(config, query, candidates, options);
 }

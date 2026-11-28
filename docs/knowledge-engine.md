@@ -819,3 +819,46 @@ Node service in the project in one commit, since `chat-ui` compares ids
 across services (e.g. a project's `coding_task_id` against a
 coding-orchestrator task id) — those only match if both sides agree on
 type.
+
+## 2026-11-28 — parallel search/fetch across a drained batch, GPU inference still strictly serial
+
+User-requested, from testing [`docs/learning-mode.md`](learning-mode.md):
+"we don't need to do all sequentially for all topics right" - but the
+user's own GPU has essentially no spare VRAM once the chat + embedding
+models are resident (a comment already in `docker-compose.yml`'s
+`OLLAMA_FLASH_ATTENTION`/`OLLAMA_KV_CACHE_TYPE` config notes only ~546MB
+free with both loaded), so running multiple Ollama calls concurrently
+isn't viable at all - it would thrash/queue behind itself, not speed
+anything up. The actual lever: per topic, `runResearchAgent`'s real shape
+is search+fetch (pure network I/O, zero Ollama calls) followed by exactly
+one `ollamaChat` call to extract findings - not an interleaved multi-turn
+agent loop. The search/fetch half can safely run concurrently across
+multiple queued topics with zero added GPU contention; only the
+extraction call (and ranking's embedding call) needs to stay serialized.
+
+`web-search.ts`'s `gatherWebPassages` split into two exported halves:
+`fetchCandidatePassages` (Tavily search + page fetch + chunk - pure I/O)
+and `rankPassages` (embed + score/filter - the one GPU-touching step,
+cheap/batched against the small embedding model, not the chat model).
+`gatherWebPassages` itself is now a thin wrapper calling both in sequence
+- unchanged behavior for every existing synchronous caller (the live
+`web_search` tool, `POST /web-search`).
+
+`research-agent.ts` gained `prefetchResearchCandidates` (just
+`fetchCandidatePassages`, exported for a caller that wants to prefetch
+ahead of time) and `runResearchAgent` gained an optional `prefetched`
+param - when given, skips its own fetch and goes straight to
+`rankPassages` + the extraction call. Threaded through
+`runWebResearchAndPersist` (`research.ts`) as the same optional param.
+
+`research-queue.ts`'s `drainQueue` runs the new parallel phase first:
+`Promise.all` over `prefetchResearchCandidates` for every item
+`claimNextResearchQueueEntries` just claimed, keyed by item id, *before*
+the existing sequential per-item loop (already-known check → research →
+persist → consolidate → branch → notify) - that loop is otherwise
+unchanged, just passing each item's prefetched batch through instead of
+letting `runResearchAgent` re-fetch it. Benefits any multi-item drain
+(the idle/overnight path already claims up to `researchQueueDrainLimit`
+at once); learning mode's own tick still claims one topic at a time, so it
+doesn't yet see a wall-clock win from this - that would require raising
+its per-tick batch size, a separate pacing decision not made here.

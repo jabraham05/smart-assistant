@@ -1,6 +1,8 @@
 import type { Config } from "../config.js";
 import * as db from "../db.js";
 import { checkKnowledge, runWebResearchAndPersist } from "./research.js";
+import { prefetchResearchCandidates } from "./research-agent.js";
+import type { CandidateBatch } from "./web-search.js";
 import type { SearchResult } from "./search.js";
 import { proposeFollowUpTopics, isGenuinelyAlreadyKnown } from "./branch-topics.js";
 import { consolidateProject } from "./consolidate.js";
@@ -108,12 +110,19 @@ export interface DrainResult {
 }
 
 // The self-learning research queue's read/drain path. Called from
-// event-bus's wake-event trigger (POST /calendar/poll-check), sequentially
-// (not parallel) to bound Ollama load during an idle/overnight run - one
-// topic's full agent-loop run finishes before the next one starts. Each
-// item's completion uses deferNotify:true, so it folds into event-bus's
-// existing overnight-digest bullet list (getPendingDigestEvents) rather
-// than needing any new notification path.
+// event-bus's wake-event trigger (POST /calendar/poll-check). The GPU-
+// touching work (rank+extract per topic) still runs strictly sequentially
+// - one topic's full agent-loop run finishes before the next one starts -
+// since this machine's GPU has no spare VRAM for parallel inference (see
+// web-search.ts's fetchCandidatePassages/rankPassages split for the full
+// reasoning). But the search/page-fetch half of each claimed item is pure
+// network I/O, so the whole claimed batch's prefetch runs concurrently via
+// Promise.all below, before the sequential loop - a real wall-clock win on
+// a multi-item drain (the idle/overnight path already claims up to several
+// at once) with zero added GPU contention. Each item's completion uses
+// deferNotify:true, so it folds into event-bus's existing overnight-digest
+// bullet list (getPendingDigestEvents) rather than needing any new
+// notification path.
 //
 // learningModeSessionId is set only by event-bus's /learning-mode/tick
 // (see docs/learning-mode.md) - when present, a learning_mode-sourced item
@@ -133,6 +142,16 @@ export async function drainQueue(
   let succeeded = 0;
   let failed = 0;
   const completed: { topic: string; summary: string }[] = [];
+
+  // Parallel I/O-only phase - no Ollama call, so no GPU contention risk
+  // regardless of batch size. Prefetched for every claimed item up front
+  // even though some may turn out "already known" below and never use
+  // it - cheap network work, and still strictly faster in the common case
+  // than fetching one at a time inside the sequential loop.
+  const prefetchResults = await Promise.all(
+    claimed.map((item) => prefetchResearchCandidates(config, item.topic)),
+  );
+  const prefetchByItemId = new Map<number, CandidateBatch>(claimed.map((item, i) => [item.id, prefetchResults[i]]));
 
   for (const item of claimed) {
     const isLearningMode = item.trigger_source === "learning_mode";
@@ -183,6 +202,7 @@ export async function drainQueue(
           deferNotify: true,
         },
         session.id,
+        prefetchByItemId.get(item.id),
       );
 
       const detail = await db.getResearchSessionDetail(config, session.id);
