@@ -369,23 +369,44 @@ own disconnected document, and branching always reached for new adjacent
 subject matter, which surveys a neighborhood rather than building
 expertise in one thing. Two changes:
 
-**One document per focus area, not one per subtopic.** New
-`knowledge-engine/src/engine/mastery.ts`'s `updateMasteryDocument(config,
-focus, topic, findings)`: finds-or-creates a single `documents` row per
-focus (`domain = focus`, `kind = 'mastery'`, via new `db.findMasteryDocument`),
-then one Ollama call merges the new subtopic's findings into the
-*existing* document's content - expanding/refining the relevant section,
-adding a new one if needed, organized by theme rather than chronologically.
+**One document per focus area, not one per subtopic - section-aware, not
+whole-document rewrites.** New `knowledge-engine/src/engine/mastery.ts`'s
+`updateMasteryDocument(config, focus, topic, findings)`: finds-or-creates a
+single `documents` row per focus (`domain = focus`, `kind = 'mastery'`, via
+new `db.findMasteryDocument`). The first version of this merged new
+findings by feeding the whole accumulated document (capped) back into one
+"rewrite everything" call - flagged at the time as a real scaling risk (a
+large document could lose old content on a later rewrite) and fixed before
+it happened, per the user's own request: figure out whether new findings
+belong to an existing section, need a new section, or are substantial
+enough to deserve their own separate document, then only touch what
+actually needs to change.
+
+Sections are stored as `{heading, content}[]` in `documents.metadata` (new
+`db.setDocumentMetadata` - a free-form JSONB column, no new table needed);
+`documents.markdown` is deterministically re-rendered from the sections
+list every time, so every existing reader of `.markdown` keeps working
+unchanged. Two Ollama calls per update, both bounded regardless of how
+large the document has grown: `decidePlacement` sees only section
+*headings* plus a ~150-char gist of each (never full content) and returns
+`update_section` (pick an existing heading), `new_section` (propose a new
+one), or `separate_document` (propose a title for a standalone write-up);
+`synthesizeSection` then touches only the one section actually being
+written - either rewriting it with the new findings merged in, or writing
+it fresh. A `separate_document` decision creates a real standalone
+`documents` row (`kind: 'mastery_subtopic'`, linked via
+`metadata.parentDocumentId`) for subtopics big enough to warrant their own
+full write-up, and leaves a short pointer section in the root document
+("See the dedicated document on X - document #N - for full depth") so the
+root stays a complete map of everything learned rather than silently
+missing something.
+
 Only applies when an item has a domain/focus set; unfocused items keep the
-original one-project-per-topic path unchanged. Entities follow the same
-shape - `entities.ts` gained `updateEntityFile` (overwrite an existing
-entity's file in place) alongside the existing create-only `createEntity`,
-so there's one `mastery_topic` entity per focus area too, not one per
-subtopic. Known limitation: the existing markdown fed into each merge call
-is capped at 4000-6000 chars, not the full accumulated document - a very
-large mastery document could in principle lose old content on a later
-rewrite rather than preserve it verbatim; revisit (e.g. section-aware
-editing) if real usage shows this actually happening, not speculatively.
+original one-project-per-topic path unchanged. Entities follow the root
+document's shape - `entities.ts` gained `updateEntityFile` (overwrite an
+existing entity's file in place) alongside the existing create-only
+`createEntity`, so there's one `mastery_topic` entity per focus area, kept
+in sync with the root document's re-rendered markdown on every update.
 
 **Depth-priority branching.** New `DEPTH_PRIORITY_INSTRUCTION`
 (`branch-topics.ts`), added to both `proposeFollowUpTopics` and

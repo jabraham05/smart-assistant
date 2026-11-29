@@ -888,6 +888,18 @@ export async function setDocumentMarkdown(config: Config, documentId: number, ma
   ]);
 }
 
+// User-requested (2026-11-28): mastery.ts stores a mastery document's
+// section structure ({heading, content}[]) in metadata rather than a new
+// table - documents.metadata is already a free-form JSONB column with no
+// other structural meaning imposed on it, same "reuse what's there"
+// convention as kind/status's free-text values.
+export async function setDocumentMetadata(config: Config, documentId: number, metadata: Record<string, unknown>): Promise<void> {
+  await getPool(config).query(`UPDATE documents SET metadata = $2::jsonb, updated_at = now() WHERE id = $1`, [
+    documentId,
+    JSON.stringify(metadata),
+  ]);
+}
+
 export async function findResearchSessionByTopic(
   config: Config,
   topic: string,
