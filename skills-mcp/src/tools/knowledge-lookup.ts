@@ -14,7 +14,20 @@ import { errorResult, textResult } from "../types.js";
 // answer. Capping each item's content here, not raising maxWebSources/topK's
 // own caps - those already bound how many results come back; this bounds
 // how much raw text each one is allowed to carry into the model's context.
-const _MAX_CONTENT_CHARS = 600;
+//
+// Lowered 600 -> 300 (2026-12-02, session amy-main): a genuinely
+// search-heavy question ("full Marvel/Fox movie list before Avengers:
+// Doomsday") made 6 search-tool calls in one turn, each still up to ~6.7KB
+// even at the 600 cap (up to 8 items/call between saved-knowledge + web
+// passages), pushing the final request to 21,228 input tokens against a
+// 16,384 num_ctx - Ollama silently truncated from the oldest end (almost
+// certainly the system prompt), and the model lost its own formatting/
+// coherence instructions mid-generation, visibly "thinking out loud" in
+// the shipped reply ("...Avengers! Wait no I..."). 300 isn't enough for
+// every nuance but is enough for the fact/date this tool exists to
+// surface; paired with the num_ctx bump (see docker-compose.yml's
+// OLLAMA_CONTEXT_LENGTH) rather than relied on alone.
+const _MAX_CONTENT_CHARS = 300;
 
 function truncate(text: string): string {
   return text.length > _MAX_CONTENT_CHARS ? `${text.slice(0, _MAX_CONTENT_CHARS)}…` : text;
