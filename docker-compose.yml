@@ -77,7 +77,23 @@ services:
       # tokens well before a Coder/Tester round naturally finishes -
       # coding-orchestrator/src/ollama.ts now also sets this explicitly per
       # request (numCtx) rather than depending on this default implicitly.
-      OLLAMA_CONTEXT_LENGTH: "16384"
+      #
+      # Bumped again 16384 -> 24576 (2026-12-02, session amy-main): a
+      # search-heavy turn (6 knowledge_lookup/web_search calls answering a
+      # question about recent/upcoming movies) hit 21,228 input tokens,
+      # already past 16384 even after agent-service's OllamaModel still
+      # doesn't pass a per-request num_ctx (same gap this comment already
+      # described - unresolved, not reintroduced) - Ollama silently
+      # truncated from the oldest end, almost certainly dropping the system
+      # prompt, and the model visibly lost its own coherence/formatting
+      # instructions mid-reply. Paired with lower per-passage truncation
+      # caps in skills-mcp's knowledge-lookup.ts/web-search.ts (600->300
+      # chars) rather than relying on a bigger window alone. Checked
+      # headroom again before bumping: nvidia-smi showed 3.2GB free with
+      # only qwen3.5:9b (5.9GB) + nomic-embed-text resident - a 1.5x ctx
+      # increase costs KV-cache VRAM, not model-weight VRAM, so this is a
+      # moderate, not doubled, step for that reason.
+      OLLAMA_CONTEXT_LENGTH: "24576"
       # Shrinks per-model KV cache VRAM usage (~half at q8_0 vs the f16
       # default) at effectively no quality cost, and flash attention is
       # required for KV cache quantization to apply at all. Real, measured

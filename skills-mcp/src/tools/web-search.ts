@@ -14,10 +14,15 @@ import { errorResult, textResult } from "../types.js";
 // truncate already fixed there (see that file's comment) - web_search just
 // never got the same fix, and the model still reaches for it directly (by
 // its literal name) often enough, despite knowledge_lookup being the
-// intended live tool, that leaving it uncapped matters. Same 600-char cap,
-// kept here rather than factored into a shared helper - low duplication
-// risk for two call sites, not worth the indirection.
-const _MAX_CONTENT_CHARS = 600;
+// intended live tool, that leaving it uncapped matters.
+//
+// Lowered 600 -> 300 (2026-12-02, session amy-main): see knowledge-lookup.ts's
+// matching comment - a search-heavy turn made 6 tool calls in one turn and
+// still overflowed num_ctx at the 600 cap, truncating the system prompt and
+// producing a visibly incoherent reply. Kept as its own constant here
+// rather than factored into a shared helper - low duplication risk for two
+// call sites, not worth the indirection.
+const _MAX_CONTENT_CHARS = 300;
 
 export function truncate(text: string): string {
   return text.length > _MAX_CONTENT_CHARS ? `${text.slice(0, _MAX_CONTENT_CHARS)}…` : text;
