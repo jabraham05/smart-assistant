@@ -194,6 +194,33 @@ def test_normalize_output_current_info_intent_forces_web_and_multi_turn():
     assert "knowledge_lookup" in result.relevant_tools
 
 
+def test_normalize_output_current_info_intent_catches_recency_without_a_tech_noun():
+    # The original regex only fired when a tech/price noun (version/
+    # release/price/update/model/edition) followed the relative-time word,
+    # which is exactly why "who won the most recent Super Bowl" slipped
+    # through live and got a confidently fabricated, stale answer. Any
+    # relative-time word should force the check regardless of noun.
+    result = _normalize_output(
+        _output(multiTurn=False, toolsNeeded=[], response="The Chiefs won last Sunday."),
+        "Who won the most recent Super Bowl?",
+        None,
+    )
+    assert result.multi_turn is True
+    assert "web" in result.relevant_groups
+    assert "knowledge_lookup" in result.relevant_tools
+
+
+def test_normalize_output_current_info_intent_excludes_weather_and_calendar():
+    # NON_LOOKUP_QUESTION categories have their own dedicated tool already
+    # (weather_get, calendar) - forcing an extra web lookup on top would be
+    # redundant, not a correctness fix.
+    result = _normalize_output(
+        _output(multiTurn=False, toolsNeeded=[]), "What's the current weather like?", None
+    )
+    assert result.multi_turn is False
+    assert "web" not in result.relevant_groups
+
+
 def test_normalize_output_current_info_intent_ignores_unrelated_questions():
     result = _normalize_output(
         _output(multiTurn=False, toolsNeeded=[]), "What's the capital of France?", None

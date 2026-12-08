@@ -35,6 +35,7 @@ from pydantic_ai.messages import (
 
 from . import (
     context_builder,
+    evidence_registry,
     event_bus_client,
     growth_background,
     growth_db,
@@ -208,6 +209,12 @@ async def _run_turn(
     state.attempt += 1
     text_parts: list[str] = []
     open_tool_calls: dict[str, tuple[str, int]] = {}  # tool_call_id -> (tool_name, iteration)
+    # Evidence Registry (2026-12-08, passive-recording phase - see
+    # evidence_registry.py's module docstring): args aren't on the result
+    # event, only the call event, so they have to be carried forward keyed
+    # by tool_call_id the same way open_tool_calls already carries
+    # tool_name/iteration.
+    tool_call_args: dict[str, dict] = {}
     iteration = 0
     _turn_started = time.monotonic()
     beat_emitter = response_blocks.BeatEmitter(emit) if beats_enabled else None
@@ -248,6 +255,7 @@ async def _run_turn(
                         open_tool_calls[event.part.tool_call_id] = (tool_name, iteration)
                         state.called_tools.append(tool_name)
                         tool_args = event.part.args_as_dict() if hasattr(event.part, "args_as_dict") else {}
+                        tool_call_args[event.part.tool_call_id] = tool_args
                         logger.info(
                             "tool call session=%s attempt=%d iteration=%d name=%s args=%s",
                             session_id, state.attempt, iteration, tool_name,
@@ -301,6 +309,26 @@ async def _run_turn(
                         else:
                             state.last_tool_error = None
                             state.tool_results.append(result_text)
+                        # Evidence Registry: passive recording only (see
+                        # evidence_registry.py's module docstring) - records
+                        # what actually happened, doesn't act on it yet.
+                        # asyncio.create_task, not awaited inline, same
+                        # "never add Redis/Postgres latency to the live
+                        # per-tool-call loop" convention as every other
+                        # best-effort write in this turn's critical path
+                        # (growth_db.record_observation calls elsewhere in
+                        # this file are the same pattern).
+                        asyncio.create_task(
+                            evidence_registry.record_evidence(
+                                config,
+                                session_id,
+                                f"{session_id}-a{state.attempt}",
+                                tool_name,
+                                evidence_registry.infer_outcome_from_tool_result(result_text, is_error),
+                                tool_call_args.get(event.part.tool_call_id, {}),
+                                result_summary=None if is_error or not result_text.strip() else result_text[:300],
+                            )
+                        )
                         yield (
                             emit(
                                 "trace",

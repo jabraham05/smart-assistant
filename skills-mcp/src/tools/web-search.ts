@@ -52,7 +52,20 @@ export function registerWebSearch(server: McpServer, config: Config): void {
         "happens, try again with a more targeted or differently-worded query (a different phrasing, a " +
         "specific model/product/year, a site- or forum-specific angle) before concluding nothing exists.",
       inputSchema: {
-        query: z.string().describe("The search query, as specific as possible."),
+        // Same two real, live-verified incidents as knowledge-lookup.ts's
+        // matching comment (2026-12-02, session amy-main): resolve
+        // relative time words to the actual date/year, and anchor
+        // business/place queries with a review-site term - both fixed
+        // the exact failure directly, confirmed by testing the
+        // reformulated query against the real pipeline.
+        query: z
+          .string()
+          .describe(
+            "The search query, as specific as possible. Resolve relative time words (\"most recent\", " +
+              "\"latest\", \"current\") to the actual date/year first - write \"Super Bowl 2026 winner\", not " +
+              "\"most recent Super Bowl winner\". For a specific business/place, add a review-site anchor term " +
+              "(\"Yelp\", \"reviews\") rather than a bare \"best X in <place>\" phrasing.",
+          ),
         topic: z
           .enum(["general", "news"])
           .optional()
