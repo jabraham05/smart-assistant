@@ -199,6 +199,72 @@ LEARNING_MODE_INTENT = re.compile(
     re.IGNORECASE,
 )
 
+# Real incident (2026-12-08, session amy-main): asked who won the most
+# recent Super Bowl, the model's own `response` field (its multiTurn=true
+# "opener") was "San Francisco defeated Philadelphia in what appears to be
+# your latest query context about 'most recent', but I must verify the
+# actual current record since it's December 2026." - a guessed answer,
+# streamed directly to the user as an acknowledgment, before any tool had
+# run. Prompt wording alone (see RESPOND_INSTRUCTIONS's response field
+# above) already failed once for this exact case under the old "be
+# specific, not generic" instruction - same "don't trust the model to be
+# disciplined when a deterministic constraint can enforce it instead"
+# lesson as every other guard in this file. This can't be a precise
+# semantic check ("is this an answer" is a meaning judgment, not a
+# pattern), so it's deliberately conservative in one direction only: a
+# false positive here just swaps a slightly-too-specific but harmless
+# opener for a generic one (no real cost); a false negative lets a
+# speculative answer back through (the actual incident). Two
+# independent, narrow checks, either one failing routes to a safe generic
+# fallback - never the other way around.
+#
+# A legitimate acknowledgment always leads with Amy describing her OWN
+# intended action - "I'll check...", "Let me verify...". An answer
+# doesn't need that framing at all; it just states the answer. Requiring
+# this exact lead-in catches the real incident outright (it opens with a
+# team name, not "I'll").
+_ACK_ACTION_LEAD_IN = re.compile(
+    r"^\s*(I'll|I will|I'm going to|I am going to|Let me|I need to|I'm about to)\b",
+    re.IGNORECASE,
+)
+# Independent of position in the text (not just the lead-in) - hedge
+# phrasing ("I think", "probably") is the model guessing out loud, and a
+# definitive-outcome verb applied to a result ("won", "defeated",
+# "confirmed") is the model stating a conclusion either way, even if it
+# happens to also have the right lead-in before trailing into one.
+_ACK_SPECULATIVE_CONTENT = re.compile(
+    r"\b(i think|probably|likely|appears to be|my guess|it seems|seems like|"
+    r"according to|won|defeated|confirmed|announced|revealed|turns out)\b",
+    re.IGNORECASE,
+)
+
+# Falls back by category per the acknowledgment contract (RESPOND_INSTRUCTIONS) -
+# checked in the TOOL_GROUPS order that matters most to get right (web
+# lookups are the exact incident this exists for), not alphabetical.
+_ACK_FALLBACK_BY_GROUP: dict[str, str] = {
+    "web": "I'll check the latest information.",
+    "knowledge": "I'll look that up in what I've saved.",
+    "scheduling": "I'll check your calendar.",
+    "research": "I'll check on that research.",
+}
+_ACK_GENERIC_FALLBACK = "I'll work through that."
+
+
+def validate_acknowledgment(response: str, multi_turn: bool, relevant_groups: list[str]) -> str:
+    """Pure, deterministic - the Level B backstop the prompt-only fix above
+    (Level A) isn't trusted to hold alone (see this file's house style).
+    A no-op when multi_turn is false: that's main.py's real final answer,
+    not an acknowledgment, and must never be touched here."""
+    if not multi_turn:
+        return response
+    if _ACK_ACTION_LEAD_IN.search(response) and not _ACK_SPECULATIVE_CONTENT.search(response):
+        return response
+    for group in ("web", "knowledge", "scheduling", "research"):
+        if group in relevant_groups:
+            return _ACK_FALLBACK_BY_GROUP[group]
+    return _ACK_GENERIC_FALLBACK
+
+
 BEHAVIOR_FEEDBACK_CATEGORIES = [
     "communication",
     "tool_selection",
@@ -269,11 +335,18 @@ RESPOND_INSTRUCTIONS = (
     "- response: your actual reply to the user, in Amy's voice. If multiTurn is false, this is the "
     "COMPLETE, FINAL answer - it must only state facts that actually appear in the context given to "
     "you below (persona notes, stored memories, stored knowledge); never add a specific detail from "
-    "general knowledge just because it sounds plausible. If multiTurn is true, this is a short, "
-    "natural, SPECIFIC opener describing what you're about to do - not a generic 'let me check on "
-    "that', say what, e.g. 'Let me check the current release for you' or 'I'll trace the tool-call "
-    "path and reproduce the failure first.' For a quick lookup, keep the opener short; it's fine to "
-    "lean on verifying the result rather than narrating the plan.\n"
+    "general knowledge just because it sounds plausible. If multiTurn is true, this is NOT an answer - "
+    "it is a short status message describing the action you're about to perform, nothing else. Real "
+    "incident this rule exists because of: asked who won the most recent Super Bowl, a prior version "
+    "of this instruction (which only said 'be specific, not generic') produced 'San Francisco defeated "
+    "Philadelphia... but I must verify' - a guessed answer dressed up as an opener, shown directly to "
+    "the user before any tool ever ran. Follow this contract exactly: never provide an answer to the "
+    "user's question here. Never introduce names, dates, numbers, or factual conclusions that haven't "
+    "been verified by a tool yet. Never speculate or guess. Never expose internal reasoning, "
+    "classification decisions, or tool-planning details. Describe the intended action, not its "
+    "expected outcome. Prefer concise, natural language over unnecessary specificity - e.g. 'I'll "
+    "check the latest information.', 'I'll check your calendar for tomorrow.', 'I'll look that up in "
+    "your files.'\n"
     "- multiTurn: true only if you need to actually use a tool from one of the categories above, or "
     "need multi-step work, to give a correct, complete answer - false if you already have everything "
     "you need right now (from the context given to you, or general knowledge/conversation that needs "
@@ -607,7 +680,7 @@ def _normalize_output(
     ]
 
     return TurnOutput(
-        response=parsed.response,
+        response=validate_acknowledgment(parsed.response, multi_turn, relevant_groups),
         multi_turn=multi_turn,
         relevant_groups=relevant_groups,
         relevant_tools=relevant_tools,

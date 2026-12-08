@@ -3,7 +3,13 @@
 invariant-enforcement step). The LLM-calling path (generate_response) requires
 a live Ollama instance and is covered by the eval-harness parity run, not here."""
 
-from src.respond import AmyResponseOutput, MemorableItemOutput, _normalize_output, expand_groups_to_tools
+from src.respond import (
+    AmyResponseOutput,
+    MemorableItemOutput,
+    _normalize_output,
+    expand_groups_to_tools,
+    validate_acknowledgment,
+)
 
 
 def _output(**overrides) -> AmyResponseOutput:
@@ -216,3 +222,72 @@ def test_normalize_output_behavior_feedback_requires_known_category_and_nonempty
     )
     assert result.behavior_feedback is not None
     assert result.behavior_feedback.category == "communication"
+
+
+# Fix #2 (acknowledgment safety, 2026-12-08, session amy-main): real
+# incident reproduced below as a fixture - "San Francisco defeated
+# Philadelphia in what appears to be your latest query context about
+# 'most recent', but I must verify the actual current record since it's
+# December 2026." was shown directly to the user as the acknowledgment
+# for a multiTurn=true turn, before any tool had run.
+
+
+def test_validate_acknowledgment_passes_through_a_legitimate_opener():
+    text = "I'll check the current release for you."
+    assert validate_acknowledgment(text, True, ["web"]) == text
+
+
+def test_validate_acknowledgment_rejects_the_real_incident_text():
+    leaked = (
+        "San Francisco defeated Philadelphia in what appears to be your latest query context about "
+        "'most recent', but I must verify the actual current record since it's December 2026."
+    )
+    result = validate_acknowledgment(leaked, True, ["web"])
+    assert result != leaked
+    assert result == "I'll check the latest information."
+
+
+def test_validate_acknowledgment_rejects_a_speculative_claim_even_with_a_correct_lead_in():
+    # The lead-in alone isn't enough - speculative/outcome content later in
+    # the same sentence must still be caught.
+    text = "I'll check, but it was probably the Chiefs who won."
+    result = validate_acknowledgment(text, True, ["web"])
+    assert result == "I'll check the latest information."
+
+
+def test_validate_acknowledgment_preserves_a_legitimate_calendar_date():
+    # A date in a legitimate action description must not be treated as a
+    # speculative claim just because it's specific - only the lead-in and
+    # speculative-content patterns matter, not mere presence of a number/date.
+    text = "I'll check your calendar for December 9."
+    assert validate_acknowledgment(text, True, ["scheduling"]) == text
+
+
+def test_validate_acknowledgment_falls_back_by_category_web():
+    assert validate_acknowledgment("The answer is 42.", True, ["web"]) == "I'll check the latest information."
+
+
+def test_validate_acknowledgment_falls_back_by_category_calendar():
+    assert validate_acknowledgment("You have a meeting at 3pm.", True, ["scheduling"]) == "I'll check your calendar."
+
+
+def test_validate_acknowledgment_falls_back_to_generic_with_no_matching_category():
+    assert validate_acknowledgment("Done.", True, ["self-growth"]) == "I'll work through that."
+
+
+def test_validate_acknowledgment_is_a_noop_when_multi_turn_is_false():
+    # multiTurn=false means this IS the final answer, not an acknowledgment -
+    # must never be rewritten here regardless of its content.
+    text = "The capital of France is Paris."
+    assert validate_acknowledgment(text, False, []) == text
+
+
+def test_validate_acknowledgment_catches_contaminated_or_leaked_content_regardless_of_source():
+    # Can't detect WHERE text came from at this layer (pure post-processing
+    # on already-generated text) - but any such content still has to pass
+    # the same lead-in/speculative-content checks as anything else, so
+    # leaked prior-turn-shaped content is caught the same way the real
+    # incident was, not via source-tracking.
+    leaked_from_elsewhere = "Your flight to Seattle departs at 6pm tomorrow."
+    result = validate_acknowledgment(leaked_from_elsewhere, True, ["knowledge"])
+    assert result == "I'll look that up in what I've saved."
