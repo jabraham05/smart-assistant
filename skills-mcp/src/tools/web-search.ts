@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { Config } from "../config.js";
 import { errorResult, textResult } from "../types.js";
+import { resolveTopic } from "../lib/temporal-intent.js";
 
 // Real, live-verified incident (2026-10-19, session amy-main): this tool had
 // no cap at all - "each passage already fetched in full" per its own
@@ -84,10 +85,17 @@ export function registerWebSearch(server: McpServer, config: Config): void {
         return errorResult("Web search is not configured (TAVILY_API_KEY not set).");
       }
       try {
+        // Fix #3: don't trust the model's own topic choice for recency -
+        // a relative query ("latest", "most recent", "current") with no
+        // explicit date gets forced to "news" regardless of what was
+        // passed, since that's the only way to get both recency-biased
+        // results and a publishedDate (Fix #1) back from Tavily at all.
+        // An explicit date reference always preserves the caller's choice.
+        const resolvedTopic = resolveTopic(query, topic);
         const res = await fetch(`${config.knowledgeEngineUrl}/web-search`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ query, topic, maxSources: maxResults }),
+          body: JSON.stringify({ query, topic: resolvedTopic, maxSources: maxResults }),
         });
         if (!res.ok) {
           const body = await res.text().catch(() => "");
