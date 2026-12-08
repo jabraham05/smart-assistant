@@ -9,6 +9,18 @@ export interface RankedPassage {
   url: string;
   title: string;
   score: number;
+  // Real, live-verified incident (2026-12-08, session amy-main, Super Bowl
+  // "most recent winner" query): Tavily's own search result carries a
+  // publishedDate, but it was being discarded one function later
+  // (fetchCandidatePassages below only ever kept {url, title, text} from
+  // each fetched page) - by the time anything reached ranking or the
+  // model, there was no structured way to tell a year-old result from a
+  // current one, so the model picked a confident, detailed, but outdated
+  // Wikipedia page over a correct one-line mention buried in a different
+  // result. Optional: not every page has a known publish date, and this
+  // is additive metadata, not a new filtering mechanism - minScore/
+  // selectDiversePassages still decide what's returned.
+  publishedDate?: string;
 }
 
 export interface GatherPassagesOptions {
@@ -89,6 +101,7 @@ export interface Candidate {
   text: string;
   url: string;
   title: string;
+  publishedDate?: string;
 }
 
 export interface CandidateBatch {
@@ -128,7 +141,7 @@ export async function fetchCandidatePassages(
     searchResults.map(async (r) => {
       try {
         const page = await extractUrl(config.scraplingServiceUrl, r.url);
-        return page.text ? { url: r.url, title: r.title, text: page.text } : null;
+        return page.text ? { url: r.url, title: r.title, text: page.text, publishedDate: r.publishedDate } : null;
       } catch {
         // A single page failing to fetch (dead link, blocked, timeout)
         // shouldn't fail the whole query - the other candidates still get
@@ -141,12 +154,23 @@ export async function fetchCandidatePassages(
   const candidates: Candidate[] = [];
   for (const page of pages) {
     if (!page) continue;
-    for (const chunk of chunkText(page.text)) {
-      candidates.push({ text: chunk, url: page.url, title: page.title });
-    }
+    candidates.push(...pageToCandidates(page));
   }
 
   return { candidates, noMatch: candidates.length === 0 };
+}
+
+// Pure: every chunk of one page carries that page's own publishedDate
+// (the date is a property of the page, not of any one chunk within it).
+// Split out so the date-carrying behavior is directly unit-testable
+// without the real page fetch - see web-search.test.ts.
+export function pageToCandidates(page: { url: string; title: string; text: string; publishedDate?: string }): Candidate[] {
+  return chunkText(page.text).map((chunk) => ({
+    text: chunk,
+    url: page.url,
+    title: page.title,
+    publishedDate: page.publishedDate,
+  }));
 }
 
 // The GPU-touching half: embed query+candidates (one batched call to the
@@ -179,13 +203,21 @@ export async function rankPassages(
     // semantically-similar-but-off-topic passage that never actually
     // mentions the thing being asked about.
     const score = semantic * 0.7 + keyword * 0.3;
-    return { text: c.text, url: c.url, title: c.title, score };
+    return candidateToRankedPassage(c, score);
   });
 
   scored.sort((a, b) => b.score - a.score);
   const kept = scored.filter((p) => p.score >= minScore).slice(0, maxPassages);
 
   return { passages: kept, noMatch: kept.length === 0 };
+}
+
+// Pure: carries a candidate's publishedDate through into its ranked form -
+// split out so this doesn't silently regress (the exact bug this file's
+// RankedPassage comment documents) without needing a real embedding call
+// to test it. See web-search.test.ts.
+export function candidateToRankedPassage(candidate: Candidate, score: number): RankedPassage {
+  return { text: candidate.text, url: candidate.url, title: candidate.title, score, publishedDate: candidate.publishedDate };
 }
 
 // Search the live web, fetch full page text for the top candidates, split

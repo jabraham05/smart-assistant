@@ -25,6 +25,7 @@ interface WebPassage {
   url: string;
   title: string;
   score: number;
+  publishedDate?: string;
 }
 
 /** One factual lookup across saved world knowledge and the live web. */
@@ -39,7 +40,24 @@ export function registerKnowledgeLookup(server: McpServer, config: Config): void
         "reference material, current information, or when unsure. This is a lookup only; it does not " +
         "start or save a research task. Growth decides what deserves ongoing research, and the Research " +
         "agent creates or updates the saved knowledge document. For facts about what the user told Amy, " +
-        "use memory_recall. If neither source supports an answer, say you could not verify it.",
+        "use memory_recall. If neither source supports an answer, say you could not verify it. " +
+        // Real, live-verified incident (2026-12-08, session amy-main): asked
+        // for the most recent Super Bowl winner, the model received both a
+        // correct Super Bowl LX passage and an outdated Super Bowl LIX one
+        // in the SAME response, and picked the outdated one - a detailed
+        // Wikipedia page read as more authoritative than a correct but
+        // terse one-line mention. publishedDate (when present) is the
+        // actual date of the SOURCE PAGE, not necessarily the event or fact
+        // it describes - a January 2026 article can describe a February
+        // 2026 event that hasn't happened yet, or recap one from years
+        // earlier. Use it as one signal among several, never the sole
+        // basis for picking a "most recent" answer.
+        "Web results may include a publishedDate - that's when the source page was published, not " +
+        "necessarily when the event/fact it describes happened. If web results disagree, don't just " +
+        "trust the most detailed-sounding one: check whether each result's content actually describes " +
+        "something that has already occurred as of today, and prefer the one that correctly reflects " +
+        "the current/most recent state - if that's genuinely unclear from what's available, say so " +
+        "rather than picking confidently.",
       inputSchema: {
         query: z.string().min(1, "query must not be empty").describe("What to look up."),
         domain: z.string().optional().describe("Optional topic area, such as automotive or Warframe."),
@@ -75,7 +93,12 @@ export function registerKnowledgeLookup(server: McpServer, config: Config): void
           ? { noMatch: true, results: [] }
           : {
               noMatch: false,
-              results: web.value.passages.map((p) => ({ title: p.title, url: p.url, content: truncate(p.text) })),
+              results: web.value.passages.map((p) => ({
+                title: p.title,
+                url: p.url,
+                content: truncate(p.text),
+                publishedDate: p.publishedDate,
+              })),
             };
       } else results.webError = web.reason instanceof Error ? web.reason.message : String(web.reason);
 
