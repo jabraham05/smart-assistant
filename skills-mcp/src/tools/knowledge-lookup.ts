@@ -41,7 +41,33 @@ export function registerKnowledgeLookup(server: McpServer, config: Config): void
         "agent creates or updates the saved knowledge document. For facts about what the user told Amy, " +
         "use memory_recall. If neither source supports an answer, say you could not verify it.",
       inputSchema: {
-        query: z.string().min(1, "query must not be empty").describe("What to look up."),
+        // Real, live-verified incidents (2026-12-02, session amy-main) across
+        // a 25-query test battery of the underlying search pipeline:
+        // 1) "Who won the most recent Super Bowl" found nothing but
+        //    all-time win-count aggregates - the data existed and was
+        //    findable, but "most recent" doesn't textually match a page
+        //    that states the actual result with a concrete date. Rewording
+        //    to "Super Bowl 2026 winner" found it immediately. Resolve a
+        //    relative/current time reference to the actual concrete
+        //    date/year (you already have today's date in context) before
+        //    writing the query - never pass "latest"/"current"/"most
+        //    recent" through literally.
+        // 2) "best sushi restaurants in Bothell" returned a restaurant's
+        //    own marketing copy and an unrelated lead-gen survey page.
+        //    Adding "Yelp"/"reviews" to the same query surfaced real
+        //    review-site content instead. For any query about a specific
+        //    business/place, include a review-site anchor term (e.g.
+        //    "Yelp", "reviews") rather than a bare "best X in <place>"
+        //    phrasing.
+        query: z
+          .string()
+          .min(1, "query must not be empty")
+          .describe(
+            "What to look up. Resolve relative time words (\"most recent\", \"latest\", \"current\") to the " +
+              "actual date/year first - write \"Super Bowl 2026 winner\", not \"most recent Super Bowl winner\". " +
+              "For a specific business/place, add a review-site anchor term (\"Yelp\", \"reviews\") rather than " +
+              "a bare \"best X in <place>\" phrasing.",
+          ),
         domain: z.string().optional().describe("Optional topic area, such as automotive or Warframe."),
         topK: z.coerce.number().int().min(1).max(5).optional().describe("Saved-knowledge results, 1-5; defaults to 3."),
         maxWebSources: z.coerce.number().int().min(1).max(5).optional().describe("Web sources to inspect, 1-5; defaults to 3."),

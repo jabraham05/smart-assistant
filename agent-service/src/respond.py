@@ -168,8 +168,24 @@ NEEDS_CALCULATION_INTENT = re.compile(
     r"\d+\s*%|\$\s*\d|\btip\b|\bpercent(age)?\b|\bdiscount\b|\d+\s*[-+*/]\s*\d+",
     re.IGNORECASE,
 )
+# Real, live-verified incident (2026-12-02, session amy-main): this regex
+# originally required one of a fixed noun list (version/release/price/
+# update/model/edition) right after the relative-time word, which is why
+# it caught "latest stable version of Node.js" but missed "who won the
+# most recent Super Bowl" entirely - "Super Bowl"/"winner" aren't in that
+# list. With no guard firing, multiTurn stayed false, the fast no-tool
+# path answered from training data alone, and it confidently fabricated a
+# wrong, stale result ("The Kansas City Chiefs defeated the San Francisco
+# 49ers... last Sunday" - actually Super Bowl LVIII, Feb 2024, presented
+# as current). The real tell was always just the relative-time word itself
+# - "most recent"/"latest"/"current"/"newest" means the answer is
+# time-variant and the model's training data can't be trusted for it,
+# regardless of what noun follows. Broadened to drop the noun whitelist
+# entirely; NON_LOOKUP_QUESTION still excludes the categories that have
+# their own dedicated tool (weather_get, calendar) so this doesn't force
+# an unnecessary web lookup on top of those.
 NEEDS_CURRENT_INFO_INTENT = re.compile(
-    r"\b(latest|newest|most\s+recent|current)\s+(\w+\s+)?(version|release|price|update|model|edition)\b",
+    r"\b(latest|newest|most\s+recent|current)\b",
     re.IGNORECASE,
 )
 
@@ -541,10 +557,17 @@ def _normalize_output(
 
     # Narrower than explicit_lookup above - catches a question that reads
     # as needing a live/current check without saying so explicitly (e.g.
-    # "what is the latest stable version of X"), which the model's own
-    # multiTurn judgment missed live (see NEEDS_CURRENT_INFO_INTENT's
-    # comment).
-    if NEEDS_CURRENT_INFO_INTENT.search(chat_input) and "web" not in relevant_groups:
+    # "what is the latest stable version of X", "who won the most recent
+    # Super Bowl"), which the model's own multiTurn judgment missed live
+    # (see NEEDS_CURRENT_INFO_INTENT's comment). Excludes NON_LOOKUP_QUESTION
+    # categories (weather/calendar/etc.) that have their own dedicated tool
+    # already - "what's the current weather" shouldn't force an extra,
+    # redundant web lookup on top of weather_get.
+    if (
+        NEEDS_CURRENT_INFO_INTENT.search(chat_input)
+        and not NON_LOOKUP_QUESTION.search(chat_input)
+        and "web" not in relevant_groups
+    ):
         relevant_groups.append("web")
         multi_turn = True
 

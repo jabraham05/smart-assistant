@@ -32,6 +32,17 @@ export interface GatherPassagesOptions {
   // Passed straight through to tavilySearch - biases results toward the
   // last few days for current-events/headline queries.
   topic?: "general" | "news";
+  // Real, live-verified finding (2026-12-02, session amy-main): across a
+  // deliberately varied 7-query test set, 5 of 7 had a single domain
+  // holding >=50% of the final passages (one hit 100% - all 8 passages
+  // were the same disneyplus.com page, chunked). A page chunked into many
+  // pieces can fill every slot on its own merits alone, which looks like
+  // "8 results" but is really one source's account, not independent
+  // corroboration. Caps how many passages any one domain can contribute
+  // in the first selection pass (see selectDiversePassages below) -
+  // without this, any future "do multiple sources agree" check downstream
+  // would be trivially fooled by one verbose or over-indexed site.
+  maxPerDomain?: number;
 }
 
 export interface GatheredPassages {
@@ -54,6 +65,54 @@ function significantKeywords(text: string): Set<string> {
     .split(/[^a-z0-9]+/)
     .filter((w) => w.length >= 3 && !STOPWORDS.has(w));
   return new Set(words);
+}
+
+function domainOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+}
+
+// Greedily fills up to maxPassages from score-sorted candidates, capping
+// how many come from any one domain at maxPerDomain - genuine source
+// diversity when enough distinct domains cleared the floor, not just
+// top-N by raw score. Second pass backfills from whatever's left
+// (including domains already at cap) if there simply weren't enough
+// distinct sources to fill every slot - a real single-source topic
+// should still return what it has, just not let that one source crowd
+// out other sources that did clear the floor.
+export function selectDiversePassages(
+  sorted: RankedPassage[],
+  maxPassages: number,
+  maxPerDomain: number,
+): RankedPassage[] {
+  const selected: RankedPassage[] = [];
+  const perDomainCount = new Map<string, number>();
+  const leftover: RankedPassage[] = [];
+
+  for (const p of sorted) {
+    if (selected.length >= maxPassages) {
+      leftover.push(p);
+      continue;
+    }
+    const domain = domainOf(p.url);
+    const count = perDomainCount.get(domain) ?? 0;
+    if (count < maxPerDomain) {
+      selected.push(p);
+      perDomainCount.set(domain, count + 1);
+    } else {
+      leftover.push(p);
+    }
+  }
+
+  for (const p of leftover) {
+    if (selected.length >= maxPassages) break;
+    selected.push(p);
+  }
+
+  return selected;
 }
 
 export function cosineSimilarity(a: number[], b: number[]): number {
@@ -159,10 +218,11 @@ export async function rankPassages(
   config: Config,
   query: string,
   candidates: Candidate[],
-  options: Pick<GatherPassagesOptions, "maxPassages" | "minScore"> = {},
+  options: Pick<GatherPassagesOptions, "maxPassages" | "minScore" | "maxPerDomain"> = {},
 ): Promise<GatheredPassages> {
   const maxPassages = options.maxPassages ?? 8;
   const minScore = options.minScore ?? 0.35;
+  const maxPerDomain = options.maxPerDomain ?? 2;
 
   if (candidates.length === 0) {
     return { passages: [], noMatch: true };
@@ -183,7 +243,8 @@ export async function rankPassages(
   });
 
   scored.sort((a, b) => b.score - a.score);
-  const kept = scored.filter((p) => p.score >= minScore).slice(0, maxPassages);
+  const aboveFloor = scored.filter((p) => p.score >= minScore);
+  const kept = selectDiversePassages(aboveFloor, maxPassages, maxPerDomain);
 
   return { passages: kept, noMatch: kept.length === 0 };
 }
