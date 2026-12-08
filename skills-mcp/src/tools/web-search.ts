@@ -28,6 +28,7 @@ interface RankedPassage {
   url: string;
   title: string;
   score: number;
+  publishedDate?: string;
 }
 
 export function registerWebSearch(server: McpServer, config: Config): void {
@@ -50,7 +51,12 @@ export function registerWebSearch(server: McpServer, config: Config): void {
         "user's own calendar). If no passage actually answers the question, this returns noMatch:true - " +
         "say so directly rather than guessing or filling the gap with a plausible-sounding answer. If that " +
         "happens, try again with a more targeted or differently-worded query (a different phrasing, a " +
-        "specific model/product/year, a site- or forum-specific angle) before concluding nothing exists.",
+        "specific model/product/year, a site- or forum-specific angle) before concluding nothing exists. " +
+        "Results may include a publishedDate - that's when the source page was published, not necessarily " +
+        "when the event/fact it describes happened (an article can be published before an event it " +
+        "previews, or long after one it recaps). If results disagree, don't just trust the most " +
+        "detailed-sounding one - check whether each actually describes something that has already " +
+        "occurred as of today, and prefer the one correctly reflecting the current/most recent state.",
       inputSchema: {
         query: z.string().describe("The search query, as specific as possible."),
         topic: z
@@ -97,7 +103,12 @@ export function registerWebSearch(server: McpServer, config: Config): void {
         }
         return textResult({
           query,
-          results: data.passages.map((p) => ({ title: p.title, url: p.url, content: truncate(p.text) })),
+          results: data.passages.map((p) => ({
+            title: p.title,
+            url: p.url,
+            content: truncate(p.text),
+            publishedDate: p.publishedDate,
+          })),
         });
       } catch (e) {
         return errorResult(`web_search failed: ${e instanceof Error ? e.message : String(e)}`);
