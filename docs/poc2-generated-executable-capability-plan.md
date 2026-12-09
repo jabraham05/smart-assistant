@@ -125,19 +125,145 @@ an invocation ID, or call another capability's runtime directly instead
 of through the controller. This should be tested as an adversarial case,
 not just a happy-path absence-of-attempt.
 
+## Review priority and order
+
+Before any code-generation pipeline work, this design needs review in
+five areas, in this order - each decision constrains what's even
+possible in the ones below it:
+
+1. **Sandbox isolation** - generated code cannot reach host resources
+   outside what it was explicitly granted.
+2. **Permission enforcement** - generated code cannot bypass the
+   controller or impersonate a trusted capability.
+3. **Static validation** - a declared contract's claims match what the
+   code's imports and operations actually are.
+4. **Runtime verification** - dynamically constructed, undeclared
+   operations are caught and recorded, not just statically-visible ones.
+5. **Trust lifecycle** - immutable versions, provenance, human-gated
+   promotion, and rollback behave correctly.
+
+Area 1 is reviewed first and in most depth below, because it's the
+largest unresolved technical decision and constrains the others: how
+#2 (bypassing the controller) and #4 (undeclared operations) can even be
+*caught* depends entirely on what isolation boundary the generated code
+runs behind.
+
+## Sandbox architecture decision (area 1)
+
+**What actually enforces the sandbox must not be "Python-level
+restrictions" or "static analysis caught everything" alone.** Both are
+necessary (static validation is #3, runtime verification is #4) but
+neither is sufficient by itself - a sandbox's job is to make the
+consequences of a static/runtime check *missing* something survivable
+rather than catastrophic. The sandbox must independently prevent, as a
+property of the execution boundary itself, regardless of what the
+generated code's static contract claims or what runtime checks exist
+around it:
+
+- Unauthorized filesystem access (reading/writing anything outside an
+  explicit, per-invocation scratch area).
+- Unauthorized network access (no egress unless the invocation's
+  contract explicitly grants a specific destination).
+- Process creation and container/sandbox escape.
+- Secret and credential exposure - the sandbox must never have
+  agent-service's own environment (postgres password, API keys, any
+  other service credential) available to it at all, not even in a form
+  the generated code could read but "shouldn't."
+- Direct invocation of trusted capabilities, or forging an invocation
+  identity/context to make such a call look controller-issued.
+
+**Investigated: what's actually available on this project's own
+infrastructure**, rather than assuming an ideal option is available:
+
+- `docker info` on this dev host reports `Runtimes: io.containerd.runc.v2
+  nvidia runc` - **no gVisor (`runsc`) runtime is installed.** gVisor
+  (a user-space kernel that intercepts syscalls, used in this exact role
+  by Cloud Run/Cloud Functions) would be the strongest readily-available
+  isolation short of a full microVM, and is the right target for
+  anything beyond this POC - but it needs separate installation, isn't
+  bundled with Docker Desktop, and getting it working correctly through
+  Docker Desktop's own WSL2-backed Linux VM on Windows is unverified and
+  shouldn't be assumed to just work. **Recorded as a prerequisite to
+  investigate before promoting any generated capability beyond this
+  POC's own test harness - not something to assume is available now.**
+- Firecracker/full microVMs would be stronger still (a true VM boundary,
+  not just syscall interception) but add real operational complexity -
+  managing kernel/rootfs images, cold-start handling - that's hard to
+  justify on this project's current Windows+Docker-Desktop dev
+  environment for a POC. Worth reconsidering if this ever needs a
+  production hardening pass.
+- Pure Python-level sandboxing (`RestrictedPython`, `exec()` with
+  restricted builtins, etc.) is **rejected outright**, not merely
+  "insufficient" - it has a long, consistent history of being bypassed
+  (arbitrary attribute access, C-extension/native code, import tricks),
+  and fundamentally cannot restrict network or filesystem syscalls at
+  all. It has no place as the *enforcement* layer; it could still be one
+  *input* to static validation (#3), which is a different purpose.
+- One isolation layer already exists on this dev host independent of
+  which container runtime is chosen: Docker Desktop on Windows runs all
+  containers inside a WSL2 Linux VM, which is itself a hardware-virtualized
+  boundary from the Windows host. That's a real, already-present layer -
+  but it protects the *Windows host*, not one container from another;
+  it says nothing about whether a generated capability's container can
+  reach agent-service's own container, the postgres container, or the
+  rest of the compose network, which is the actual boundary this POC
+  needs.
+
+**Recommendation for this POC** (a decision to review, not yet
+implemented): a dedicated, throwaway Docker container per invocation,
+using the standard `runc` runtime available today (gVisor noted above as
+a follow-up hardening step, not a blocker for the POC), with every one
+of the following applied, not a subset:
+
+- `--network=none` by default; a specific invocation's contract-declared
+  network need (if any) would have to be satisfied by a narrow, explicit
+  egress allowance resolved outside the container, never by the
+  container having general network access.
+- `--read-only` root filesystem plus a single `tmpfs` scratch mount,
+  sized and scoped to one invocation.
+- `--cap-drop=ALL`, `--security-opt=no-new-privileges`, a non-root user,
+  and a restrictive seccomp profile (confirmed available: this host's
+  `runc` reports seccomp enabled).
+- No mounted Docker socket, under any circumstance - that specific
+  mistake is how a "sandboxed" container trivially escapes to the host.
+- No environment variables beyond exactly what one invocation's
+  validated, declared inputs require - never agent-service's own `.env`
+  or any ambient credential.
+- Resource limits (`--memory`, `--pids-limit`, `--cpus`) to bound a
+  runaway or resource-exhaustion attempt, distinct from the
+  access-control properties above but still part of "restricted."
+- Communication with the controller strictly over the container's
+  stdin/stdout as a defined JSON protocol - **no shared process memory,
+  no direct access to the controller's own `CapabilityRuntime` objects.**
+  This is what actually answers area 2 (permission enforcement) for free:
+  a generated capability running in a separate container, communicating
+  only over stdin/stdout, has no code path to call another capability's
+  runtime directly or forge an invocation context, because it never has
+  a reference to those Python objects at all - the controller is the
+  only thing that can turn the sandboxed process's stdout back into a
+  capability invocation, and it does so by treating that output as a
+  request to evaluate against the generated capability's own declared
+  permissions, never as a capability call to execute directly.
+
 ## Sequencing
 
 1. Design review of this document (same process POC 1's plan went
    through: review, resolve open issues, explicit authorization before
-   any code).
-2. Once authorized: build the minimal pipeline for #1-#2 (generate one
-   example capability, validate its contract statically) against fakes,
-   same "controller logic first, then real backend" discipline POC 1
-   used.
-3. Build the sandbox execution boundary for #3-#4. This is likely the
-   largest unknown in this POC and may need its own focused design
-   pass before implementation, given it's an infrastructure decision
-   POC 1 never had to make.
+   any code) - resolved in the order given in "Review priority and
+   order" above. Sandbox architecture is reviewed and settled FIRST,
+   deliberately before any code-generation pipeline work, since it
+   constrains the design of nearly everything built in the steps below.
+2. Once the sandbox decision above is reviewed and authorized: build the
+   sandbox execution boundary itself (#3 and #4's foundation) as a
+   standalone piece, exercised with a hand-written, deliberately
+   malicious test payload (attempts network access, filesystem escape,
+   reading an env var it shouldn't have) BEFORE any generated code exists
+   to run through it - prove the boundary holds against a known attacker
+   first, independent of whether code generation works at all.
+3. Build the minimal generation pipeline (#1-#2: generate one example
+   capability, validate its contract statically) against fakes, same
+   "controller logic first, then real backend" discipline POC 1 used -
+   now that there's a sandbox to run the generated result through.
 4. Implement provenance/versioning/rollback/promotion records (#5) -
    likely a thin extension of the same durable-record discipline POC 1
    used (new tables, not a change to POC 1's own four tables).
