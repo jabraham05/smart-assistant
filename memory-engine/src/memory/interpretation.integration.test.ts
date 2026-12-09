@@ -143,6 +143,14 @@ describe("Planner interpretation, grounded (integration)", { skip }, () => {
     assert.deepEqual(facts(r.items), []);
   });
 
+  test("an unanchored bridge (both sides open) is refused: it would credit every fact with that predicate", async () => {
+    // The wrong-but-plausible reading: "phone number" -> works_at, anchored to nothing.
+    const r = await ask("u1", "What's Jordan Blake's phone number?", interp({ relations: [rel("works_at", "phone number")] }));
+    assert.deepEqual(r.interpretation!.bridges, []);
+    assert.match(r.interpretation!.ignored.join(" | "), /no anchored endpoint/);
+    assert.ok(!facts(r.items).some((t) => t.includes("works at")), "no works_at fact is credited with 'phone number'");
+  });
+
   test("another user's entities and facts can't be requested", async () => {
     const r = await ask("u1", "What about Quinn Hart?", interp({ entities: ["Quinn Hart"] }));
     assert.match(r.interpretation!.ignored.join(" | "), /name "Quinn Hart": not one of the user's entities/);

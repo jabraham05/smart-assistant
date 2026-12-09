@@ -205,6 +205,16 @@ export async function resolveInterpretation(
       ignored.push(`predicate ${h.predicate}: an endpoint does not resolve to one of the user's entities`);
       continue;
     }
+    // An unanchored bridge grounds nothing: with both sides open, ANY fact
+    // with that predicate would be credited with the question's words.
+    // (Found in the Planner benchmark: "What's Morgan Lee's phone number?"
+    // read as concept "phone number" -> uses, both sides open, credited
+    // every "X uses Y" fact.) At least one side must be the user or a
+    // resolved entity.
+    if (subject === null && object === null) {
+      ignored.push(`predicate ${h.predicate}: no anchored endpoint (needs "user" or a resolved name)`);
+      continue;
+    }
     if (subject !== null && subject === object) {
       ignored.push(`predicate ${h.predicate}: subject and object are the same`);
       continue;
