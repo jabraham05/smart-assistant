@@ -73,6 +73,7 @@ from .safety_net import (
     has_ungrounded_specifics,
     has_unsatisfied_required_tool,
     has_unwarranted_checking_opener,
+    has_unsupported_negative_state_claim,
     is_confabulated_action,
     strip_emoji,
     strip_known_stock_closers,
@@ -876,6 +877,41 @@ async def webhook(request: Request):
                     # was before the retry - which was never re-sent. Must
                     # re-emit it explicitly or the client is left with
                     # nothing for the rest of the turn.
+                    yield emit("item", final_text)
+            elif has_unsupported_negative_state_claim(final_text, bound_tools, state.called_tools):
+                # Distinct failure mode from is_confabulated_action above
+                # (see that function's own and has_unsupported_negative_
+                # state_claim's docstrings) - same nudge-and-retry shape,
+                # not a new retry mechanism. elif, not a second independent
+                # if: one nudge retry per turn is enough: once the model
+                # has already been asked to reconsider and call a tool
+                # above, a second unrelated nudge immediately after isn't
+                # worth the extra model call.
+                asyncio.create_task(
+                    growth_db.record_observation(
+                        config, user_id, "safety_net_failure", "Reply claimed no results were found without calling the read tool that claim depends on",
+                        {"reason": "unsupported_negative_state_claim", "chatInput": chat_input}, session_id=session_id,
+                    )
+                )
+                yield emit(
+                    "trace", trace={"kind": "retry", "attempt": state.attempt + 1, "reason": "unsupported_negative_state_claim"}
+                )
+                nudge = (
+                    " (Your last reply claimed there was nothing to find, but no matching tool was actually "
+                    "called - either actually call the right tool now, or answer without claiming you checked.)"
+                )
+                _attempt = _Attempt()
+                async for c in _run_turn(
+                    config, session_id, system_prompt, chat_input + nudge, bound_tools, state, emit,
+                    message_history,
+                    _attempt,
+                    beats_enabled,
+                ):
+                    yield c
+                retry_text = _attempt.text
+                if retry_text.strip():
+                    final_text = retry_text
+                else:
                     yield emit("item", final_text)
 
             if has_fabricated_id_reference(final_text, state.called_tools, state.tool_results):

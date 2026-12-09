@@ -14,6 +14,7 @@ from src.safety_net import (
     has_ungrounded_citation,
     has_unfulfilled_search_intent,
     has_unsatisfied_required_tool,
+    has_unsupported_negative_state_claim,
     has_unwarranted_checking_opener,
     is_confabulated_action,
     strip_emoji,
@@ -35,6 +36,75 @@ def test_is_confabulated_action_does_not_flag_plain_text():
 
 def test_is_confabulated_action_ignores_claim_when_no_action_tool_bound():
     assert is_confabulated_action("I've added that.", ["weather_get"], []) is False
+
+
+# Real, live-verified gap (2026-12-09, 30-question live-stack battery):
+# Amy's own bare-confirmation voice for these ("Music started, sir.",
+# "Pausing now, sir.", "Request submitted, sir.") never matched the two
+# "I've X" / "has been X" regexes above, so a genuinely confabulated
+# action - the classify-only fast path's canned text, no tool ever called -
+# went undetected. Regression tests for exactly the three real replies
+# captured live.
+def test_is_confabulated_action_flags_bare_confirmation_music_started():
+    assert is_confabulated_action("Music started, sir.", ["spotify_control"], []) is True
+
+
+def test_is_confabulated_action_flags_bare_confirmation_pausing_now():
+    assert is_confabulated_action("Pausing now, sir.", ["spotify_control"], []) is True
+
+
+def test_is_confabulated_action_flags_bare_confirmation_request_submitted():
+    assert is_confabulated_action("Request submitted, sir.", ["growth_research_request"], []) is True
+
+
+def test_is_confabulated_action_does_not_flag_bare_confirmation_when_tool_actually_called():
+    assert is_confabulated_action("Music started, sir.", ["spotify_control"], ["spotify_control"]) is False
+
+
+# The fast-path "No events are scheduled, sir." case from the same battery
+# is a DIFFERENT failure mode (see has_unsupported_negative_state_claim
+# below) - a negative claim, not a claimed completed action - and must not
+# also be caught here, or the wrong safety-net reason gets logged.
+def test_is_confabulated_action_does_not_flag_negative_state_claim_as_a_completed_action():
+    assert is_confabulated_action("No events are scheduled, sir.", ["calendar_event"], []) is False
+
+
+def test_is_confabulated_action_does_not_flag_an_ordinary_informational_reply_mentioning_an_action_verb():
+    # "started" appears mid-paragraph, not as the whole short reply - must
+    # not be mistaken for a bare confirmation (fullmatch, not search).
+    long_reply = (
+        "SpaceX Starship test flights have been ongoing all year. Flight 15 "
+        "started with a full orbital launch using the upgraded booster."
+    )
+    assert is_confabulated_action(long_reply, ["spotify_control"], []) is False
+
+
+# --- has_unsupported_negative_state_claim: a confident "nothing found"
+# claim about tool-backed state, without the read tool it depends on ever
+# having been called - distinct from is_confabulated_action (no action is
+# claimed here, just a checked-and-empty result).
+def test_has_unsupported_negative_state_claim_flags_no_events_scheduled_with_no_call():
+    assert has_unsupported_negative_state_claim("No events are scheduled, sir.", ["calendar_event"], []) is True
+
+
+def test_has_unsupported_negative_state_claim_does_not_flag_when_calendar_was_actually_checked():
+    assert has_unsupported_negative_state_claim(
+        "No events are scheduled, sir.", ["calendar_event"], ["calendar_event"]
+    ) is False
+
+
+def test_has_unsupported_negative_state_claim_ignores_claim_when_no_read_tool_bound():
+    assert has_unsupported_negative_state_claim("No events are scheduled, sir.", ["spotify_control"], []) is False
+
+
+def test_has_unsupported_negative_state_claim_does_not_flag_plain_text():
+    assert has_unsupported_negative_state_claim("The weather today is sunny.", ["weather_get"], []) is False
+
+
+def test_has_unsupported_negative_state_claim_does_not_flag_a_positive_calendar_answer():
+    assert has_unsupported_negative_state_claim(
+        "You have a dentist appointment at 3pm, sir.", ["calendar_event"], ["calendar_event"]
+    ) is False
 
 
 def test_has_unfulfilled_search_intent_flags_narrated_intent_with_no_call():

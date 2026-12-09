@@ -50,18 +50,78 @@ _CLAIMS_COMPLETED_ACTION_PASSIVE = re.compile(
     re.IGNORECASE,
 )
 
+# Real, live-verified gap (2026-12-09, 30-question live-stack battery):
+# Amy's actual short confirmation voice for these never uses "I've X" or
+# "has been X" at all - it's a bare declarative ("Music started, sir.",
+# "Pausing now, sir.", "Request submitted, sir."), so the two regexes above
+# never fire even though bound_tools correctly flags the required action
+# tool and no call was ever made. Deliberately anchored with fullmatch
+# (see is_confabulated_action below) against the whole stripped reply, not
+# .search - a long, unrelated informational answer that happens to contain
+# one of these verbs mid-paragraph must never match; only a reply that IS,
+# in its entirety, a short confirmation-shaped sentence counts.
+_CLAIMS_COMPLETED_ACTION_BARE = re.compile(
+    r"(?:[A-Za-z][\w'-]*\s+){0,4}"
+    r"(started|paused|resumed|played|queued|skipping(?:\s+now)?|pausing(?:\s+now)?|playing(?:\s+now)?|"
+    r"submitted|scheduled|added|created|deleted|removed|updated|completed|finished)\b"
+    r"[\w\s,'-]{0,30}\bsir\b[.!]?",
+    re.IGNORECASE,
+)
+# Guards the bare-confirmation match above against a reply that is actually
+# a NEGATIVE claim ("No events are scheduled, sir.") - that is a different
+# failure mode (see has_unsupported_negative_state_claim below), not a
+# claimed completed action, and must not be double-counted as one here.
+_NEGATES_ACTION = re.compile(r"\b(no|not|n't|nothing|none|never|can['’]?t|couldn['’]?t)\b", re.IGNORECASE)
+
 
 def is_confabulated_action(reply_text: str, bound_tools: list[str], called_tools: list[str]) -> bool:
     """True when the reply claims to have performed a real action but no
     matching action tool was actually invoked this turn."""
     had_action_tool_bound = any(t in ACTION_TOOLS for t in bound_tools)
-    claims_completed = bool(_CLAIMS_COMPLETED_ACTION.search(reply_text)) or bool(
-        _CLAIMS_COMPLETED_ACTION_PASSIVE.search(reply_text)
+    stripped = reply_text.strip()
+    claims_completed = (
+        bool(_CLAIMS_COMPLETED_ACTION.search(stripped))
+        or bool(_CLAIMS_COMPLETED_ACTION_PASSIVE.search(stripped))
+        or (
+            bool(_CLAIMS_COMPLETED_ACTION_BARE.fullmatch(stripped))
+            and not _NEGATES_ACTION.search(stripped)
+        )
     )
     if not claims_completed:
         return False
     actually_called_action = any(t in ACTION_TOOLS for t in called_tools)
     return had_action_tool_bound and not actually_called_action
+
+
+# Tools whose failure mode this check targets is different from
+# is_confabulated_action above: the reply never claims Amy DID anything,
+# only that she checked something tool-backed and found nothing ("No
+# events are scheduled, sir.") - just as untrustworthy without a real call
+# behind it, but a distinct grammatical shape the completed-action regexes
+# above don't cover (and, by design, must not be stretched to cover - see
+# _NEGATES_ACTION's comment).
+STATE_READ_TOOLS = ["calendar_event", "weather_get", "memory_recall"]
+
+_CLAIMS_NO_RESULTS = re.compile(
+    r"\bno\b[\w\s]{0,20}\b(events?|appointments?|meetings?|tasks?|reminders?|scheduled)\b|"
+    r"\bnothing\b[\w\s]{0,20}\b(scheduled|on\s+(the|your)\s+calendar|found)\b",
+    re.IGNORECASE,
+)
+
+
+def has_unsupported_negative_state_claim(
+    reply_text: str, bound_tools: list[str], called_tools: list[str]
+) -> bool:
+    """True when the reply confidently claims an absence of tool-backed
+    state (an empty calendar, no weather data, nothing recalled) without
+    the read tool that claim depends on ever having been called this
+    turn."""
+    had_read_tool_bound = any(t in STATE_READ_TOOLS for t in bound_tools)
+    if not had_read_tool_bound:
+        return False
+    if not _CLAIMS_NO_RESULTS.search(reply_text):
+        return False
+    return not any(t in STATE_READ_TOOLS for t in called_tools)
 
 
 _UNFULFILLED_SEARCH_INTENT = re.compile(

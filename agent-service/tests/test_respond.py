@@ -142,6 +142,64 @@ def test_normalize_output_open_teaching_session_forces_self_growth_and_multi_tur
     assert result.multi_turn is True
 
 
+# Real, live-verified gap (2026-12-09, 30-question live-stack battery):
+# the model's own multiTurn judgment skipped the tool-capable call for
+# genuine scheduling/media action requests, letting the classify-only fast
+# path's own one-shot text stand in as a final answer with no tool ever
+# bound or called. Regression tests for the exact phrasings from that
+# battery, plus positive tests that ordinary informational questions still
+# take the fast path (must NOT force multi_turn just because an unrelated
+# word like "calendar" or "music" appears incidentally).
+def test_normalize_output_forces_scheduling_and_multi_turn_for_calendar_today_question():
+    result = _normalize_output(
+        _output(multiTurn=False, toolsNeeded=[]), "What's on my calendar for today?", None
+    )
+    assert "scheduling" in result.relevant_groups
+    assert result.multi_turn is True
+    assert "calendar_event" in result.relevant_tools
+
+
+def test_normalize_output_forces_scheduling_and_multi_turn_for_upcoming_events_question():
+    result = _normalize_output(
+        _output(multiTurn=False, toolsNeeded=[]), "List my upcoming calendar events for this week.", None
+    )
+    assert "scheduling" in result.relevant_groups
+    assert result.multi_turn is True
+
+
+def test_normalize_output_forces_media_and_multi_turn_for_play_music():
+    result = _normalize_output(
+        _output(multiTurn=False, toolsNeeded=[]), "Play some music on Spotify.", None
+    )
+    assert "media" in result.relevant_groups
+    assert result.multi_turn is True
+    assert "spotify_control" in result.relevant_tools
+
+
+def test_normalize_output_forces_media_and_multi_turn_for_pause_music():
+    result = _normalize_output(
+        _output(multiTurn=False, toolsNeeded=[]), "Pause the music.", None
+    )
+    assert "media" in result.relevant_groups
+    assert result.multi_turn is True
+
+
+def test_normalize_output_does_not_force_scheduling_for_an_ordinary_informational_question():
+    result = _normalize_output(
+        _output(multiTurn=False, toolsNeeded=[]), "What's the history of the Golden Gate Bridge?", None
+    )
+    assert "scheduling" not in result.relevant_groups
+    assert result.multi_turn is False
+
+
+def test_normalize_output_does_not_force_media_for_an_ordinary_informational_question():
+    result = _normalize_output(
+        _output(multiTurn=False, toolsNeeded=[]), "What's the plot of the movie Dune Part Two?", None
+    )
+    assert "media" not in result.relevant_groups
+    assert result.multi_turn is False
+
+
 def test_normalize_output_unknown_group_filtered_out():
     result = _normalize_output(
         _output(multiTurn=True, toolsNeeded=["media", "not-a-real-group"]), "play music", None
