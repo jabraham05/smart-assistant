@@ -34,7 +34,10 @@ redundant GPU searches today.
 ## The motivating trace (one concrete data point, not the spec)
 
 Live reproduction, "What's the latest flagship graphics card from Nvidia?"
-(2026-12-09), 81.7s, 7 `knowledge_lookup` calls, one attempt:
+(2026-12-08, local session date; the underlying event timestamp recorded
+01:xx UTC, which is 2026-12-09 in UTC - a timezone artifact of the
+recording, not a separate day's trace), 81.7s, 7 `knowledge_lookup`
+calls, one attempt:
 
 | # | Query (abridged) | Result size | Assessment |
 |---|---|---|---|
@@ -231,6 +234,31 @@ briefly unreachable right after the delete call returns) is `unknown`, not
 escalate, or proceed cautiously) is a distinct policy decision from its
 response to a confirmed `failure`.
 
+**Verification responsibility is defined by which layer owns the
+verification *decision*, not by which component physically performs a
+readback.** `display_show` and `calendar_event.delete` both involve a
+readback, and that similarity is exactly what makes the distinction worth
+stating precisely rather than leaving implicit:
+
+- If the capability itself performs the readback *and* decides, inside
+  its own execution, whether the outcome matches what was requested -
+  returning a plain success/failure the controller takes at face value -
+  that's **self-verified**. The decision never leaves the capability.
+- If the controller (or a step *after* the capability's own call) invokes
+  a readback and compares the resulting state against the original
+  requirement itself - deciding independently, not trusting the
+  capability's own verdict - that's **result-verified**, even if the
+  readback happens to use the exact same underlying mechanism.
+
+So `display_show` is self-verified only if showing the view *includes*
+confirming it's now active as part of that one call's own contract.
+`calendar_event.delete` is result-verified specifically because the
+deciding comparison (was the event actually gone) happens one layer up,
+using a separate readback the controller itself requested and judged -
+not because deletion is inherently less trustworthy than showing a
+screen. The same physical action (read a state back) can sit on either
+side of this line depending on who's doing the deciding.
+
 ### 3. Trust in behavior is not authorization to act
 
 The prior draft separated *declared* metadata from *verified* trust. One
@@ -249,6 +277,16 @@ authorization are two separate dimensions that happen to both apply to
 the same capability - never one dimension that upgrades the other.
 
 ### Formal shape (conceptual draft, not finalized)
+
+`idempotent: conditional` on its own isn't machine-checkable - *what*
+condition makes a retry safe has to be stated, not left as a label. Below,
+`idempotency.mode: conditional` always carries a `condition` (what has to
+be true for a repeat call to be safe) and a `reconciliation` (what the
+controller actually checks before deciding whether to retry or resume).
+This is specifically what durable recovery after a restart depends on:
+without a stated condition, "conditional" degrades back into "someone has
+to think about it case by case," which is the same unprincipled ground
+this whole contract exists to get off of.
 
 ```yaml
 capability:
@@ -273,7 +311,10 @@ capability:
     create:
       effects:
         side_effect: true
-        idempotent: conditional   # calling twice makes two events, not one
+        idempotency:
+          mode: conditional
+          condition: stable_idempotency_key   # caller-supplied key reused across retries
+          reconciliation: lookup_existing_operation   # check for that key before creating again
         reversible: usually        # can be deleted afterward, but isn't a true undo
 
       permissions:
@@ -286,7 +327,10 @@ capability:
     delete:
       effects:
         side_effect: true
-        idempotent: conditional
+        idempotency:
+          mode: conditional
+          condition: operation_already_applied   # deleting an already-deleted event is a no-op, not an error
+          reconciliation: check_target_state_before_retry
         reversible: no
 
       permissions:
@@ -320,13 +364,39 @@ capability:
         evidence_owner: calling_capability   # exit code alone is not sufficient
 ```
 
-**`approval: required` must derive from declared risk, never from a
-hardcoded action name.** It's a function of `side_effect`, `reversible`,
-and `permissions.required` taken together - so a newly discovered
-capability with an equally destructive, irreversible operation gets the
-same treatment automatically, without anyone adding its specific name to
-a list anywhere. The contract carries the structured risk inputs; the
-controller derives the approval requirement from them.
+**`approval: required` must derive from risk, never from a hardcoded
+action name.** It's a function of `side_effect`, `reversible`, and
+`permissions.required` taken together - so a newly discovered capability
+with an equally destructive, irreversible operation gets the same
+treatment automatically, without anyone adding its specific name to a
+list anywhere.
+
+**But risk cannot be derived from declared metadata alone.** The contract
+is a declaration (see "Declared metadata vs. verified trust vs. granted
+permission" below) - a generated capability could declare
+`side_effect: false, permissions.required: []` while its actual code
+sends an email or deletes a file. The document already says declarations
+aren't independently verified; treating a declaration as authoritative
+for risk derivation would quietly contradict that. Three separate inputs,
+not one:
+
+- **Declared risk** - what the capability's contract claims.
+- **Observed/enforced risk** - what its execution environment and
+  independently-validated behavior actually establish (e.g. what
+  permissions its runtime sandbox was actually granted, regardless of
+  what the capability says it needs; what side effects its past
+  invocations were actually observed to have).
+- **Authorization policy** - what Amy is actually allowed to do, set
+  independently of any single capability's say-so.
+
+**The controller applies whichever of these three is most restrictive.**
+A capability that declares low risk but runs in an environment enforcing
+higher-risk permissions, or whose observed behavior has ever exceeded its
+declaration, is treated at the higher risk level going forward - declared
+metadata is a floor on caution, never a ceiling on it. This is also why
+generated capabilities need to run inside enforceable permission
+boundaries at the execution-environment level, not rely on their own
+contracts to self-report honestly.
 
 ### Declared metadata vs. verified trust vs. granted permission
 
@@ -382,16 +452,26 @@ Three distinct fields, never collapsed into each other:
    but the controller code path handling it is identical to a built-in
    tool's.
 
-5. **Missing or malformed metadata fails safely.** A capability with no
-   contract, or one missing a required field (say, no
-   `verification.responsibility` declared at all), resolves to the most
-   restrictive interpretation available: `approval: required`,
-   `idempotent: unknown`, `verification.responsibility: deferred`. Not
-   because that's a good guess at what the capability actually does, but
-   because silence must never be read as a grant - the missing-metadata
-   case and the deliberately-declared-deferred case (`run_command`) end up
-   with the same restrictive defaults by design, even though one is an
-   honest declaration and the other is an absence.
+5. **Missing or malformed metadata fails safely - but "safely" isn't one
+   behavior.** Approval is not a substitute for knowing what Amy is
+   authorizing: requiring approval to run an operation nobody can
+   describe doesn't make running it safe, it just adds a human in the
+   loop for something that may not be dispatchable at all. Four distinct
+   situations, four distinct controller behaviors:
+
+   | Situation | Controller behavior |
+   |---|---|
+   | Known operation, incomplete *optional* metadata | Apply restrictive defaults (`approval: required`, `idempotent: unknown`, `verification.responsibility: deferred`); proceed with approval where appropriate |
+   | Missing a *required* contract field entirely (no declared operations, no permissions block) | Reject at contract validation - never reaches execution |
+   | Capability or operation name the controller has no contract for at all | Do not dispatch, full stop - there is nothing to apply approval *to* |
+   | Generated capability that hasn't earned verified trust yet | Keep sandboxed; unavailable to privileged execution regardless of what it declares about itself |
+
+   The missing-optional-metadata case and `run_command`'s deliberately
+   declared `deferred` verification end up with the same restrictive
+   defaults by design (one is an honest declaration, the other an
+   absence) - but neither is the same as a capability the controller has
+   never seen a contract for at all, which must never reach "ask for
+   approval" in the first place.
 
 6. **Versioning and compatibility.** `calendar_event` version 1 to version
    2, where `delete`'s `reversible` field changes from `no` to
