@@ -2,6 +2,7 @@ import express from "express";
 import { loadConfig } from "./config.js";
 import * as db from "./db.js";
 import { embedText } from "./lib/ollama-embeddings.js";
+import { getResearchPool, memoryRouter } from "./memory/routes.js";
 
 const config = loadConfig(process.env);
 
@@ -146,6 +147,10 @@ app.post("/entries/forget", async (req, res) => {
     res.status(500).json({ error: e instanceof Error ? e.message : String(e) });
   }
 });
+
+// WP2 knowledge-model write path (entities/relations/provenance) - see
+// src/memory/ and docs/memory-engine-write-api.md. No caller uses it yet.
+app.use("/memory", memoryRouter(() => getResearchPool(config)));
 
 app.listen(config.port, "0.0.0.0", () => {
   console.log(`memory-engine listening on :${config.port}`);

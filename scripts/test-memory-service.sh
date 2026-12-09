@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Runs memory-engine's write-path integration tests against a THROWAWAY
+# pgvector container with migrations 23, 37 and 38 applied. Never touches
+# the live database.
+#
+# Usage: bash scripts/test-memory-service.sh   (needs memory-engine/node_modules)
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+NAME="amy-memory-service-test-$$"
+cleanup() { docker rm -f "$NAME" >/dev/null 2>&1 || true; }
+trap cleanup EXIT
+
+docker run -d --rm --name "$NAME" -p 127.0.0.1::5432 \
+  -e POSTGRES_USER=assistant -e POSTGRES_PASSWORD=test -e POSTGRES_DB=postgres \
+  pgvector/pgvector:pg16 >/dev/null
+for _ in $(seq 1 60); do
+  docker exec "$NAME" psql -U assistant -d postgres -c 'select 1' >/dev/null 2>&1 && break
+  sleep 1
+done
+sleep 2 # the image restarts once after init; make sure we're past it
+for _ in $(seq 1 30); do
+  docker exec "$NAME" psql -U assistant -d postgres -c 'select 1' >/dev/null 2>&1 && break
+  sleep 1
+done
+
+apply() { docker exec -i "$NAME" psql -q -v ON_ERROR_STOP=1 -U assistant -d postgres < "$1" >/dev/null; }
+docker exec "$NAME" psql -q -U assistant -d postgres -c "CREATE DATABASE research" >/dev/null
+apply "$ROOT/postgres/init/23-create-entities-table.sql"
+apply "$ROOT/postgres/init/37-create-memory-relations.sql"
+apply "$ROOT/postgres/init/38-create-memory-write-log-and-outbox.sql"
+
+PORT="$(docker port "$NAME" 5432/tcp | head -1 | sed 's/.*://')"
+cd "$ROOT/memory-engine"
+MEMORY_TEST_PG_PORT="$PORT" node --import tsx --test src/memory/*.test.ts
