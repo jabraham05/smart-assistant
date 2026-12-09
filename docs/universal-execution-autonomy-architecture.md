@@ -736,6 +736,123 @@ Without this, a contract version changing between planning and execution
 could silently change what an operation *means* without the original
 plan ever having been revisited.
 
+## Permission and trust model
+
+Status: same as the rest of this document - design only. No
+implementation, Evidence Registry still frozen, no safety-net/retry/
+`usage_limits` changes. This builds on Capability Contract v1's
+declared/observed/authorization risk triangulation and the execution
+lifecycle's states - it does not re-derive them.
+
+The open question this section answers: given a resolved operation (per
+the lifecycle, already past argument validation and contract
+resolution), **which of four tiers does it fall into, and who decided
+that - not just what the tiers are named.**
+
+### Four tiers, defined by what each actually permits
+
+| Tier | What it means | Who/what can move an operation into it |
+|---|---|---|
+| **Independent** | Amy may dispatch without waiting for a human decision. | Derived from the risk-combination rule (Capability Contract v1): low declared risk, no observed violations, and the *intersection* of runtime-granted permissions and authorization policy covers it outright. |
+| **Approval-required** | Amy may prepare the operation (reach `Attempted` and even the durable dispatch-intent record) but must not advance to actually sending it until a human approves. | Any operation where `side_effect` + `reversible` + `permissions.required`, combined per the risk rule, crosses the approval threshold - e.g. `calendar_event.delete`. |
+| **Suggest-only** | Amy may surface the opportunity (the autonomy engine's "identify opportunities" stage) but is not authorized to reach `Attempted` at all for this operation under current policy. | Operations outside Amy's granted authorization entirely, where a human could plausibly still want to be offered the option. |
+| **Never** | Amy must not reach `Required` in an actionable sense - the operation can be recognized, but no plan may ever target it. | Enforced at the runtime-enforcement layer (Capability Contract v1's "runtime enforcement" dimension) - not merely declared, because a declaration alone is exactly what a generated capability could misstate. |
+
+Tier is a property of a **resolved operation under a specific
+authorization policy**, not of a bare capability name - the same
+`calendar_event` capability has `list` sitting at Independent and
+`delete` sitting at Approval-required, simultaneously, because tier
+follows operation resolution (lifecycle) and risk derivation (contract),
+not the capability's identity alone.
+
+### Tier assignment is derived, never self-declared and never trust-promoted
+
+Two rules that must hold together, because each alone is insufficient:
+
+1. **A capability cannot assign its own tier.** Tier is computed from the
+   risk-combination rule - the intersection of runtime-granted
+   permissions and authorization policy, narrowed (never expanded) by
+   declared requirements, with any detected violation forcing
+   rejection/quarantine rather than a tier change. A generated capability
+   declaring itself low-risk doesn't move itself to Independent; the
+   controller computes where it lands.
+2. **Earned behavioral trust does not promote tier, ever.** This follows
+   directly from Capability Contract v1's "trust in behavior is not
+   authorization to act": a capability (or Amy's use of it) proving
+   reliable at `calendar_event.list` a thousand times doesn't move
+   `calendar_event.delete` - or even `list` itself - from
+   Approval-required to Independent. Only an explicit, separate
+   authorization-policy change (a human changing what Amy is permitted to
+   do) can move an operation between tiers. Behavioral trust affects
+   *how much the controller second-guesses a result* (closer to the
+   execution-lifecycle's verification responsibility), never *whether
+   approval was needed in the first place*.
+
+This second rule is the one most likely to be quietly violated by a
+well-intentioned implementation later ("Amy's done this safely 200
+times, let her skip approval now") - stated explicitly here so that
+instinct has something concrete to be checked against.
+
+### Approval mechanics, tied to the lifecycle
+
+An operation entering Approval-required doesn't invent a new lifecycle
+state - it constrains the `Required → Attempted` and
+dispatch-intent transitions already defined above:
+
+- The `Required` record persists exactly as it would for an Independent
+  operation (requirement, contract version, permissions).
+- Amy may still move it to `Attempted` and prepare the invocation -
+  including computing an idempotency key, where applicable - since
+  preparing an invocation has no external effect by itself.
+- The durable dispatch-intent record may exist, but **the actual send
+  (what makes it eligible to become `Dispatched`) is blocked pending an
+  explicit approval record**, itself durable and independently
+  attributable to whoever approved it.
+- If the service crashes while an operation sits in this blocked state,
+  recovery finds it still `Attempted`/pending-approval, not dispatched -
+  this is exactly the state the dispatch-intent-vs-receipt distinction
+  was built to make unambiguous. A pending approval surviving a crash is
+  a non-event, specifically because nothing was ever sent.
+
+### Composition under multiple operations
+
+A workflow's tier is **the most restrictive tier among its steps**, not
+an average or a vote. A morning-briefing-style workflow composed of
+`calendar_event.list` (Independent) and `calendar_event.delete`
+(Approval-required) is, as a whole, Approval-required - adding one
+Independent step to an Approval-required one never lowers the
+requirement. If any step is Never, the entire workflow is Never,
+regardless of what its other steps would individually permit; a workflow
+cannot be used to launder a prohibited operation into an otherwise-
+permitted sequence.
+
+This mirrors the permission-union rule already stated for capability
+composition (Capability Contract v1, validation case 3): permissions
+required are the union of steps' requirements; tier required is the
+maximum (most restrictive) of steps' tiers. Both rules exist for the
+same reason - composition must never be a path to something less
+restrictive than any one of its parts.
+
+### Worked example
+
+- `calendar_event.list` - Independent (read-only, no side effect, trivial
+  risk under the combination rule).
+- `calendar_event.delete` - Approval-required (side effect + irreversible
+  + a real permission requirement, per the risk rule, regardless of how
+  many times `delete` has been called correctly before).
+- `run_command` with deferred verification, run inside a sandboxed
+  coding-task container with no network/email access granted at the
+  runtime-enforcement layer - Independent *for operations the sandbox
+  actually permits*, but a command that would need a permission the
+  sandbox was never granted is not merely Approval-required, it's
+  effectively Never for that invocation, because the runtime-enforcement
+  dimension doesn't contain it at all - no approval could make the
+  sandbox grant a permission it doesn't have.
+- A hypothetical "email the user's boss on their behalf" capability with
+  no prior authorization-policy grant - Suggest-only at best: Amy can
+  surface that this might be worth doing, but cannot reach `Attempted`
+  for it under current policy.
+
 ## Capabilities are composable and creatable
 
 Amy should not be limited to invoking individual tools. She should be able
@@ -942,9 +1059,12 @@ capability hasn't separately earned.
    reconciliation (clarification area 3 above). Keep the Evidence Registry
    frozen until its interface is agreed with
    whoever resumes that work.
-3. **Permission and trust model** - independent execution,
-   approval-required actions, prohibited actions, and how permissions
-   behave under composition (clarification area 4 above).
+3. **Permission and trust model** - defined above: four tiers
+   (independent/approval-required/suggest-only/never), tier derived from
+   the risk-combination rule and never self-declared or trust-promoted,
+   approval mechanics tied to the lifecycle's own states, and
+   composition taking the most restrictive tier among a workflow's steps
+   (clarification area 4 above, now concrete).
 4. **Universal controller design** - bring 1-3 together into a
    deterministic execution engine with adaptive stopping criteria. This is
    the first point at which the Nvidia-trace-level problem actually gets
