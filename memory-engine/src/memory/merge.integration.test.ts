@@ -38,10 +38,13 @@ describe("WP3 human-approved entity merge (integration)", { skip }, () => {
   const lookup = async (id: number) => messages.get(id) ?? null;
   const conv = (content = "(turn)") => ({ type: "conversation", ref: "amy-main", messageRef: say(content) });
   const fix = (content = "Those are the same, merge them.", user = USER) => ({ type: "human_correction", ref: "amy-main", messageRef: say(content, user) });
+  // The source a logged-in human UI (Amy Lab) records with its action.
+  const lab = (note = "merged in Amy Lab") => ({ type: "human_correction", ref: "amy-lab", excerpt: note });
   const propose = (body: Record<string, unknown>, user = USER): Promise<ProposalResponse> => submitProposal(pool, lookup, agent, user, body);
+  // Merges come from the human UI caller by default.
   const merge = (sourceEntityId: string, targetEntityId: string, o: { source?: unknown; key?: string; caller?: Caller; user?: string } = {}): Promise<MergeResponse> =>
-    submitMerge(pool, lookup, o.caller ?? agent, o.user ?? USER, {
-      sourceEntityId, targetEntityId, source: o.source ?? fix(), ...(o.key ? { idempotencyKey: o.key } : {}),
+    submitMerge(pool, lookup, o.caller ?? ui, o.user ?? USER, {
+      sourceEntityId, targetEntityId, source: o.source ?? lab(), ...(o.key ? { idempotencyKey: o.key } : {}),
     });
   // Legacy-style duplicates are inserted directly: the WP3 write path
   // itself won't create a near-duplicate without a resolution.
@@ -81,7 +84,7 @@ describe("WP3 human-approved entity merge (integration)", { skip }, () => {
     assert.equal(rec.source_snapshot.name, "Litware Inc");
     assert.equal(rec.write_log_id, res.writeLogId);
     const logRow = (await pool.query("SELECT status, caller, user_id, source_verification FROM memory_write_log WHERE id = $1", [res.writeLogId])).rows[0];
-    assert.deepEqual(logRow, { status: "applied", caller: "agent-service", user_id: USER, source_verification: "verified_user" });
+    assert.deepEqual(logRow, { status: "applied", caller: "chat-ui", user_id: USER, source_verification: "human_ui" });
     const outbox = (await pool.query<{ entity_id: string }>("SELECT entity_id FROM memory_outbox WHERE write_log_id = $1", [res.writeLogId])).rows.map((r) => r.entity_id);
     for (const id of [keep, dup, self]) assert.ok(outbox.includes(id));
 
@@ -96,22 +99,28 @@ describe("WP3 human-approved entity merge (integration)", { skip }, () => {
     assert.ok(ctx!.relations.some((r) => r.predicate === "works_at"));
   });
 
-  test("never without verified human authority (every refusal audited, nothing changed)", async () => {
+  test("authority is the authenticated human-UI caller, never the request body", async () => {
     const a = await entity("Wingtip");
     const b = await entity("Wingtip Toys");
+    const auditedRefusals = async () => Number((await pool.query(
+      "SELECT count(*) n FROM memory_write_log WHERE status = 'rejected' AND request->>'sourceEntityId' = $1", [b])).rows[0].n);
+
     await assert.rejects(() => merge(b, a, { source: conv("same thing") }), ProposalError, "plain conversation isn't a correction");
     await assert.rejects(() => merge(b, a, { source: { type: "model_inference", ref: "x" } }), ProposalError);
     await assert.rejects(() => merge(b, a, { caller: knowledge, user: null as unknown as string }), SourceNotAllowedError);
+    // agent-service is refused EVEN with a perfectly verified user message
+    // that asks for the merge: the body's source declaration grants nothing.
+    await assert.rejects(() => merge(b, a, { caller: agent, source: fix("Wingtip Toys and Wingtip are the same company - merge them.") }),
+      refusal(403, /authenticated human UI caller/));
+    await assert.rejects(() => merge(b, a, { caller: agent, source: { type: "human_correction", ref: "amy-lab", excerpt: "merged in Amy Lab" } }),
+      refusal(403, /authenticated human UI caller/), "claiming to be the UI in the body doesn't make it so");
     await assert.rejects(
-      () => merge(b, a, { source: { type: "human_correction", ref: "amy-main", messageRef: say("thanks!"), excerpt: "merge Wingtip Toys into Wingtip" } }),
-      refusal(403, /./), "a fabricated quote is not human authority");
-    await assert.rejects(() => merge(b, a, { source: { type: "human_correction", ref: "amy-main" } }), refusal(403, /./), "a correction with no message to verify");
-    await assert.rejects(() => merge(b, a, { source: fix("merge them", "someone-else") }), refusal(403, /./), "another user's message");
+      () => merge(b, a, { caller: agent, source: { type: "human_correction", ref: "amy-main", messageRef: say("thanks!"), excerpt: "merge Wingtip Toys into Wingtip" } }),
+      refusal(403, /./));
     assert.equal((await ent(b)).merged_into, null);
-    assert.ok(Number((await pool.query(
-      "SELECT count(*) n FROM memory_write_log WHERE status = 'rejected' AND request->>'sourceEntityId' = $1", [b])).rows[0].n) >= 3, "refusals are audited");
+    assert.equal(await auditedRefusals(), 3, "every authenticated refusal is audited");
 
-    const viaUi = await merge(b, a, { caller: ui, source: { type: "human_correction", ref: "amy-lab", excerpt: "merged in Amy Lab" } });
+    const viaUi = await merge(b, a);
     assert.equal(viaUi.status, "merged", "a logged-in human UI action is human authority");
     assert.equal(viaUi.sourceVerification, "human_ui");
   });
@@ -149,7 +158,7 @@ describe("WP3 human-approved entity merge (integration)", { skip }, () => {
     const self = (await propose({ source: conv("hi"), entities: [{ self: true }] })).entities[0].entityId!;
     const dupMe = await entity("Alex Rivera", "person");
     await assert.rejects(() => merge(self, dupMe), refusal(422, /own entity can't be merged away/));
-    const res = await merge(dupMe, self, { source: fix("That Alex Rivera is me.") });
+    const res = await merge(dupMe, self, { source: lab("That Alex Rivera is me.") });
     assert.equal(res.status, "merged", "a duplicate of the user can be merged INTO the user");
     assert.ok((await ent(self)).aliases.includes("alex rivera"));
 
@@ -175,7 +184,7 @@ describe("WP3 human-approved entity merge (integration)", { skip }, () => {
   test("idempotent: a retry replays the merge or the same refusal", async () => {
     const a = await entity("Fineview");
     const b = await entity("Fineview School");
-    const src = fix();
+    const src = lab("merge-1");
     const first = await merge(b, a, { key: "merge-1", source: src });
     const again = await merge(b, a, { key: "merge-1", source: src });
     assert.equal(again.replayed, true);
@@ -183,7 +192,7 @@ describe("WP3 human-approved entity merge (integration)", { skip }, () => {
     assert.equal(Number((await pool.query("SELECT count(*) n FROM memory_entity_merges WHERE source_entity_id = $1", [b])).rows[0].n), 1);
     await assert.rejects(() => merge(b, a, { key: "merge-1" }), IdempotencyConflictError, "same key, different request");
 
-    const src2 = fix();
+    const src2 = lab("merge-2");
     await assert.rejects(() => merge(a, b, { key: "merge-2", source: src2 }), refusal(409, /target entity was merged/));
     await assert.rejects(() => merge(a, b, { key: "merge-2", source: src2 }),
       (e: unknown) => e instanceof MergeRefusedError && e.httpStatus === 409 && e.response.replayed === true);
@@ -219,27 +228,132 @@ describe("WP3 human-approved entity merge (integration)", { skip }, () => {
     assert.equal(Number((await pool.query("SELECT count(*) n FROM memory_relations WHERE object_entity_id = $1", [a])).rows[0].n), 5);
   });
 
-  test("HTTP: 200 merged, 403 without human authority, 409 conflicts", async () => {
+  test("check 1: opposing and chained merges racing id/name proposals never deadlock", async () => {
+    for (let round = 0; round < 6; round++) {
+      const a = await entity(`Quillon${round}`);
+      const b = await entity(`Quillon${round} Partners`);
+      const c = await entity(`Quillon${round} Holdings`);
+      const ops: Array<Promise<unknown>> = [
+        merge(a, b), merge(b, a), merge(c, a), merge(c, b), merge(b, c),
+        propose({ source: conv(), relations: [{ subject: "me", predicate: "invests_in", object: { id: a } }] }),
+        propose({ source: conv(), relations: [{ subject: { id: b }, predicate: "audits", object: { id: c } }] }),
+        propose({ source: conv(), entities: [{ name: `Quillon${round} Partners`, type: "organization" }] }),
+      ];
+      const results = await Promise.allSettled(ops);
+      for (const r of results) {
+        if (r.status === "rejected") {
+          assert.ok(r.reason instanceof MergeRefusedError, `round ${round}: unexpected ${(r.reason as Error).message} (${(r.reason as { code?: string }).code})`);
+        }
+      }
+      const merged = (await pool.query<{ id: string }>(
+        "SELECT id FROM entities WHERE id = ANY($1::uuid[]) AND merged_into IS NOT NULL", [[a, b, c]])).rows.map((r) => r.id);
+      for (const id of merged) assert.equal(await refs(id), 0, "nothing left on a merged entity");
+      assert.equal(Number((await pool.query(
+        "SELECT count(*) n FROM entities e JOIN entities t ON t.id = e.merged_into WHERE t.merged_into IS NOT NULL")).rows[0].n), 0,
+        "redirects stay one hop");
+    }
+  });
+
+  test("check 2: a merged-away entity can't receive relations, even by direct SQL", async () => {
+    const a = await entity("Southridge Video");
+    const b = await entity("Southridge Video Inc");
+    const other = await entity("Contoso Retail");
+    await merge(b, a);
+    await assert.rejects(pool.query(
+      "INSERT INTO memory_relations (subject_entity_id, predicate, object_entity_id) VALUES ($1, 'supplies', $2)", [other, b]), { code: "23514" });
+    await assert.rejects(pool.query(
+      "INSERT INTO memory_relations (subject_entity_id, predicate, object_entity_id) VALUES ($1, 'supplies', $2)", [b, other]), { code: "23514" });
+    // Through the engine, the old id lands on the survivor - for relations and aliases alike.
+    const r = await propose({ source: conv(), relations: [{ subject: { id: other }, predicate: "supplies", object: { id: b } }] });
+    assert.equal(r.relations[0].outcome, "created");
+    assert.equal(await refs(b), 0);
+    const al = await propose({ source: conv("Southridge is also called SRV"), entities: [{ id: b, aliases: ["SRV"] }] });
+    assert.equal(al.entities[0].entityId, a);
+    assert.equal(al.entities[0].redirectedFrom, b);
+  });
+
+  test("checks 2+7: a stale candidate selection resolves to the survivor and can't cross users or callers", async () => {
+    const labs = await entity("Adatum Labs");
+    const research = await entity("Adatum Research");
+    const ask = await propose({ source: conv(), relations: [{ subject: "me", predicate: "consults_for", object: { name: "Adatum", type: "organization" } }] });
+    const t = ask.entities.find((e) => e.ref.includes("adatum"))!;
+    assert.equal(t.outcome, "needs_resolution");
+    assert.deepEqual(new Set(t.candidates), new Set([labs, research]));
+    const requestId = t.resolution!.requestId;
+    await merge(research, labs);
+
+    const pick = (choose: string, user = USER, caller: Caller = agent) =>
+      submitProposal(pool, lookup, caller, user, {
+        source: caller === agent ? { type: "conversation", ref: "amy-main", messageRef: say("(pick)", user) } : { type: "document", ref: "doc-1" },
+        relations: [{ subject: caller === agent ? "me" : { id: labs }, predicate: "consults_for", object: { name: "Adatum", type: "organization", resolution: { requestId, choose } } }],
+      }, );
+    const otherUser = await pick(research, "m2");
+    assert.match(otherUser.entities.find((e) => e.ref.includes("adatum"))!.reason!, /different caller or user/);
+    const otherCaller = await submitProposal(pool, lookup, knowledge, null, {
+      source: { type: "document", ref: "doc-1" },
+      entities: [{ name: "Adatum", type: "organization", resolution: { requestId, choose: research } }],
+    });
+    assert.match(otherCaller.entities[0].reason!, /different caller or user/);
+
+    const stale = await pick(research);
+    const resolved = stale.entities.find((e) => e.ref.includes("adatum"))!;
+    assert.equal(resolved.entityId, labs, "the merged-away candidate resolves to the survivor");
+    assert.equal(resolved.redirectedFrom, research);
+    assert.equal(stale.relations[0].outcome, "created");
+    assert.equal(await refs(research), 0);
+  });
+
+  test("check 4: a database failure mid-merge rolls back transfers, aliases, redirect, record and outbox together", async () => {
+    const a = await entity("Trey Research");
+    const b = await entity("Trey Research Group Labs");
+    const rel = await propose({ source: conv(), relations: [{ subject: "me", predicate: "funds", object: { id: b } }] });
+    // Make the LAST write of the merge (the outbox) fail for this entity.
+    await pool.query(`CREATE OR REPLACE FUNCTION test_fail_outbox() RETURNS trigger LANGUAGE plpgsql AS $f$
+      BEGIN IF NEW.entity_id = '${b}'::uuid AND NEW.reason = 'merged' THEN
+        RAISE EXCEPTION 'injected failure' USING ERRCODE = 'check_violation'; END IF; RETURN NEW; END $f$`);
+    await pool.query("CREATE TRIGGER test_fail_outbox_trg BEFORE INSERT ON memory_outbox FOR EACH ROW EXECUTE FUNCTION test_fail_outbox()");
+    try {
+      const err = await merge(b, a).then(() => null, (e: unknown) => e);
+      assert.ok(err instanceof MergeRefusedError && err.httpStatus === 409 && /rolled back by the database/.test(err.response.reason!), String(err));
+      assert.equal((await pool.query("SELECT object_entity_id FROM memory_relations WHERE id = $1", [rel.relations[0].relationId])).rows[0].object_entity_id, b);
+      assert.deepEqual((await ent(a)).aliases, []);
+      assert.equal((await ent(b)).merged_into, null);
+      assert.equal(Number((await pool.query("SELECT count(*) n FROM memory_entity_merges WHERE source_entity_id = $1", [b])).rows[0].n), 0);
+      const logged = (await pool.query("SELECT status, rolled_back, id FROM memory_write_log WHERE id = $1", [err.response.writeLogId])).rows[0];
+      assert.deepEqual([logged.status, logged.rolled_back], ["rejected", true], "the failure is audited");
+      assert.equal(Number((await pool.query("SELECT count(*) n FROM memory_outbox WHERE write_log_id = $1", [logged.id])).rows[0].n), 0);
+    } finally {
+      await pool.query("DROP TRIGGER test_fail_outbox_trg ON memory_outbox");
+      await pool.query("DROP FUNCTION test_fail_outbox()");
+    }
+    assert.equal((await merge(b, a)).status, "merged", "and the same merge succeeds once the fault is gone");
+  });
+
+  test("HTTP: 200 merged from the UI token, 403 from agent-service, 409 conflicts", async () => {
     const a = await entity("Relecloud");
     const b = await entity("Relecloud Labs");
     const c = await entity("Relecloud Systems");
     await propose({ source: conv(), relations: [{ subject: { id: c }, predicate: "spun_off", object: { id: a } }] });
-    const secret = "test-secret-agent-merge-0001";
+    const uiSecret = "test-secret-chatui-merge-0001";
+    const agentSecret = "test-secret-agent-merge-0001";
     const app = express();
     app.use(express.json());
-    app.use("/memory", memoryRouter({ getPool: () => pool, lookupMessage: lookup, tokens: new Map([[secret, "agent-service"]]), actingUsers: new Set([USER]) }));
+    app.use("/memory", memoryRouter({
+      getPool: () => pool, lookupMessage: lookup,
+      tokens: new Map([[uiSecret, "chat-ui"], [agentSecret, "agent-service"]]), actingUsers: new Set([USER]),
+    }));
     const server = app.listen(0);
-    const post = (body: unknown) =>
+    const post = (secret: string, body: unknown) =>
       fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/memory/entities/merge`, {
         method: "POST",
         headers: { "content-type": "application/json", authorization: `Bearer ${secret}`, "x-amy-user-id": USER },
         body: JSON.stringify(body),
       });
     try {
-      assert.equal((await post({ sourceEntityId: b, targetEntityId: a, source: { type: "human_correction", ref: "amy-main" } })).status, 403);
-      assert.equal((await post({ sourceEntityId: b, targetEntityId: a, source: conv() })).status, 400);
-      assert.equal((await post({ sourceEntityId: c, targetEntityId: a, source: fix() })).status, 409);
-      const ok = await post({ sourceEntityId: b, targetEntityId: a, source: fix() });
+      assert.equal((await post(agentSecret, { sourceEntityId: b, targetEntityId: a, source: fix() })).status, 403);
+      assert.equal((await post(uiSecret, { sourceEntityId: b, targetEntityId: a, source: conv() })).status, 400);
+      assert.equal((await post(uiSecret, { sourceEntityId: c, targetEntityId: a, source: lab() })).status, 409);
+      const ok = await post(uiSecret, { sourceEntityId: b, targetEntityId: a, source: lab() });
       assert.equal(ok.status, 200);
       assert.equal(((await ok.json()) as MergeResponse).status, "merged");
     } finally {

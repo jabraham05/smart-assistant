@@ -2,9 +2,10 @@
 //
 // Merging says "these two records are the same thing" - an identity
 // decision, so it is NEVER automatic and never inferred:
-//   - the request must carry a human_correction source that verifies as
-//     human authority (the user's own verified words, or a logged-in human
-//     UI); anything weaker is refused and audited;
+//   - authority comes from the AUTHENTICATED caller: only a token whose
+//     policy is a logged-in human UI (chat-ui / Amy Lab) may merge. The
+//     body's human_correction source is recorded as provenance and grants
+//     nothing; every other caller is refused and audited;
 //   - both entities are locked (the same advisory keys proposals use for
 //     their names, tokens and ids, plus row locks), so no proposal can
 //     resolve to or attach facts to the source mid-merge;
@@ -13,7 +14,12 @@
 //     transfer that would duplicate an active fact on the target refuses
 //     the whole merge, listing the conflicts;
 //   - relation transfers, alias transfer, the redirect, the merge record,
-//     the audit row and the outbox rows commit in ONE transaction.
+//     the audit row and the outbox rows commit in ONE transaction; any
+//     database error rolls all of them back to a savepoint and the failure
+//     is audited (rolled_back = true).
+//   - locks are always taken in one sorted batch per phase (same keys and
+//     order as proposals), row locks in id order; if the entities' names
+//     change between the pre-read and the locks, the attempt restarts.
 // The source entity row is kept (id, name, aliases, metadata unchanged)
 // with merged_into -> target, and memory_entity_merges stores a snapshot
 // plus exactly which relations and aliases moved. Redirects stay flat.
@@ -112,8 +118,25 @@ export async function submitMerge(
 ): Promise<MergeResponse> {
   const req = normalizeMerge(body);
   if (!caller.policy.sources.includes("human_correction")) throw new SourceNotAllowedError(caller.name, "human_correction");
+  // The body's source is recorded as provenance; it never grants authority.
   const verdict = await verifySource(req.source, caller, userId, lookupMessage);
   const requestHash = sha256(canonicalJson({ kind: "entity_merge", body, userId }));
+  // The lock keys depend on the entities' current names and aliases, read
+  // BEFORE locking. If they changed in between, restart (keys are only
+  // ever taken in one sorted batch, never topped up out of order).
+  for (let attempt = 1; ; attempt++) {
+    const out = await attemptMerge(pool, caller, userId, body, req, verdict, requestHash, attempt === MAX_ATTEMPTS);
+    if (out !== RETRY) return out;
+  }
+}
+
+const MAX_ATTEMPTS = 3;
+const RETRY = Symbol("retry");
+
+async function attemptMerge(
+  pool: Pool, caller: Caller, userId: string | null, body: unknown, req: MergeRequest,
+  verdict: SourceVerdict, requestHash: string, lastAttempt: boolean,
+): Promise<MergeResponse | typeof RETRY> {
   const logId = randomUUID();
   const base = {
     mergeId: null, writeLogId: logId, replayed: false, sourceVerification: verdict.verification,
@@ -121,23 +144,25 @@ export async function submitMerge(
   };
 
   const client = await pool.connect();
-  const log = (status: "applied" | "rejected", response: MergeResponse, key: string | null) =>
+  const log = (status: "applied" | "rejected", response: MergeResponse, key: string | null, rolledBack = false) =>
     client.query(
       `INSERT INTO memory_write_log
          (id, caller, user_id, idempotency_key, request_hash, status, rolled_back, source_verification, request, response)
-       VALUES ($1, $2, $3, $4, $5, $6, false, $7, $8, $9)`,
-      [logId, caller.name, userId, key, requestHash, status, verdict.verification, JSON.stringify(body), JSON.stringify(response)],
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      [logId, caller.name, userId, key, requestHash, status, rolledBack, verdict.verification, JSON.stringify(body), JSON.stringify(response)],
     );
-  // Refusals are committed (audited) and thrown. A refusal caused by the
-  // source claim itself doesn't consume the idempotency key (same rule as
-  // proposals): the caller may retry once it cites a verifiable message.
-  const refuse = async (httpStatus: MergeRefusedError["httpStatus"], reason: string, extra: Partial<MergeResponse> = {}, consumeKey = true) => {
+  // Refusals are committed (audited) and thrown. A refusal about WHO is
+  // asking doesn't consume the idempotency key (same rule as proposals).
+  const refuse = async (
+    httpStatus: MergeRefusedError["httpStatus"], reason: string, extra: Partial<MergeResponse> = {}, consumeKey = true, rolledBack = false,
+  ) => {
     const response: MergeResponse = { ...base, status: "rejected", reason, ...extra, httpStatus };
-    await log("rejected", response, consumeKey ? req.idempotencyKey : null);
+    await log("rejected", response, consumeKey ? req.idempotencyKey : null, rolledBack);
     await client.query("COMMIT");
     return new MergeRefusedError(httpStatus, response);
   };
 
+  let savepoint = false;
   try {
     await client.query("BEGIN");
     if (req.idempotencyKey) {
@@ -155,30 +180,47 @@ export async function submitMerge(
       }
     }
 
-    // --- Authority: verified human only ----------------------------------
-    if (verdict.refusal) throw await refuse(403, verdict.refusal, {}, false);
-    if (verdict.authority !== "human") {
-      throw await refuse(403, "a merge requires verified human authority (the user's own words or a logged-in human UI)", {}, false);
+    // --- Authority: the AUTHENTICATED caller, never the request body ------
+    // Only a token whose policy is a logged-in human UI (chat-ui / Amy Lab)
+    // may merge. agent-service is refused even when it cites a verified
+    // user message: a model relaying "they're the same" is not a human
+    // pressing merge.
+    if (!caller.policy.humanUi) {
+      throw await refuse(403, "merges require an authenticated human UI caller (e.g. Amy Lab); a source in the request body grants no authority", {}, false);
     }
+    if (verdict.refusal) throw await refuse(403, verdict.refusal, {}, false);
+    if (verdict.authority !== "human") throw await refuse(403, "a merge requires human authority", {}, false);
 
     // --- Lock (phase 1: the same keys proposals take for these entities) --
-    const load = async () =>
+    const load = async (forUpdate: boolean) =>
       (await client.query<EntityRow>(
         `SELECT id, type, name, name_key, aliases, merged_into, metadata->>'selfUserId' AS self_user,
                 to_jsonb(e) - 'match_tokens' AS snapshot
-           FROM entities e WHERE id = ANY($1::uuid[])`,
+           FROM entities e WHERE id = ANY($1::uuid[]) ORDER BY id ${forUpdate ? "FOR UPDATE" : ""}`,
         [[req.sourceEntityId, req.targetEntityId]],
       )).rows;
-    const pre = await load();
-    const names = pre.flatMap((e) => [e.name_key, ...e.aliases]);
-    const toks = (await client.query<{ t: string }>("SELECT DISTINCT unnest(memory_name_tokens(n)) AS t FROM unnest($1::text[]) AS n", [names])).rows;
-    await lock(client, [
-      `merge:${req.sourceEntityId}`, `merge:${req.targetEntityId}`,
-      ...names.map((k) => `entity:${k}`), ...toks.map((r) => `tok:${r.t}`),
-      ...pre.flatMap((e) => (e.self_user !== null ? [`self:${e.self_user}`] : [])),
-    ]);
-    await client.query("SELECT 1 FROM entities WHERE id = ANY($1::uuid[]) FOR UPDATE", [[req.sourceEntityId, req.targetEntityId]]);
-    const rows = await load(); // re-read under the locks
+    const keysFor = async (es: EntityRow[]) => {
+      const names = es.flatMap((e) => [e.name_key, ...e.aliases]);
+      const toks = (await client.query<{ t: string }>(
+        "SELECT DISTINCT unnest(memory_name_tokens(n)) AS t FROM unnest($1::text[]) AS n", [names])).rows;
+      return new Set([
+        `merge:${req.sourceEntityId}`, `merge:${req.targetEntityId}`,
+        ...names.map((k) => `entity:${k}`), ...toks.map((r) => `tok:${r.t}`),
+        ...es.flatMap((e) => (e.self_user !== null ? [`self:${e.self_user}`] : [])),
+      ]);
+    };
+    const held = await keysFor(await load(false));
+    await lock(client, [...held]);
+    // Row locks in id order, then re-read under the locks.
+    const rows = await load(true);
+    const needed = await keysFor(rows);
+    if ([...needed].some((k) => !held.has(k))) {
+      if (!lastAttempt) {
+        await client.query("ROLLBACK");
+        return RETRY;
+      }
+      throw await refuse(409, "the entities' names changed during the merge; retry");
+    }
     const src = rows.find((e) => e.id === req.sourceEntityId);
     const tgt = rows.find((e) => e.id === req.targetEntityId);
 
@@ -191,6 +233,12 @@ export async function submitMerge(
     if (src.self_user !== null) throw await refuse(422, "the user's own entity can't be merged away; merge the duplicate INTO it instead");
     if (tgt.self_user !== null && tgt.self_user !== userId) throw await refuse(403, "target is another user's own entity");
 
+    // Everything after this point is the merge's write. Any database error
+    // rolls back TO HERE - every transfer, alias, redirect, merge record and
+    // outbox row together - and the failure is audited.
+    await client.query("SAVEPOINT merge_work");
+    savepoint = true;
+
     // --- Validate every relation transfer before writing anything --------
     const rels = (await client.query<{ id: string; subject_entity_id: string; object_entity_id: string; predicate: string; status: string }>(
       `SELECT id, subject_entity_id, object_entity_id, predicate, status FROM memory_relations
@@ -198,9 +246,9 @@ export async function submitMerge(
       [src.id],
     )).rows;
     // Phase 2 locks: the same rel:<subject>:<predicate> keys proposals use,
-    // for both the current and the post-merge subject.
+    // for both the current and the post-merge subject; then row locks in id order.
     await lock(client, rels.flatMap((r) => [`rel:${r.subject_entity_id}:${r.predicate}`, `rel:${r.subject_entity_id === src.id ? tgt.id : r.subject_entity_id}:${r.predicate}`]));
-    await client.query("SELECT 1 FROM memory_relations WHERE subject_entity_id = $1 OR object_entity_id = $1 FOR UPDATE", [src.id]);
+    await client.query("SELECT 1 FROM memory_relations WHERE subject_entity_id = $1 OR object_entity_id = $1 ORDER BY id FOR UPDATE", [src.id]);
 
     const conflicts: MergeConflict[] = [];
     for (const r of rels) {
@@ -220,7 +268,10 @@ export async function submitMerge(
         }
       }
     }
-    if (conflicts.length) throw await refuse(409, `${conflicts.length} relation transfer(s) conflict; nothing was merged`, { conflicts });
+    if (conflicts.length) {
+      await client.query("ROLLBACK TO SAVEPOINT merge_work");
+      throw await refuse(409, `${conflicts.length} relation transfer(s) conflict; nothing was merged`, { conflicts });
+    }
 
     // --- Apply, atomically -------------------------------------------------
     const tx = (await client.query<{ t: string }>("SELECT clock_timestamp()::text AS t")).rows[0].t;
@@ -274,13 +325,25 @@ export async function submitMerge(
     );
     const touched = new Set<string>([src.id, tgt.id, ...flattened.rows.map((r) => r.id)]);
     for (const r of rels) for (const id of [r.subject_entity_id, r.object_entity_id]) touched.add(id);
-    for (const id of touched) {
+    for (const id of [...touched].sort()) {
       await client.query("INSERT INTO memory_outbox (entity_id, write_log_id, reason) VALUES ($1, $2, 'merged')", [id, logId]);
     }
     await client.query("COMMIT");
     return response;
   } catch (e) {
-    if (!(e instanceof MergeRefusedError)) await client.query("ROLLBACK").catch(() => undefined);
+    if (e instanceof MergeRefusedError || e instanceof IdempotencyConflictError) throw e;
+    const code = (e as { code?: string }).code ?? "";
+    if (savepoint && (code.startsWith("23") || code === "P0001")) {
+      // A constraint (or the guard) refused part of the merge: undo ALL of
+      // it, then audit the failure in the same transaction.
+      try {
+        await client.query("ROLLBACK TO SAVEPOINT merge_work");
+        throw await refuse(409, `merge rolled back by the database: ${(e as Error).message}`, {}, true, true);
+      } catch (inner) {
+        if (inner instanceof MergeRefusedError) throw inner;
+      }
+    }
+    await client.query("ROLLBACK").catch(() => undefined);
     throw e;
   } finally {
     client.release();

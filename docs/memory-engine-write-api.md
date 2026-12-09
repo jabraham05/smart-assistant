@@ -292,6 +292,17 @@ rows, set once, pointing at an accepted row with the same subject and
 predicate; history may become `rejected` only in the same update that sets
 `corrected_by`.
 
+Transaction time is never rewritten by a correction. Migration 39 replaces
+38's `memory_relations_times` with one change: a superseded (history) row
+that is later rejected keeps its `closed_at`. Without it, correcting a
+history row would move `closed_at` to the correction time and make
+`knownAt` reads claim that history was "believed current" in between, which
+it never was. Tests cover successive corrections of a current fact (each
+`knownAt` window shows the belief of its time, `asOf` always shows the final
+value, earlier rows' times are untouched) and of a historical record. This
+is still **not** a full bitemporal model: "what did Amy believe *about the
+past* at time K" is not a supported read.
+
 ### Optimistic concurrency (`expectedVersion`)
 Every relation outcome and read carries the row's `version`. Pass it back as
 `expectedVersion` to say "apply this only if the fact is still what I saw":
@@ -303,18 +314,26 @@ Every relation outcome and read carries the row's `version`. Pass it back as
   **version conflict**: the WHOLE proposal is rolled back to the savepoint
   (no partial writes, including entities it created), audited with
   `errorCode: "version_conflict"`, and returned as **409**;
-- successor rows (`replace`, `correct`) continue the predecessor's version
-  lineage (`max + 1`), so a writer holding the pre-change version can't match
-  the new row either. Tested with four concurrent corrections at the same
+- every row that replaces or would replace another continues its version
+  lineage (`max + 1`): `replace`, `correct`, and also the *proposed* rows
+  from a low-trust `replace` or a conflicting `add`, so a writer holding the
+  pre-change version can't match the new row, even if a proposal is accepted
+  later. (`end`, `retract`, enrichment and merge transfers update the row in
+  place and bump its version.) Tested with four concurrent corrections at the same
   version: exactly one wins.
 
 ### Concurrency
 - Each proposal runs on its **own pooled connection in its own transaction**.
 - Advisory transaction locks are taken in two sorted phases: all entity-name
   keys, name tokens (`tok:`), `self:<user>` and every id-referenced entity
-  (`merge:<id>`), then all `(subject, predicate)` pairs. Proposals can't
-  deadlock, can't both create the same (or an overlapping) entity, and can't
-  attach a fact to an entity mid-merge.
+  (`merge:<id>`), then all `(subject, predicate)` pairs. Merges take the same
+  key families in the same two sorted phases (after the same per-caller
+  idempotency key), and row locks in id order, so proposals and merges can't
+  deadlock with each other. Proposals can't both create the same (or an
+  overlapping) entity, and can't attach a fact to an entity mid-merge. A
+  test races opposing and chained merges (A→B and B→A, C→A, C→B, B→C)
+  against id- and name-based proposals over several rounds: no deadlocks, and
+  only clean refusals.
 - `replace` reads the active set **under the `(subject, predicate)` lock** and
   `FOR UPDATE`, so concurrent replaces are serialized. Each sees the previous
   one's result. Undated replaces chain in commit order. Out-of-order dated
@@ -400,14 +419,21 @@ is deliberately not built now.
   "idempotencyKey": "optional"
 }
 ```
-A merge is an identity decision, so it is **never automatic**: the source
-must be a `human_correction` that verifies as human authority (a verified
-user message, or a logged-in human UI such as Amy Lab). In one transaction
-the engine:
+A merge is an identity decision, so it is **never automatic**, and its
+authority comes from the **authenticated caller**, never the body: only a
+token whose policy is a logged-in human UI (`chat-ui`, i.e. Amy Lab) may
+merge. The body's `human_correction` source is recorded as provenance and
+grants nothing; `agent-service` is refused (403, audited) even when it cites
+a verified user message asking for the merge, and so is a body that merely
+claims to come from the UI. In one transaction the engine:
 
 1. locks both entities: the same advisory keys proposals use (names,
-   aliases, tokens, self, `merge:<id>`), then row locks, then the
-   `(subject, predicate)` keys of every affected relation;
+   aliases, tokens, self, `merge:<id>`), taken as one sorted batch, then row
+   locks in id order, then the `(subject, predicate)` keys of every affected
+   relation (one sorted batch) and their rows in id order. The keys come
+   from a pre-read of the entities; if their names changed before the locks
+   were granted, the attempt restarts (up to 3 times, then 409) rather than
+   taking an extra lock out of order;
 2. validates the entities (same type, not a knowledge record, neither
    already merged; the user's own entity can be a target but is never merged
    away; another user's own entity is never involved);
@@ -425,15 +451,25 @@ the engine:
    snapshot of the source), the `memory_write_log` audit row and outbox rows
    for every affected entity.
 
+All six steps commit together. A conflict found in step 3 writes nothing;
+any database error after the entity checks rolls back to a savepoint, so no
+transfer, alias, redirect, merge record or outbox row survives, and the
+failure is audited (`rolled_back = true`, 409). A test injects a failure on
+the merge's last write and checks every table.
+
 The source row keeps its id, name, aliases and metadata. Afterwards, lookups
-by its names land on the target and `{id}` references follow the redirect.
+by its names land on the target and `{id}` references follow the redirect,
+including a stale resolution selection that chose the merged entity (it
+resolves to the survivor; selections still can't cross callers or users).
+The database is the backstop: the guard refuses any relation insert or
+re-point whose subject or object has been merged away.
 
 **Responses:** **200** `{mergeId, writeLogId, status: "merged", movedRelationIds, movedAliases, warnings?}`;
-**400** malformed (including a non-`human_correction` source); **403** not
-verified human authority, or caller may not send `human_correction`;
+**400** malformed (including a non-`human_correction` source); **403** the
+caller isn't an authenticated human UI, or may not send `human_correction`;
 **404** entity missing; **409** transfer conflicts (`conflicts[]`), already
-merged, or idempotency key reused with a different request; **422** invalid
-merge. Every refusal after authentication is audited in `memory_write_log`.
+merged, rolled back by the database, names changed during the merge, or
+idempotency key reused with a different request; **422** invalid merge. Every refusal after authentication is audited in `memory_write_log`.
 An unmerge is not implemented; `memory_entity_merges` records what it would
 need.
 
@@ -453,10 +489,11 @@ need.
   database.
 - `bash scripts/test-memory-service.sh` starts a throwaway pgvector container.
   It applies migrations 23, 37, 38 and 39, checks that 38 and 39 can be
-  re-applied, rolled back (39's rollback restores 37's guard verbatim) and
+  re-applied, rolled back (39's rollback restores 37's guard and 38's
+  trigger verbatim, and keeps a pre-existing `fuzzystrmatch`) and
   re-applied, clones the migrated database once per integration suite, then
-  runs **79 tests** (26 unit + 53 integration: 24 write path, 11 resolution,
-  10 correction/versions, 8 merge). They cover:
+  runs **86 tests** (26 unit + 60 integration: 24 write path, 11 resolution,
+  13 correction/versions, 12 merge). They cover:
   - everything above;
   - fabricated quotes, cross-user messages and Amy-authored "evidence";
   - refused `human_correction`;
@@ -486,9 +523,16 @@ before. Only `/memory/*` requires a token.
 ## Deploying WP3 (not done in this PR)
 1. Back up `research`, then apply migration 39:
    `docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U assistant -d postgres < postgres/init/39-memory-entity-resolution.sql`
-   (adds the `fuzzystrmatch` extension). Rollback:
-   `postgres/rollback/39-memory-entity-resolution.down.sql`, which refuses
-   once merges or corrections exist.
+   It records in `memory_migration_notes` whether `fuzzystrmatch` already
+   existed (first apply wins), creates it only if missing, and calls
+   `levenshtein` schema-qualified, so a pre-existing install in any schema
+   is used where it is. Rollback:
+   `postgres/rollback/39-memory-entity-resolution.down.sql` restores 37's
+   guard and 38's times trigger verbatim, drops `fuzzystrmatch` **only if 39
+   created it** (and without CASCADE), and refuses once merges or corrections
+   exist. Both cases (pre-existing in a schema off the search_path, and
+   absent) are exercised by the test script. Creating the extension needs a
+   role that may create trusted extensions; the live `assistant` role does.
 2. Rebuild memory-engine only: `docker compose up -d --build --no-deps memory-engine`.
 3. `MEMORY_ACTING_USERS` stays empty until the authenticated chat identity
    is settled.

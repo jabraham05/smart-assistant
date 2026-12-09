@@ -87,6 +87,29 @@ BEGIN
 END;
 $fn$;
 
+-- 38's transaction-time trigger, restored verbatim:
+CREATE OR REPLACE FUNCTION memory_relations_times() RETURNS trigger
+LANGUAGE plpgsql AS $fn$
+DECLARE
+  ts timestamptz := COALESCE(NULLIF(current_setting('memory.tx_time', true), '')::timestamptz, clock_timestamp());
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    NEW.accepted_at := CASE WHEN NEW.status IN ('active', 'superseded') THEN ts END;
+    -- Inserted already-ended history was never believed to be current:
+    -- accepted_at = closed_at, an empty belief interval.
+    NEW.closed_at := CASE WHEN NEW.status IN ('superseded', 'rejected') THEN ts END;
+  ELSE
+    NEW.accepted_at := OLD.accepted_at;
+    NEW.closed_at := OLD.closed_at;
+    IF NEW.status <> OLD.status THEN
+      IF NEW.status = 'active' THEN NEW.accepted_at := ts; END IF;
+      IF NEW.status IN ('superseded', 'rejected') THEN NEW.closed_at := GREATEST(ts, NEW.accepted_at); END IF;
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$fn$;
+
 DROP TABLE IF EXISTS memory_resolution_requests;
 DROP TABLE IF EXISTS memory_entity_merges;
 ALTER TABLE memory_relations DROP CONSTRAINT IF EXISTS memory_relations_corrected_shape;
@@ -100,5 +123,20 @@ ALTER TABLE entities DROP COLUMN IF EXISTS match_tokens;
 DROP FUNCTION IF EXISTS memory_entity_tokens(text, text[]);
 DROP FUNCTION IF EXISTS memory_typo_match(text, text);
 DROP FUNCTION IF EXISTS memory_name_tokens(text);
-DROP EXTENSION IF EXISTS fuzzystrmatch;
+-- Drop fuzzystrmatch ONLY if migration 39 created it (no CASCADE: refuses
+-- if something else now depends on it). Pre-existing installs are kept.
+DO $ext$
+BEGIN
+  IF to_regclass('memory_migration_notes') IS NOT NULL
+     AND EXISTS (SELECT 1 FROM memory_migration_notes WHERE key = '39.fuzzystrmatch_created_by_39' AND value = 'true') THEN
+    DROP EXTENSION IF EXISTS fuzzystrmatch;
+  END IF;
+  IF to_regclass('memory_migration_notes') IS NOT NULL THEN
+    DELETE FROM memory_migration_notes WHERE key LIKE '39.%';
+    IF NOT EXISTS (SELECT 1 FROM memory_migration_notes) THEN
+      DROP TABLE memory_migration_notes;
+    END IF;
+  END IF;
+END
+$ext$;
 COMMIT;

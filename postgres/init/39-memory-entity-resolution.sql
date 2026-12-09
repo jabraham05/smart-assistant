@@ -8,7 +8,26 @@
 -- Rollback: postgres/rollback/39-memory-entity-resolution.down.sql (restores 37's guard)
 \connect research
 
-CREATE EXTENSION IF NOT EXISTS fuzzystrmatch; -- levenshtein() for typo-distance possible matches
+-- fuzzystrmatch provides levenshtein() for typo near-matches. Handled
+-- defensively, because it may already exist (another app, a previous
+-- install, a different schema):
+--   * whether THIS migration created it is recorded once (first apply wins,
+--     re-applies don't overwrite) in memory_migration_notes;
+--   * the rollback drops the extension only if 39 created it, and without
+--     CASCADE - it refuses if anything else has come to depend on it;
+--   * an existing install is used in whatever schema it lives in: the
+--     function below calls it schema-qualified, so it doesn't depend on
+--     search_path.
+CREATE TABLE IF NOT EXISTS memory_migration_notes (
+  key       TEXT PRIMARY KEY,
+  value     TEXT NOT NULL,
+  noted_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+INSERT INTO memory_migration_notes (key, value)
+SELECT '39.fuzzystrmatch_created_by_39',
+       CASE WHEN EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'fuzzystrmatch') THEN 'false' ELSE 'true' END
+ON CONFLICT (key) DO NOTHING;
+CREATE EXTENSION IF NOT EXISTS fuzzystrmatch;
 
 -- ---------------------------------------------------------------------------
 -- 1. Name tokens for POSSIBLE-match detection. A possible match is a reason
@@ -29,12 +48,47 @@ LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $fn$
                          'corporation', 'company', 'group', 'plc', 'gmbh', 'ag', 'sa', 'limited', 'me'])
 $fn$;
 
+-- ---------------------------------------------------------------------------
+-- Transaction-time trigger, replacing 38's with ONE change: a superseded
+-- row that is later rejected (a correction of history) keeps its closed_at.
+-- 38 would have moved closed_at to the correction time, retroactively
+-- making knownAt reads say the old history was "believed current" between
+-- its recording and its correction - which it never was. Everything else
+-- is identical to 38 (rollback restores 38's verbatim).
+-- ---------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION memory_relations_times() RETURNS trigger
+LANGUAGE plpgsql AS $fn$
+DECLARE
+  ts timestamptz := COALESCE(NULLIF(current_setting('memory.tx_time', true), '')::timestamptz, clock_timestamp());
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    NEW.accepted_at := CASE WHEN NEW.status IN ('active', 'superseded') THEN ts END;
+    NEW.closed_at := CASE WHEN NEW.status IN ('superseded', 'rejected') THEN ts END;
+  ELSE
+    NEW.accepted_at := OLD.accepted_at;
+    NEW.closed_at := OLD.closed_at;
+    IF NEW.status <> OLD.status THEN
+      IF NEW.status = 'active' THEN NEW.accepted_at := ts; END IF;
+      IF NEW.status IN ('superseded', 'rejected') AND OLD.status <> 'superseded' THEN
+        NEW.closed_at := GREATEST(ts, NEW.accepted_at);
+      END IF;
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$fn$;
+
 -- Typo near-match between two NORMALIZED names (memory_name_key output).
 -- Deliberately narrow: same number of words, exactly one word differs,
 -- that word has no digits and is >= 5 chars, and its edit distance is
 -- <= 1 (<= 2 at >= 10 chars). So "fabrikm" ~ "fabrikam" and
 -- "jordan smyth" ~ "jordan smith", but NOT "northwind"/"northwood",
 -- "zeta city"/"delta city", or "apollo 11"/"apollo 13".
+-- Created through format() so levenshtein is called in the schema the
+-- extension actually lives in.
+DO $do$
+BEGIN
+  EXECUTE format($f$
 CREATE OR REPLACE FUNCTION memory_typo_match(a text, b text) RETURNS boolean
 LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE AS $fn$
 DECLARE
@@ -58,9 +112,12 @@ BEGIN
   IF x ~ '[0-9]' OR y ~ '[0-9]' OR least(length(x), length(y)) < 5 OR abs(length(x) - length(y)) > 2 THEN
     RETURN false;
   END IF;
-  RETURN levenshtein(x, y) <= CASE WHEN least(length(x), length(y)) >= 10 THEN 2 ELSE 1 END;
+  RETURN %I.levenshtein(x, y) <= CASE WHEN least(length(x), length(y)) >= 10 THEN 2 ELSE 1 END;
 END;
 $fn$;
+  $f$, (SELECT n.nspname FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace WHERE e.extname = 'fuzzystrmatch'));
+END
+$do$;
 
 -- Union of the tokens of the name and every alias: an INDEX PREFILTER only
 -- (overlap), the precise per-name subset test is done in the query.
@@ -234,6 +291,18 @@ BEGIN
       END IF;
       SELECT superseded_by INTO cursor_id FROM memory_relations WHERE id = cursor_id;
     END LOOP;
+  END IF;
+
+  -- A merged-away entity can't receive relations: new rows, and re-pointed
+  -- endpoints, must name the survivor. (The merge itself moves rows TO the
+  -- target before it marks the source merged.)
+  IF TG_OP = 'INSERT'
+     OR NEW.subject_entity_id IS DISTINCT FROM OLD.subject_entity_id
+     OR NEW.object_entity_id IS DISTINCT FROM OLD.object_entity_id THEN
+    IF EXISTS (SELECT 1 FROM entities WHERE id IN (NEW.subject_entity_id, NEW.object_entity_id) AND merged_into IS NOT NULL) THEN
+      RAISE EXCEPTION 'memory_relations %: an endpoint was merged into another entity; use the survivor', NEW.id
+        USING ERRCODE = 'check_violation';
+    END IF;
   END IF;
 
   IF TG_OP = 'UPDATE' THEN

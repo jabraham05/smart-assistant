@@ -801,7 +801,13 @@ async function applyRelation(
 
   if (r.mode === "replace") {
     if (status !== "active") {
-      const id = await insertRelation(client, subjectId, r, objectId, "proposed", r.validFrom, r.validUntil);
+      // A proposed replacement still continues the lineage of what it would
+      // replace, so if it's accepted later no stale version matches it.
+      const cur = await client.query<{ v: number | null }>(
+        "SELECT max(version) AS v FROM memory_relations WHERE subject_entity_id = $1 AND predicate = $2 AND status = 'active'",
+        [subjectId, r.predicate],
+      );
+      const id = await insertRelation(client, subjectId, r, objectId, "proposed", r.validFrom, r.validUntil, (cur.rows[0].v ?? 0) + 1);
       await attach(id);
       return { ...base, relationId: id, outcome: "proposed", status: "proposed", reason: "low-trust replace is held for review; nothing was closed" };
     }
@@ -864,8 +870,9 @@ async function applyRelation(
     }
     // Conflicting values (or a low-trust change): keep the current fact,
     // store the new claim as a proposal for review. A caller that KNOWS
-    // it's a change says so with mode "replace".
-    const id = await insertRelation(client, subjectId, r, objectId, "proposed", r.validFrom, r.validUntil);
+    // it's a change says so with mode "replace". The proposal continues the
+    // active fact's version lineage (it is a candidate replacement).
+    const id = await insertRelation(client, subjectId, r, objectId, "proposed", r.validFrom, r.validUntil, active.version + 1);
     await attach(id);
     return {
       ...base, relationId: id, outcome: "proposed", status: "proposed",

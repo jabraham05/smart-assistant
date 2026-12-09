@@ -201,6 +201,72 @@ describe("WP3 corrections and optimistic versions (integration)", { skip }, () =
       "SELECT count(*) n FROM memory_relations r JOIN entities e ON e.id = r.object_entity_id WHERE e.name = 'Road Bike' AND r.status = 'active'")).rows[0].n), 1);
   });
 
+  test("check 5: successive corrections of a current fact keep valid time and knownAt distinct", async () => {
+    const add = await propose({
+      source: conv(),
+      relations: [{ subject: "me", predicate: "manages", object: { name: "Platform Team", type: "team" }, properties: { size: 4 }, validFrom: "2026-03-01" }],
+    });
+    const self = add.entities.find((e) => e.ref === "self")!.entityId!;
+    const r1 = add.relations[0].relationId!;
+    await tick(); const k1 = new Date().toISOString(); await tick();
+    const c1 = await propose({ source: fix("It's 6 people, not 4."), relations: [{ subject: "me", predicate: "manages", object: "Platform Team", mode: "correct", correction: { properties: { size: 6 } } }] });
+    const r2 = c1.relations[0].relationId!;
+    const r1Closed = (await pool.query("SELECT closed_at FROM memory_relations WHERE id = $1", [r1])).rows[0].closed_at;
+    await tick(); const k2 = new Date().toISOString(); await tick();
+    const c2 = await propose({ source: fix("Sorry - 7 actually."), relations: [{ subject: "me", predicate: "manages", object: "Platform Team", mode: "correct", correction: { properties: { size: 7 } } }] });
+    const r3 = c2.relations[0].relationId!;
+    assert.equal(c2.relations[0].correctedId, r2);
+
+    const sizes = async (o: { asOf?: string; knownAt?: string }) =>
+      (await getEntityContext(pool, self, o))!.relations.filter((r) => r.predicate === "manages").map((r) => (r.properties as { size: number }).size);
+    assert.deepEqual(await sizes({ knownAt: k1 }), [4], "what Amy believed at k1");
+    assert.deepEqual(await sizes({ knownAt: k2 }), [6], "what Amy believed at k2");
+    assert.deepEqual(await sizes({}), [7]);
+    assert.deepEqual(await sizes({ asOf: "2026-04-01T00:00:00Z" }), [7], "valid time: it was always 7");
+    assert.deepEqual([(await row(r1)).corrected_by, (await row(r2)).corrected_by, (await row(r3)).corrected_by], [r2, r3, null]);
+    assert.equal((await pool.query("SELECT closed_at FROM memory_relations WHERE id = $1", [r1])).rows[0].closed_at.getTime(), r1Closed.getTime(),
+      "a later correction never rewrites an earlier row's transaction time");
+  });
+
+  test("check 5: correcting history twice never makes it 'believed current' after the fact", async () => {
+    const h = await propose({ source: conv(), relations: [{ subject: "me", predicate: "attended", object: { name: "Graphic Design Institute", type: "organization" }, validFrom: "2010-09-01", validUntil: "2014-06-01" }] });
+    const self = h.entities.find((e) => e.ref === "self")!.entityId!;
+    const h1 = h.relations[0].relationId!;
+    const times = async (id: string) => (await pool.query<{ a: Date; c: Date }>("SELECT accepted_at a, closed_at c FROM memory_relations WHERE id = $1", [id])).rows[0];
+    const h1Before = await times(h1);
+    await tick(); const between = new Date().toISOString(); await tick();
+    const c1 = await propose({ source: fix("I left in 2013."), relations: [{ subject: "me", predicate: "attended", object: "Graphic Design Institute", mode: "correct", relationId: h1, correction: { validUntil: "2013-06-01" } }] });
+    const h2 = c1.relations[0].relationId!;
+    const c2 = await propose({ source: fix("Actually mid-2012."), relations: [{ subject: "me", predicate: "attended", object: "Graphic Design Institute", mode: "correct", relationId: h2, correction: { validUntil: "2012-06-01" } }] });
+    assert.equal(c2.relations[0].outcome, "corrected");
+    const h3 = c2.relations[0].relationId!;
+
+    const h1After = await times(h1);
+    assert.equal(h1After.c.getTime(), h1Before.c.getTime(), "the rejected history row keeps its transaction-time interval");
+    assert.equal(h1After.a.getTime(), h1After.c.getTime(), "history was never believed current");
+    const attended = async (o: { asOf?: string; knownAt?: string }) =>
+      (await getEntityContext(pool, self, o))!.relations.filter((r) => r.predicate === "attended").map((r) => r.id);
+    assert.deepEqual(await attended({ knownAt: between }), [], "knownAt: no history row ever reads as current");
+    assert.deepEqual(await attended({ asOf: "2011-01-01T00:00:00Z" }), [h3], "valid time: only the final corrected record");
+    assert.deepEqual(await attended({ asOf: "2012-09-01T00:00:00Z" }), [], "valid time: it ended mid-2012");
+    assert.deepEqual([(await row(h1)).status, (await row(h2)).status, (await row(h3)).status], ["rejected", "rejected", "superseded"]);
+  });
+
+  test("check 6: every replacement row continues the lineage - including proposed ones", async () => {
+    const add = await propose({ source: conv(), relations: [{ subject: "me", predicate: "leads", object: { name: "Design Guild", type: "team" }, properties: { since: "2024" } }] });
+    await propose({ source: conv(), relations: [{ subject: "me", predicate: "leads", object: "Design Guild", properties: { since: "2024", cadence: "weekly" } }] }); // enrich -> v2
+    const v = (await row(add.relations[0].relationId!)).version;
+    assert.equal(v, 2);
+    // A conflicting value from a trusted source is held as a proposal...
+    const conflict = await propose({ source: conv(), relations: [{ subject: "me", predicate: "leads", object: "Design Guild", properties: { since: "2023" } }] });
+    assert.equal(conflict.relations[0].outcome, "proposed");
+    assert.equal(conflict.relations[0].version, v + 1, "conflicting proposal continues the active row's lineage");
+    // ...and so is a low-trust replace.
+    const lowTrust = await propose({ source: { type: "model_inference", ref: "x" }, relations: [{ subject: "me", predicate: "leads", object: { name: "Research Guild", type: "team" }, mode: "replace" }] });
+    assert.equal(lowTrust.relations[0].outcome, "proposed");
+    assert.equal(lowTrust.relations[0].version, v + 1, "low-trust replacement continues the lineage of what it would replace");
+  });
+
   test("item 6: a replaced value's successor continues the version lineage", async () => {
     const add = await propose({ source: conv(), relations: [{ subject: "me", predicate: "commutes_by", object: { name: "Bus", type: "vehicle" } }] });
     const v = add.relations[0].version!;

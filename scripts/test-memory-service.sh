@@ -34,13 +34,34 @@ apply "$ROOT/postgres/init/38-create-memory-write-log-and-outbox.sql"
 apply "$ROOT/postgres/rollback/38-create-memory-write-log-and-outbox.down.sql"
 apply "$ROOT/postgres/init/38-create-memory-write-log-and-outbox.sql"
 echo "migration 38: apply / re-apply / rollback / re-apply OK"
+q() { docker exec "$NAME" psql -At -v ON_ERROR_STOP=1 -U assistant -d research -c "$1"; }
+restored_37_38() {
+  # 37's guard (no merge exception) and 38's times trigger are back exactly.
+  q "SELECT position('merge_from' in prosrc) = 0 FROM pg_proc WHERE proname = 'memory_relations_guard'" | grep -qx t
+  q "SELECT position('AND OLD.status' in prosrc) = 0 FROM pg_proc WHERE proname = 'memory_relations_times'" | grep -qx t
+}
+# (a) fuzzystrmatch ALREADY installed, in a schema that isn't on the
+#     search_path: 39 must use it where it is, and its rollback must
+#     leave it installed.
+q "CREATE SCHEMA ext_pre" >/dev/null
+q "CREATE EXTENSION fuzzystrmatch SCHEMA ext_pre" >/dev/null
+apply "$ROOT/postgres/init/39-memory-entity-resolution.sql"
+q "SELECT memory_typo_match('fabrikm', 'fabrikam')" | grep -qx t
+apply "$ROOT/postgres/init/39-memory-entity-resolution.sql"
+apply "$ROOT/postgres/rollback/39-memory-entity-resolution.down.sql"
+q "SELECT count(*) FROM pg_extension WHERE extname = 'fuzzystrmatch'" | grep -qx 1
+restored_37_38
+q "DROP EXTENSION fuzzystrmatch" >/dev/null
+q "DROP SCHEMA ext_pre" >/dev/null
+echo "migration 39 (fuzzystrmatch pre-existing, off search_path): used in place, kept by rollback OK"
+# (b) not installed: 39 creates it, its rollback removes it.
 apply "$ROOT/postgres/init/39-memory-entity-resolution.sql"
 apply "$ROOT/postgres/init/39-memory-entity-resolution.sql"
 apply "$ROOT/postgres/rollback/39-memory-entity-resolution.down.sql"
-# After rollback, 37's guard must be back exactly (no merge exception).
-docker exec "$NAME" psql -At -U assistant -d research -c "SELECT position('merge_from' in prosrc) = 0 FROM pg_proc WHERE proname = 'memory_relations_guard'" | grep -qx t
+q "SELECT count(*) FROM pg_extension WHERE extname = 'fuzzystrmatch'" | grep -qx 0
+restored_37_38
 apply "$ROOT/postgres/init/39-memory-entity-resolution.sql"
-echo "migration 39: apply / re-apply / rollback (37 guard restored) / re-apply OK"
+echo "migration 39: apply / re-apply / rollback (37 guard + 38 trigger restored, own extension dropped) / re-apply OK"
 if [ "${MIGRATIONS_ONLY:-}" = "1" ]; then exit 0; fi
 
 # Each integration suite gets its own clone of the migrated database, so
