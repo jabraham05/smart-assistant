@@ -11,6 +11,20 @@ composable and creatable" and "Recommended implementation order," steps
 `evidence_registry.py` (still frozen), or changing `safety_net.py`,
 retry behavior, or `usage_limits`.
 
+### Authorization boundary, recorded explicitly
+
+- **Approved**: the architecture direction, and this POC 1 plan's
+  direction.
+- **Not yet authorized**: any controller code, migrations, or other
+  production changes. This plan is implementation *planning*, not an
+  implementation authorization - that remains a separate, later, explicit
+  decision once this document's contents (acceptance tests, schema,
+  sequencing) have themselves been reviewed and found sufficient.
+- Evidence Registry remains frozen.
+- Existing retry, safety-net, and `usage_limits` behavior remains
+  untouched.
+- POC 2 remains deferred until POC 1 passes.
+
 ## Why this POC exists, and why it's separated from POC 2
 
 POC 1 and POC 2 answer different architectural questions and must not be
@@ -52,6 +66,20 @@ real case the persistent gap model and the `Completed`-without-
 workflow alone wouldn't exercise it (all of its steps complete and
 verify synchronously).
 
+**The external research task's identity must be durable and must
+survive a restart independently of the workflow's own invocation ID.**
+`growth_research_request`'s response includes an `opportunityId` -
+once received, that ID is persisted immediately alongside the step's own
+invocation ID, before any status check is attempted. Every later
+`research_task_status` call uses the persisted `opportunityId`, never a
+newly-derived one, and a restart that resumes a workflow already in
+`awaiting_reconciliation` must look up that persisted ID rather than
+re-deriving or re-requesting it. **A status lookup must never, as a
+side effect of being unable to find the mapping, submit another
+research request** - if the `opportunityId` mapping is ever missing on
+a restart, that is itself a recovery-protocol failure to surface
+(`unknown`, escalate), not a reason to fall back to resubmission.
+
 ## Success criterion
 
 **Amy can create, validate, execute, resume, and verify a reusable
@@ -79,33 +107,73 @@ the controller's six responsibilities.
    reference fails preflight with a specific, named error, before any
    dispatch.
 
-2. **Workflow-level permission union and most-restrictive tier.** The
-   morning-briefing workflow's required permissions are the union of its
-   three steps' individual requirements; its tier is Independent only if
-   all three steps independently resolve to Independent under the
-   risk-to-tier matrix. **Pass condition**: forcing one step's tier to
+2. **Workflow-level permission union and most-restrictive tier, checked
+   again at dispatch time, not only at preflight.** The morning-briefing
+   workflow's required permissions are the union of its three steps'
+   individual requirements; its tier is Independent only if all three
+   steps independently resolve to Independent under the risk-to-tier
+   matrix. **Pass condition**: forcing one step's tier to
    Approval-required (by temporarily revoking a runtime permission it
    needs) forces the whole workflow to Approval-required, without any
-   workflow-specific override.
+   workflow-specific override. **Additionally**: a workflow that passed
+   preflight validation while fully authorized, then has one step's
+   runtime permission revoked *after* preflight but *before* that
+   specific step dispatches, must not proceed on the stale,
+   already-validated authorization - the revocation must be caught at
+   that step's own dispatch-time check, not only possible to catch by
+   re-running preflight from scratch. A workflow is not "valid" for its
+   full duration merely because it was valid when it started.
 
-3. **Dependency management and execution ordering.** The morning-briefing
-   steps have no dependencies on each other and may run in any order or
-   concurrently; the deep-research workflow's `research_task_status`
-   step depends on `growth_research_request` having already been
-   submitted. **Pass condition**: the controller executes
-   morning-briefing's independent steps without artificially serializing
-   them, and refuses to dispatch `research_task_status` before its
-   dependency step reaches at least `Dispatched`.
+3. **Dependency management and execution ordering, with independently
+   recorded parallel outcomes.** The morning-briefing steps have no
+   dependencies on each other and may run in any order or concurrently;
+   the deep-research workflow's `research_task_status` step depends on
+   `growth_research_request` having already been submitted. **Pass
+   condition**: the controller executes morning-briefing's independent
+   steps without artificially serializing them, and refuses to dispatch
+   `research_task_status` before its dependency step reaches at least
+   `Dispatched`. **Additionally**: force one morning-briefing step to
+   fail or time out (e.g. `weather_get` unreachable) while the other two
+   succeed - each step's own `workflow_steps` record must reach its own
+   correct terminal/verification state independently, the successful
+   steps' results must not be discarded or overwritten by the failing
+   one, and the workflow's aggregate outcome must accurately represent
+   partial completion (e.g. "calendar and tasks verified; weather
+   unknown") rather than collapsing to a single pass/fail bit for the
+   whole workflow.
 
-4. **Durable workflow state and recovery.** Kill the controller process
-   mid-workflow (after step 1 of either workflow reaches `Completed`,
-   before the workflow as a whole finishes) and restart it. **Pass
-   condition**: recovery reads the durable workflow record (per the
-   lifecycle's workflow-level persistence model), resumes at the correct
-   remaining steps, and does not re-dispatch the already-`Completed`
-   step - exercising the dispatch-intent/receipt distinction and the
-   runtime invocation protocol's deduplication guarantee for real, not
-   just on paper.
+4. **Durable workflow state and recovery, tested at the actual
+   durability boundaries, not just "mid-workflow."** A single
+   kill-and-restart after some step reaches `Completed` isn't enough to
+   exercise the lifecycle distinctions this POC exists to validate.
+   Three separate kill points, each with its own pass condition:
+
+   - **4a. Kill after the durable dispatch-intent record is persisted,
+     before the runtime's acceptance is received.** Restart. **Pass
+     condition**: recovery finds the step still at dispatch-intent (not
+     `Dispatched`), queries the runtime by invocation ID per the runtime
+     invocation protocol, and either finds the runtime already accepted
+     it (promote to `Dispatched`, never re-send) or confirms it was
+     never received (safe to send, using the same invocation ID - not a
+     new one).
+   - **4b. Kill after the runtime has accepted the invocation but before
+     Amy persists the `Dispatched` acknowledgment.** Restart. **Pass
+     condition**: recovery's status-by-ID query against the runtime
+     (same protocol as 4a) finds the already-accepted invocation and
+     records `Dispatched` after the fact, without dispatching a second,
+     distinct invocation for the same step.
+   - **4c. Kill while the deep-research workflow is waiting on external
+     completion** (after `growth_research_request` succeeds, before
+     `research_task_status` reports done). Restart. **Pass condition**:
+     recovery resumes polling `research_task_status` using the durable
+     external-task-id mapping (refinement 2, below) - it does not
+     resubmit `growth_research_request`, and the workflow's overall
+     status correctly shows `awaiting_reconciliation` immediately on
+     restart, not `blocked` or `failed`.
+
+   Each of 4a-4c is a distinct pass condition, not three attempts at the
+   same test - a POC that passes 4a and 4c but silently double-dispatches
+   under 4b has not passed acceptance test 4.
 
 5. **Evidence flowing from individual steps into overall goal
    verification.** The morning-briefing's overall "goal achieved" result
@@ -175,7 +243,10 @@ trust model's existing design rather than inventing new shapes:
 - **`workflow_steps`**: workflow execution ID, step ID, capability +
   operation + contract version, current lifecycle state
   (`required`/`attempted`/dispatch-intent/`dispatched`/`completed`/
-  `verified`), verification outcome, which steps (if any) block it.
+  `verified`), verification outcome, which steps (if any) block it, and
+  an optional durable `external_task_id` (e.g. `growth_research_request`'s
+  `opportunityId`) - persisted as soon as it's received, looked up on
+  every subsequent status check and on recovery, never re-derived.
 - **`gap_records`**: used only by the deep-research workflow in this
   POC - `gap_id`, `requirement_id`, `supporting_evidence_refs`,
   `expected_information`, `attempted_actions`, `resolution_condition`,
