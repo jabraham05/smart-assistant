@@ -83,7 +83,7 @@ export async function findMatches(db: Db, key: string, type: string | null, user
       ORDER BY e.created_at`,
     params,
   );
-  if (exact.rows.length) return { exact: await withContext(db, exact.rows), possible: [] };
+  if (exact.rows.length) return { exact: await withContext(db, exact.rows, userId), possible: [] };
 
   const possible = await db.query<EntityRow>(
     `WITH q AS (SELECT memory_name_tokens($1) AS t)
@@ -104,10 +104,12 @@ export async function findMatches(db: Db, key: string, type: string | null, user
      LIMIT ${MAX_POSSIBLE}`,
     params,
   );
-  return { exact: [], possible: await withContext(db, possible.rows) };
+  return { exact: [], possible: await withContext(db, possible.rows, userId) };
 }
 
-async function withContext(db: Db, rows: EntityRow[]): Promise<CandidateContext[]> {
+// A candidate's context shows only the requesting user's relations (migration 40):
+// entities are shared, relations are not; no user means no relations.
+async function withContext(db: Db, rows: EntityRow[], userId: string | null): Promise<CandidateContext[]> {
   const out: CandidateContext[] = [];
   for (const r of rows) {
     const rel = await db.query<{ predicate: string; direction: "out" | "in"; other_name: string }>(
@@ -116,9 +118,9 @@ async function withContext(db: Db, rows: EntityRow[]): Promise<CandidateContext[
               o.name AS other_name
          FROM memory_relations r
          JOIN entities o ON o.id = CASE WHEN r.subject_entity_id = $1 THEN r.object_entity_id ELSE r.subject_entity_id END
-        WHERE (r.subject_entity_id = $1 OR r.object_entity_id = $1) AND r.status = 'active'
+        WHERE (r.subject_entity_id = $1 OR r.object_entity_id = $1) AND r.status = 'active' AND r.user_id = $2
         ORDER BY r.updated_at DESC LIMIT ${CONTEXT_RELATIONS}`,
-      [r.id],
+      [r.id, userId],
     );
     out.push({
       id: r.id, type: r.type, name: r.name, aliases: r.aliases, description: r.description,

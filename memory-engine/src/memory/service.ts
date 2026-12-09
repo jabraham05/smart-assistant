@@ -142,6 +142,7 @@ interface RelationRow {
   status: RelationStatus;
   version: number;
   superseded_by: string | null;
+  user_id: string | null; // owner (migration 40)
 }
 
 function sha256(s: string): string {
@@ -712,7 +713,7 @@ async function attachSource(client: PoolClient, relationId: string, p: Normalize
 }
 
 async function insertRelation(
-  client: PoolClient, subjectId: string, r: NormalizedRelation, objectId: string,
+  client: PoolClient, userId: string | null, subjectId: string, r: NormalizedRelation, objectId: string,
   status: RelationStatus, validFrom: string | null, validUntil: string | null, version = 1,
 ): Promise<string> {
   // A successor row (replace/correct) continues its predecessor's version
@@ -720,9 +721,9 @@ async function insertRelation(
   // new row either.
   const { rows } = await client.query<{ id: string }>(
     `INSERT INTO memory_relations
-       (subject_entity_id, predicate, object_entity_id, properties, valid_from, valid_until, confidence, status, version)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
-    [subjectId, r.predicate, objectId, JSON.stringify(r.properties), validFrom, validUntil, r.confidence, status, version],
+       (subject_entity_id, predicate, object_entity_id, properties, valid_from, valid_until, confidence, status, version, user_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+    [subjectId, r.predicate, objectId, JSON.stringify(r.properties), validFrom, validUntil, r.confidence, status, version, userId],
   );
   return rows[0].id;
 }
@@ -748,14 +749,18 @@ async function applyRelation(
   const sameTriple = await client.query<RelationRow>(
     `SELECT * FROM memory_relations
       WHERE subject_entity_id = $1 AND predicate = $2 AND object_entity_id = $3 AND status = 'active'
+        AND user_id IS NOT DISTINCT FROM $4
       FOR UPDATE`,
-    [subjectId, r.predicate, objectId],
+    [subjectId, r.predicate, objectId, ctx.userId],
   );
   // An explicit relationId targets that exact row (it must be this triple).
   let targeted: RelationRow | undefined;
   if (r.relationId) {
     targeted = (await client.query<RelationRow>("SELECT * FROM memory_relations WHERE id = $1 FOR UPDATE", [r.relationId])).rows[0];
-    if (!targeted || targeted.subject_entity_id !== subjectId || targeted.predicate !== r.predicate || targeted.object_entity_id !== objectId) {
+    // Another user's relation is answered exactly like a mismatch, so its
+    // existence isn't revealed.
+    if (!targeted || (targeted.user_id ?? null) !== ctx.userId ||
+        targeted.subject_entity_id !== subjectId || targeted.predicate !== r.predicate || targeted.object_entity_id !== objectId) {
       return { ...base, relationId: null, outcome: "rejected", status: null, reason: "relationId does not match this subject/predicate/object" };
     }
   }
@@ -776,8 +781,8 @@ async function applyRelation(
       : (
           await client.query<RelationRow>(
             `SELECT * FROM memory_relations WHERE subject_entity_id = $1 AND predicate = $2 AND object_entity_id = $3
-               AND status = 'proposed' ORDER BY created_at DESC LIMIT 1 FOR UPDATE`,
-            [subjectId, r.predicate, objectId],
+               AND status = 'proposed' AND user_id IS NOT DISTINCT FROM $4 ORDER BY created_at DESC LIMIT 1 FOR UPDATE`,
+            [subjectId, r.predicate, objectId, ctx.userId],
           )
         ).rows[0];
     if (!target) return { ...base, relationId: null, outcome: "rejected", status: null, reason: "no active or proposed relation to retract" };
@@ -805,10 +810,10 @@ async function applyRelation(
       // A proposed replacement still continues the lineage of what it would
       // replace, so if it's accepted later no stale version matches it.
       const cur = await client.query<{ v: number | null }>(
-        "SELECT max(version) AS v FROM memory_relations WHERE subject_entity_id = $1 AND predicate = $2 AND status = 'active'",
-        [subjectId, r.predicate],
+        "SELECT max(version) AS v FROM memory_relations WHERE subject_entity_id = $1 AND predicate = $2 AND status = 'active' AND user_id IS NOT DISTINCT FROM $3",
+        [subjectId, r.predicate, ctx.userId],
       );
-      const id = await insertRelation(client, subjectId, r, objectId, "proposed", r.validFrom, r.validUntil, (cur.rows[0].v ?? 0) + 1);
+      const id = await insertRelation(client, ctx.userId, subjectId, r, objectId, "proposed", r.validFrom, r.validUntil, (cur.rows[0].v ?? 0) + 1);
       await attach(id);
       return { ...base, relationId: id, outcome: "proposed", status: "proposed", reason: "low-trust replace is held for review; nothing was closed" };
     }
@@ -816,8 +821,8 @@ async function applyRelation(
     // rows, including recorded_historical facts) is never touched.
     const others = await client.query<RelationRow>(
       `SELECT * FROM memory_relations WHERE subject_entity_id = $1 AND predicate = $2 AND status = 'active'
-        ORDER BY created_at FOR UPDATE`,
-      [subjectId, r.predicate],
+        AND user_id IS NOT DISTINCT FROM $3 ORDER BY created_at FOR UPDATE`,
+      [subjectId, r.predicate, ctx.userId],
     );
     if (r.expectedVersion !== null) {
       // The caller expects to replace ONE specific current value.
@@ -842,7 +847,7 @@ async function applyRelation(
       );
     }
     const lineage = Math.max(0, ...others.rows.map((o) => o.version)) + 1;
-    const id = await insertRelation(client, subjectId, r, objectId, "active", at, r.validUntil, lineage);
+    const id = await insertRelation(client, ctx.userId, subjectId, r, objectId, "active", at, r.validUntil, lineage);
     for (const o of others.rows) {
       await client.query("UPDATE memory_relations SET superseded_by = $2 WHERE id = $1", [o.id, id]);
     }
@@ -873,7 +878,7 @@ async function applyRelation(
     // store the new claim as a proposal for review. A caller that KNOWS
     // it's a change says so with mode "replace". The proposal continues the
     // active fact's version lineage (it is a candidate replacement).
-    const id = await insertRelation(client, subjectId, r, objectId, "proposed", r.validFrom, r.validUntil, active.version + 1);
+    const id = await insertRelation(client, ctx.userId, subjectId, r, objectId, "proposed", r.validFrom, r.validUntil, active.version + 1);
     await attach(id);
     return {
       ...base, relationId: id, outcome: "proposed", status: "proposed",
@@ -886,10 +891,10 @@ async function applyRelation(
   if (status === "proposed") {
     const dup = await client.query<RelationRow>(
       `SELECT * FROM memory_relations WHERE subject_entity_id = $1 AND predicate = $2 AND object_entity_id = $3
-         AND status = 'proposed' AND properties = $4::jsonb LIMIT 1`,
-      [subjectId, r.predicate, objectId, JSON.stringify(r.properties)],
+         AND status = 'proposed' AND properties = $4::jsonb AND user_id IS NOT DISTINCT FROM $5 LIMIT 1`,
+      [subjectId, r.predicate, objectId, JSON.stringify(r.properties), ctx.userId],
     );
-    const id = dup.rows[0]?.id ?? (await insertRelation(client, subjectId, r, objectId, "proposed", r.validFrom, r.validUntil));
+    const id = dup.rows[0]?.id ?? (await insertRelation(client, ctx.userId, subjectId, r, objectId, "proposed", r.validFrom, r.validUntil));
     await attach(id);
     return { ...base, relationId: id, outcome: "proposed", status: "proposed", reason: "below the trust threshold for an accepted fact" };
   }
@@ -905,12 +910,12 @@ async function applyRelation(
   if (!historical && SINGLE_VALUED_PREDICATES.has(r.predicate)) {
     const current = await client.query<{ name: string; version: number }>(
       `SELECT e.name, r.version FROM memory_relations r JOIN entities e ON e.id = r.object_entity_id
-        WHERE r.subject_entity_id = $1 AND r.predicate = $2 AND r.status = 'active'`,
-      [subjectId, r.predicate],
+        WHERE r.subject_entity_id = $1 AND r.predicate = $2 AND r.status = 'active' AND r.user_id IS NOT DISTINCT FROM $3`,
+      [subjectId, r.predicate, ctx.userId],
     );
     if (current.rows.length) {
       const lineage = Math.max(...current.rows.map((x) => x.version)) + 1;
-      const held = await insertRelation(client, subjectId, r, objectId, "proposed", r.validFrom, r.validUntil, lineage);
+      const held = await insertRelation(client, ctx.userId, subjectId, r, objectId, "proposed", r.validFrom, r.validUntil, lineage);
       await attach(held);
       return {
         ...base, relationId: held, outcome: "proposed", status: "proposed",
@@ -920,15 +925,16 @@ async function applyRelation(
     }
   }
 
-  const id = await insertRelation(client, subjectId, r, objectId, historical ? "superseded" : "active", r.validFrom, r.validUntil);
+  const id = await insertRelation(client, ctx.userId, subjectId, r, objectId, historical ? "superseded" : "active", r.validFrom, r.validUntil);
   await attach(id);
 
   const warnings: string[] = [];
   if (!historical) {
     const parallel = await client.query<{ name: string }>(
       `SELECT e.name FROM memory_relations r JOIN entities e ON e.id = r.object_entity_id
-        WHERE r.subject_entity_id = $1 AND r.predicate = $2 AND r.status = 'active' AND r.id <> $3`,
-      [subjectId, r.predicate, id],
+        WHERE r.subject_entity_id = $1 AND r.predicate = $2 AND r.status = 'active' AND r.id <> $3
+          AND r.user_id IS NOT DISTINCT FROM $4`,
+      [subjectId, r.predicate, id, ctx.userId],
     );
     if (parallel.rows.length) {
       warnings.push(
@@ -964,7 +970,7 @@ async function applyCorrection(
   checkVersion(target, r);
   if (target.status !== "active" && target.status !== "superseded") return reject(`a ${target.status} relation can't be corrected`);
   if (target.status === "superseded") {
-    const pred = await client.query("SELECT 1 FROM memory_relations WHERE superseded_by = $1 LIMIT 1", [target.id]);
+    const pred = await client.query("SELECT 1 FROM memory_relations WHERE superseded_by = $1 AND user_id IS NOT DISTINCT FROM $2 LIMIT 1", [target.id, ctx.userId]);
     if (target.superseded_by || pred.rows.length) {
       return reject("this record is part of a supersession chain; correct it with retract + replace");
     }
@@ -994,9 +1000,9 @@ async function applyCorrection(
   const insert = async () =>
     (await client.query<{ id: string }>(
       `INSERT INTO memory_relations
-         (subject_entity_id, predicate, object_entity_id, properties, valid_from, valid_until, confidence, status, version)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
-      [subjectId, r.predicate, objectId, JSON.stringify(properties), validFrom, validUntil, confidence, newStatus, target.version + 1],
+         (subject_entity_id, predicate, object_entity_id, properties, valid_from, valid_until, confidence, status, version, user_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+      [subjectId, r.predicate, objectId, JSON.stringify(properties), validFrom, validUntil, confidence, newStatus, target.version + 1, ctx.userId],
     )).rows[0].id;
 
   let newId: string;
@@ -1045,6 +1051,7 @@ export async function resolveEntity(
 export async function getEntityContext(
   pool: Pool,
   id: string,
+  userId: string,
   opts: { asOf?: string | null; knownAt?: string | null; includeProposed?: boolean; limit?: number } = {},
 ): Promise<{ entity: Record<string, unknown>; view: string; relations: Array<Record<string, unknown>> } | null> {
   const entity = await pool.query(
@@ -1052,8 +1059,13 @@ export async function getEntityContext(
     [id],
   );
   if (!entity.rows[0]) return null;
+  // Another user's self entity is that user's identity: not found for anyone else.
+  const selfOf = (entity.rows[0].metadata as Record<string, unknown> | null)?.selfUserId;
+  if (selfOf !== undefined && selfOf !== userId) return null;
   const limit = Math.min(Math.max(opts.limit ?? 50, 1), 200);
-  const params: unknown[] = [id];
+  // Only the requesting user's relations (migration 40): entities are
+  // shared, relations are not.
+  const params: unknown[] = [id, userId];
   let where: string;
   let view: string;
   if (opts.asOf && opts.knownAt) throw new Error("use asOf or knownAt, not both");
@@ -1061,12 +1073,12 @@ export async function getEntityContext(
     params.push(opts.asOf);
     view = "valid_time";
     where = `r.status IN ('active', 'superseded')
-             AND (r.valid_from IS NULL OR r.valid_from <= $2::timestamptz)
-             AND (r.valid_until IS NULL OR r.valid_until > $2::timestamptz)`;
+             AND (r.valid_from IS NULL OR r.valid_from <= $3::timestamptz)
+             AND (r.valid_until IS NULL OR r.valid_until > $3::timestamptz)`;
   } else if (opts.knownAt) {
     params.push(opts.knownAt);
     view = "transaction_time";
-    where = `r.accepted_at <= $2::timestamptz AND (r.closed_at IS NULL OR r.closed_at > $2::timestamptz)`;
+    where = `r.accepted_at <= $3::timestamptz AND (r.closed_at IS NULL OR r.closed_at > $3::timestamptz)`;
   } else {
     view = opts.includeProposed ? "current_with_proposed" : "current";
     where = opts.includeProposed ? `r.status IN ('active', 'proposed')` : `r.status = 'active'`;
@@ -1082,7 +1094,7 @@ export async function getEntityContext(
             (SELECT count(*) FROM memory_relation_sources s WHERE s.relation_id = r.id)::int AS "sourceCount"
        FROM memory_relations r
        JOIN entities other ON other.id = CASE WHEN r.subject_entity_id = $1 THEN r.object_entity_id ELSE r.subject_entity_id END
-      WHERE (r.subject_entity_id = $1 OR r.object_entity_id = $1) AND ${where}
+      WHERE (r.subject_entity_id = $1 OR r.object_entity_id = $1) AND r.user_id = $2 AND ${where}
       ORDER BY r.updated_at DESC
       LIMIT $${params.length}`,
     params,

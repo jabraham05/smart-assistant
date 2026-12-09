@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs memory-engine's write-path integration tests against a THROWAWAY
-# pgvector container with migrations 23, 37, 38 and 39 applied. Never touches
+# pgvector container with migrations 23, 37, 38, 39 and 40 applied. Never touches
 # the live database.
 #
 # Usage: bash scripts/test-memory-service.sh   (needs memory-engine/node_modules)
@@ -62,6 +62,15 @@ q "SELECT count(*) FROM pg_extension WHERE extname = 'fuzzystrmatch'" | grep -qx
 restored_37_38
 apply "$ROOT/postgres/init/39-memory-entity-resolution.sql"
 echo "migration 39: apply / re-apply / rollback (37 guard + 38 trigger restored, own extension dropped) / re-apply OK"
+# 40 spans both databases (memory: session owners; research: relation owner).
+docker exec "$NAME" psql -q -U assistant -d postgres -c "CREATE DATABASE memory" >/dev/null
+apply "$ROOT/postgres/init/40-memory-retrieval-isolation.sql"
+apply "$ROOT/postgres/init/40-memory-retrieval-isolation.sql"
+apply "$ROOT/postgres/rollback/40-memory-retrieval-isolation.down.sql"
+q "SELECT count(*) FROM information_schema.columns WHERE table_name = 'memory_relations' AND column_name = 'user_id'" | grep -qx 0
+apply "$ROOT/postgres/init/40-memory-retrieval-isolation.sql"
+q "SELECT count(*) FROM information_schema.columns WHERE table_name = 'memory_relations' AND column_name = 'user_id'" | grep -qx 1
+echo "migration 40: apply / re-apply / rollback / re-apply OK"
 if [ "${MIGRATIONS_ONLY:-}" = "1" ]; then exit 0; fi
 
 # Each integration suite gets its own clone of the migrated database, so

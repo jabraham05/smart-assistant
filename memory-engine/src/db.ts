@@ -79,6 +79,13 @@ export interface MemorySearchRow extends MemoryEntryRow {
 
 export interface HybridSearchOptions {
   topK: number;
+  // REQUIRED. Isolation is a retrieval boundary (WP5): every candidate list
+  // is restricted to this user's rows BEFORE ranking, so another user's
+  // memory is never a candidate, never in the result, never in a prompt.
+  // A legacy row with user_id NULL counts only if its session is
+  // registered to this user in memory_session_owners (migration 40);
+  // otherwise it is returned to nobody.
+  userId: string;
   // Hard WHERE pre-filters, applied identically to all three candidate
   // lists before ranking - same convention as knowledge-engine's
   // domain/metadata filters. Both optional: the automatic per-turn
@@ -116,13 +123,24 @@ export interface HybridSearchOptions {
 // because it's applied at query time, not insert time - it retroactively
 // stops every already-stored ungrounded row from ever surfacing again,
 // with no migration or backfill needed.
+// The isolation predicate shared by every candidate list ($9 = user id).
+const OWNED_BY_USER_9 = `(user_id = $9 OR (user_id IS NULL AND session_id IN (
+           SELECT session_id FROM memory_session_owners WHERE user_id = $9)))`;
+
+export function assertUserId(userId: unknown): asserts userId is string {
+  if (typeof userId !== "string" || !userId.trim()) {
+    throw new Error("userId is required: memory retrieval is scoped to one user");
+  }
+}
+
 export async function hybridSearchMemory(
   config: Config,
   queryEmbedding: number[],
   queryText: string,
   options: HybridSearchOptions,
 ): Promise<MemorySearchRow[]> {
-  const { topK, domain, taskContextId, role } = options;
+  const { topK, userId, domain, taskContextId, role } = options;
+  assertUserId(userId);
   const candidateLimit = Math.max(topK * 4, 20);
   const RRF_K = 60;
 
@@ -143,6 +161,7 @@ export async function hybridSearchMemory(
        WHERE grounding != 'ungrounded'
          AND ($6::text IS NULL OR domain = $6) AND ($7::bigint IS NULL OR task_context_id = $7)
          AND ($8::text IS NULL OR role = $8)
+         AND ${OWNED_BY_USER_9}
        ORDER BY embedding <=> $1::vector
        LIMIT $4
      ),
@@ -153,6 +172,7 @@ export async function hybridSearchMemory(
          AND grounding != 'ungrounded'
          AND ($6::text IS NULL OR domain = $6) AND ($7::bigint IS NULL OR task_context_id = $7)
          AND ($8::text IS NULL OR role = $8)
+         AND ${OWNED_BY_USER_9}
        ORDER BY ts_rank(content_tsv, plainto_tsquery('english', $2)) DESC
        LIMIT $4
      ),
@@ -162,6 +182,7 @@ export async function hybridSearchMemory(
        WHERE grounding != 'ungrounded'
          AND ($6::text IS NULL OR domain = $6) AND ($7::bigint IS NULL OR task_context_id = $7)
          AND ($8::text IS NULL OR role = $8)
+         AND ${OWNED_BY_USER_9}
        ORDER BY created_at DESC
        LIMIT $4
      ),
@@ -198,6 +219,7 @@ export async function hybridSearchMemory(
       domain ?? null,
       taskContextId ?? null,
       role ?? null,
+      userId,
     ],
   );
   // node-pg returns the SUM aggregate as a string, not a number, to avoid
@@ -232,8 +254,21 @@ export async function getMessageById(
   config: Config,
   id: number,
 ): Promise<{ role: string; userId: string | null; sessionId: string; content: string } | null> {
-  const result = await getPool(config).query<{ role: string; user_id: string | null; session_id: string; content: string }>(
-    "SELECT role, user_id, session_id, content FROM memory_entries WHERE id = $1",
+  return messageById(getPool(config), id);
+}
+
+// The message's owner is its user_id or, for a legacy row (user_id NULL),
+// the user its session is registered to (migration 40) - the same rule
+// retrieval uses, so a legacy turn is evidence for exactly the user who
+// can retrieve it, and for nobody if its session is unregistered.
+export async function messageById(
+  db: { query: Pool["query"] },
+  id: number,
+): Promise<{ role: string; userId: string | null; sessionId: string; content: string } | null> {
+  const result = await db.query<{ role: string; user_id: string | null; session_id: string; content: string }>(
+    `SELECT m.role, COALESCE(m.user_id, o.user_id) AS user_id, m.session_id, m.content
+       FROM memory_entries m LEFT JOIN memory_session_owners o ON m.user_id IS NULL AND o.session_id = m.session_id
+      WHERE m.id = $1`,
     [id],
   );
   const row = result.rows[0];

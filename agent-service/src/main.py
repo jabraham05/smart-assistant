@@ -138,6 +138,8 @@ class _TurnState:
     index.ts's calledTools/lastToolResultRef closures."""
 
     attempt: int = 0
+    # Whose turn this is - scopes the agent's memory tools (WP5 isolation).
+    user_id: str | None = None
     called_tools: list[str] = field(default_factory=list)
     last_tool_error: tuple[str, str] | None = None  # (tool_name, error_text)
     # Real (non-error) tool result text, accumulated across every attempt of
@@ -250,7 +252,7 @@ async def _run_turn(
     beat_emitter = response_blocks.BeatEmitter(emit) if beats_enabled else None
 
     try:
-        agent = build_agent(config, session_id, system_prompt)
+        agent = build_agent(config, session_id, system_prompt, state.user_id)
         async with agent:
             async with agent.run_stream_events(
                 user_prompt, deps=AgentDeps(relevant_tools=relevant_tools), message_history=message_history
@@ -620,7 +622,7 @@ async def webhook(request: Request):
             )
             yield emit("begin")
 
-            state = _TurnState()
+            state = _TurnState(user_id=user_id)
             if turn_output.multi_turn:
                 # response is the natural, context-specific opener respond.py
                 # already drafted - same "ack" wire event type chat-ui/

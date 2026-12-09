@@ -8,7 +8,7 @@
 // Usage:
 //   node scripts/benchmark-memory-retrieval.mjs
 //   node scripts/benchmark-memory-retrieval.mjs --reasoning=minimal,low
-//   MEMORY_ENGINE_URL=http://memory-engine:3007 HONCHO_API_KEY=... HONCHO_WORKSPACE_ID=... \
+//   MEMORY_USER_ID=<user> MEMORY_ENGINE_URL=http://memory-engine:3007 HONCHO_API_KEY=... HONCHO_WORKSPACE_ID=... \
 //     node scripts/benchmark-memory-retrieval.mjs
 //
 // Writes a full JSON + Markdown report under scripts/benchmark-results/.
@@ -29,6 +29,8 @@ const rawArgs = Object.fromEntries(
 );
 
 const MEMORY_ENGINE_URL = process.env.MEMORY_ENGINE_URL || "http://memory-engine:3007";
+// memory-engine /search is per user (WP5): whose memory to benchmark.
+const MEMORY_USER_ID = process.env.MEMORY_USER_ID;
 const HONCHO_BASE_URL = "https://api.honcho.dev/v3";
 const HONCHO_API_KEY = process.env.HONCHO_API_KEY;
 const HONCHO_WORKSPACE_ID = process.env.HONCHO_WORKSPACE_ID || "smart-assistant";
@@ -125,7 +127,7 @@ async function queryMemoryEngine(query) {
   const res = await fetch(`${MEMORY_ENGINE_URL}/search`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ query, topK: 5 }),
+    body: JSON.stringify({ query, topK: 5, userId: MEMORY_USER_ID }),
   });
   const totalMs = performance.now() - start;
   if (!res.ok) throw new Error(`memory-engine /search failed: ${res.status}`);

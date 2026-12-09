@@ -220,9 +220,9 @@ describe("memory write path (integration)", { skip }, () => {
     const names = (c: Awaited<ReturnType<typeof getEntityContext>>) =>
       c!.relations.filter((r) => r.predicate === "works_at").map((r) => r.otherName);
     // "Contoso" resolved through the alias added earlier to "Contoso Ltd".
-    assert.deepEqual(names(await getEntityContext(pool, self)), ["Contoso Ltd"]);
-    assert.deepEqual(names(await getEntityContext(pool, self, { asOf: "2026-12-15T00:00:00Z" })), ["Fabrikam"], "valid time");
-    assert.deepEqual(names(await getEntityContext(pool, self, { knownAt: new Date(t0.getTime() - 1).toISOString() })), ["Fabrikam"], "transaction time: before we learned of the change");
+    assert.deepEqual(names(await getEntityContext(pool, self, "u1")), ["Contoso Ltd"]);
+    assert.deepEqual(names(await getEntityContext(pool, self, "u1", { asOf: "2026-12-15T00:00:00Z" })), ["Fabrikam"], "valid time");
+    assert.deepEqual(names(await getEntityContext(pool, self, "u1", { knownAt: new Date(t0.getTime() - 1).toISOString() })), ["Fabrikam"], "transaction time: before we learned of the change");
   });
 
   test("replace never touches already-ended history", async () => {
@@ -284,14 +284,44 @@ describe("memory write path (integration)", { skip }, () => {
     assert.equal(nothing.relations[0].outcome, "rejected");
   });
 
+  test("relations are owned per user: shared entities never share facts (migration 40)", async () => {
+    const as = (user: string, relations: unknown[]) => propose({ source: conv("(owner test)", { user }), relations }, user);
+    const a = await as("u1", [{ subject: { name: "Riley Owner", type: "person" }, predicate: "sponsors", object: { name: "Project Owlet", type: "project" } }]);
+    const b = await as("u2", [{ subject: "Riley Owner", predicate: "sponsors", object: "Project Owlet" }]);
+    assert.equal(a.relations[0].outcome, "created");
+    assert.equal(b.relations[0].outcome, "created", "u2's identical claim is u2's own fact, not a confirmation of u1's");
+    assert.notEqual(a.relations[0].relationId, b.relations[0].relationId);
+    assert.equal(await one<{ user_id: string }>("SELECT user_id FROM memory_relations WHERE id = $1", [a.relations[0].relationId]).then((r) => r.user_id), "u1");
+    assert.equal(await count("SELECT count(*) AS n FROM memory_relation_sources WHERE relation_id = $1", [a.relations[0].relationId]), 1, "u2's source never lands on u1's row");
+
+    // u2 can't end, retract or target u1's relation; u1's row is untouched.
+    const retract = await propose({ source: { type: "human_correction", ref: "amy-main", messageRef: say("No, Riley never sponsored Owlet.", { user: "u2" }), excerpt: "Riley never sponsored Owlet" }, relations: [{ subject: "Riley Owner", predicate: "sponsors", object: "Project Owlet", mode: "retract", relationId: a.relations[0].relationId }] }, "u2");
+    assert.equal(retract.relations[0].outcome, "rejected");
+    assert.equal(retract.relations[0].reason, "relationId does not match this subject/predicate/object", "indistinguishable from a wrong id");
+    const ended = await as("u2", [{ subject: "Riley Owner", predicate: "sponsors", object: "Project Owlet", mode: "end", validUntil: "2026-01-01" }]);
+    assert.equal(ended.relations[0].relationId, b.relations[0].relationId, "end only reaches u2's own row");
+    assert.equal(await one<{ status: string }>("SELECT status FROM memory_relations WHERE id = $1", [a.relations[0].relationId]).then((r) => r.status), "active");
+
+    // Reads: entity context and resolution context show only the caller's facts.
+    const riley = (await one<{ s: string }>("SELECT subject_entity_id AS s FROM memory_relations WHERE id = $1", [a.relations[0].relationId])).s;
+    const ids = async (u: string) => (await getEntityContext(pool, riley, u))!.relations.map((r) => r.id);
+    assert.deepEqual(await ids("u1"), [a.relations[0].relationId]);
+    assert.deepEqual(await ids("u2"), [], "u2's own fact was ended; u1's is invisible");
+    assert.deepEqual(await ids("u3"), []);
+    const seenBy = async (u: string | null) => (await resolveEntity(pool, "Riley Owner", "person", u)).candidates.flatMap((c) => c.relations);
+    assert.equal((await seenBy("u1")).length, 1);
+    assert.equal((await seenBy("u3")).length, 0);
+    assert.equal((await seenBy(null)).length, 0, "no user, no relations");
+  });
+
   test("model inference and low confidence are held as proposed; parallel values warn", async () => {
     const inf = await propose({ source: { type: "model_inference", ref: "reflection-1" }, relations: [{ subject: "me", predicate: "prefers", object: { name: "Dark Mode", type: "concept" } }] });
     assert.equal(inf.relations[0].status, "proposed");
     const low = await propose({ source: conv(), relations: [{ subject: "me", predicate: "prefers", object: "Dark Mode", confidence: 0.3 }] });
     assert.equal(low.relations[0].relationId, inf.relations[0].relationId, "identical proposals collapse onto one row");
-    const view = await getEntityContext(pool, inf.entities.find((e) => e.ref === "self")!.entityId!, { includeProposed: true });
+    const view = await getEntityContext(pool, inf.entities.find((e) => e.ref === "self")!.entityId!, "u1", { includeProposed: true });
     assert.ok(view!.relations.some((r) => r.predicate === "prefers" && r.status === "proposed"), "reads always carry status");
-    assert.ok(!(await getEntityContext(pool, inf.entities.find((e) => e.ref === "self")!.entityId!))!.relations.some((r) => r.predicate === "prefers"));
+    assert.ok(!(await getEntityContext(pool, inf.entities.find((e) => e.ref === "self")!.entityId!, "u1"))!.relations.some((r) => r.predicate === "prefers"));
     await propose({ source: conv(), relations: [{ subject: "me", predicate: "plays", object: { name: "Chess", type: "game" } }] });
     const second = await propose({ source: conv(), relations: [{ subject: "me", predicate: "plays", object: { name: "Go", type: "game" } }] });
     assert.match(second.relations[0].warnings![0], /possible conflict.*Chess/);
@@ -364,7 +394,7 @@ describe("memory write path (integration)", { skip }, () => {
     const job = await propose({ source: conv(), relations: [{ subject: "me", predicate: "volunteers_at", object: { name: "Food Bank", type: "organization" }, validFrom: "2026-11-01" }] });
     const self = job.entities.find((e) => e.ref === "self")!.entityId!;
     const vol = async (o: { asOf?: string; knownAt?: string }) =>
-      (await getEntityContext(pool, self, o))!.relations.filter((r) => r.predicate === "volunteers_at").map((r) => r.otherName);
+      (await getEntityContext(pool, self, "u1", o))!.relations.filter((r) => r.predicate === "volunteers_at").map((r) => r.otherName);
     assert.deepEqual(await vol({ asOf: "2026-11-15T00:00:00Z" }), ["Food Bank"], "valid time: true last month");
     assert.deepEqual(await vol({ knownAt: tBefore }), [], "transaction time: not known before it was accepted");
     await tick();

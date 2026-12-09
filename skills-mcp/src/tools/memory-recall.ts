@@ -4,7 +4,7 @@ import type { Config } from "../config.js";
 import { searchMemory } from "../lib/memory-engine-client.js";
 import { errorResult, textResult } from "../types.js";
 
-export function registerMemoryRecall(server: McpServer, config: Config): void {
+export function registerMemoryRecall(server: McpServer, config: Config, userId?: string): void {
   server.registerTool(
     "memory_recall",
     {
@@ -49,8 +49,11 @@ export function registerMemoryRecall(server: McpServer, config: Config): void {
       if (!trimmed) {
         return errorResult("query must not be empty or whitespace-only.");
       }
+      if (!userId) {
+        return errorResult("memory is per user and this session didn't say whose it is, so nothing was searched.");
+      }
       try {
-        const results = await searchMemory(config, trimmed, { taskContextId });
+        const results = await searchMemory(config, trimmed, userId, { taskContextId });
         if (results.length === 0) {
           return textResult("No relevant information found.");
         }

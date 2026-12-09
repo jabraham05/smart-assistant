@@ -42,16 +42,35 @@ apply < "$ROOT/postgres/init/13-create-memory-db.sql"
 apply < "$ROOT/postgres/init/15-add-memory-metadata-columns.sql"
 apply < "$ROOT/postgres/init/22-add-memory-grounding-column.sql"
 sed '/^\\connect growth/,$d' "$ROOT/postgres/init/31-add-user-id-columns.sql" | apply
+# The relation store (research database), for status-, time- and
+# relationship-aware retrieval: every migration that shapes it, in order.
+docker exec "$NAME" psql -q -U assistant -d postgres -c "CREATE DATABASE research" >/dev/null
+apply < "$ROOT/postgres/init/23-create-entities-table.sql"
+apply < "$ROOT/postgres/init/37-create-memory-relations.sql"
+apply < "$ROOT/postgres/init/38-create-memory-write-log-and-outbox.sql"
+apply < "$ROOT/postgres/init/39-memory-entity-resolution.sql"
+# 40 spans both databases (session owners; relation owners).
+apply < "$ROOT/postgres/init/40-memory-retrieval-isolation.sql"
 
 mq() { docker exec -i "$NAME" psql -q -At -v ON_ERROR_STOP=1 -U assistant -d memory "$@"; }
+rq() { docker exec -i "$NAME" psql -q -At -v ON_ERROR_STOP=1 -U assistant -d research "$@"; }
 mq <<SQL >/dev/null
 CREATE TABLE eval_sentinel (nonce TEXT NOT NULL);
 INSERT INTO eval_sentinel VALUES ('$SENTINEL');
 CREATE ROLE eval_reader LOGIN PASSWORD '$READER_PASSWORD';
 GRANT CONNECT ON DATABASE memory TO eval_reader;
 GRANT USAGE ON SCHEMA public TO eval_reader;
-GRANT SELECT ON memory_entries TO eval_reader;
+GRANT SELECT ON memory_entries, memory_session_owners TO eval_reader;
 ALTER ROLE eval_reader SET default_transaction_read_only = on;
+SQL
+# The research database carries the same nonce: the runner writes facts
+# there through the real write API, so it must prove this one is throwaway too.
+rq <<SQL >/dev/null
+CREATE TABLE eval_sentinel (nonce TEXT NOT NULL);
+INSERT INTO eval_sentinel VALUES ('$SENTINEL');
+GRANT CONNECT ON DATABASE research TO eval_reader;
+GRANT USAGE ON SCHEMA public TO eval_reader;
+GRANT SELECT ON entities, memory_relations, memory_relation_sources TO eval_reader;
 SQL
 
 PORT="$(docker port "$NAME" 5432/tcp | head -n1 | sed 's/.*://')"

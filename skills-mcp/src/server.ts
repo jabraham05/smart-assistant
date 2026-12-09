@@ -52,12 +52,17 @@ export interface RequestContext {
   // research_task can defer its completion notify into the overnight
   // digest queue instead of pinging the session immediately.
   background?: boolean;
+  // Whose memory memory_recall/memory_forget may touch (?userId=...),
+  // threaded by agent-service the same way as chatSessionId - never a tool
+  // input, so the model can't choose another user. Without it those tools
+  // refuse: memory-engine has no unscoped search (WP5).
+  userId?: string;
 }
 
 export function createServer(config: Config, context: RequestContext = {}): McpServer {
   const server = new McpServer({ name: "skills-mcp", version: "1.0.0" });
-  registerMemoryRecall(server, config);
-  registerMemoryForget(server, config);
+  registerMemoryRecall(server, config, context.userId);
+  registerMemoryForget(server, config, context.userId);
   registerWeatherGet(server, config);
   registerSkillPropose(server, config);
   registerCalendarEvent(server, config);

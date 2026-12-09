@@ -24,12 +24,13 @@ export interface MemorySearchResult {
 export async function searchMemory(
   config: Config,
   query: string,
+  userId: string,
   options: { topK?: number; taskContextId?: number } = {},
 ): Promise<MemorySearchResult[]> {
   const res = await fetch(`${config.memoryEngineUrl}/search`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ query, topK: options.topK ?? 5, taskContextId: options.taskContextId }),
+    body: JSON.stringify({ query, userId, topK: options.topK ?? 5, taskContextId: options.taskContextId }),
   });
   if (!res.ok) {
     const body = await res.text().catch(() => "");
@@ -55,11 +56,11 @@ export interface ForgottenMemoryEntry {
 // what that tool returned gets tagged 'tool_verified' regardless - this
 // is the explicit remedy for that gap, triggered by the user, not a
 // heuristic trying to catch it automatically.
-export async function forgetMemory(config: Config, query: string): Promise<ForgottenMemoryEntry[]> {
+export async function forgetMemory(config: Config, query: string, userId: string): Promise<ForgottenMemoryEntry[]> {
   const res = await fetch(`${config.memoryEngineUrl}/entries/forget`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ query }),
+    body: JSON.stringify({ query, userId }),
   });
   if (!res.ok) {
     const body = await res.text().catch(() => "");
