@@ -1,11 +1,25 @@
-# POC 2: Generated Executable Capability - Scoped Design (not implementation)
+# POC 2: Generated Executable Capability - Scoped Design and Implementation
 
-Status: **design in progress, not authorized for implementation.** POC 1
-(`docs/poc1-declarative-workflow-implementation-plan.md`) is closed and
-frozen, its passing tests now a regression gate. This document is the
-POC 2 equivalent of that plan's early drafts: scope, the question being
-answered, and what must be demonstrated before any generated-capability
-code is written - not the code itself.
+Status: **closed - all six requirements demonstrated against real
+infrastructure.** Sandbox isolation, permission enforcement, static
+contract validation, runtime verification, provenance/versioning/
+rollback/human-gated promotion, and the adversarial self-escalation case
+are all implemented and tested (real Docker containers for the
+infrastructure-dependent pieces, caught independently at two layers for
+the self-escalation case). `workflow_controller.py` was never touched -
+POC 1 (`docs/poc1-declarative-workflow-implementation-plan.md`) remains
+closed and frozen.
+
+**One explicit, unresolved prerequisite blocks any use beyond this
+POC's own test harness**: the sandbox currently runs on plain `runc`,
+not gVisor or an equivalent stronger isolation. gVisor was investigated
+(see "Sandbox architecture decision" below) and deliberately NOT
+installed - doing so would mean editing this machine's shared Docker
+Desktop configuration and placing a binary inside a Docker-managed VM,
+which is out of proportion to a POC-stage investigation and not cleanly
+reversible. That decision stands until this prerequisite is revisited
+with its own deliberate setup, separate from this dev machine's own
+Docker Desktop.
 
 ## The question POC 1 did not answer
 
@@ -214,12 +228,36 @@ infrastructure**, rather than assuming an ideal option is available:
   (a user-space kernel that intercepts syscalls, used in this exact role
   by Cloud Run/Cloud Functions) would be the strongest readily-available
   isolation short of a full microVM, and is the right target for
-  anything beyond this POC - but it needs separate installation, isn't
-  bundled with Docker Desktop, and getting it working correctly through
-  Docker Desktop's own WSL2-backed Linux VM on Windows is unverified and
-  shouldn't be assumed to just work. **Recorded as a prerequisite to
-  investigate before promoting any generated capability beyond this
-  POC's own test harness - not something to assume is available now.**
+  anything beyond this POC.
+
+  **Investigated further (2026-12-09), no install attempted:**
+  Docker Desktop's daemon config lives at the Windows-side
+  `%USERPROFILE%\.docker\daemon.json` (confirmed present) - the
+  documented, correct place to register a custom runtime via a
+  `"runtimes"` block, same mechanism any `runsc` setup would use. But a
+  full filesystem search inside the `docker-desktop` WSL VM found no
+  `runsc` binary anywhere, and that VM is itself a Docker-Desktop-managed,
+  ephemeral Linux environment with no `/etc/docker/` of its own -
+  Docker Desktop generates its runtime config dynamically from the
+  Windows-side file. A binary manually placed inside that VM's
+  filesystem is not guaranteed to survive a Docker Desktop update or
+  VM regeneration, and there's a real, unresolved performance question
+  underneath that: gVisor's faster KVM-based platform needs nested
+  virtualization exposed inside WSL2's own VM, which is unconfirmed
+  either way on this host - the fallback (ptrace platform) works but is
+  markedly slower.
+
+  **Decision: no installation, no `daemon.json` changes, no VM
+  modifications.** Editing shared Docker Desktop config and placing a
+  binary inside a Docker-managed VM affects every container this Docker
+  install runs, not just the sandbox - out of proportion to a POC-stage
+  investigation, and not reversible as cleanly as code in a worktree.
+  **Recorded as an explicit, still-unresolved prerequisite to revisit
+  with its own deliberate setup (possibly a disposable Linux VM or cloud
+  instance rather than this dev machine's own Docker Desktop) before
+  promoting any generated capability beyond this POC's own test
+  harness - not something to assume is available now, and not something
+  this investigation attempted to force into place.**
 - Firecracker/full microVMs would be stronger still (a true VM boundary,
   not just syscall interception) but add real operational complexity -
   managing kernel/rootfs images, cold-start handling - that's hard to
