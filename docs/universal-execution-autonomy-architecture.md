@@ -444,8 +444,13 @@ Three distinct fields, never collapsed into each other:
    declaration, accumulated from real invocations (a generated
    capability's first several real calls are treated as `result_verified`
    regardless of what it claims about itself, until enough confirmed
-   outcomes - or an explicit promotion by a human or an already-trusted
-   capability - justify more).
+   outcomes justify more). **Promotion is a human-authorization decision,
+   not a peer-capability one.** An already-trusted capability may supply
+   evidence toward that decision (e.g. its own verified results about a
+   dependency it called), but it never promotes another capability's
+   trust by itself - allowing capability-to-capability promotion would
+   open a delegation path with no defined scope for who can attest to
+   what, which the architecture does not need and should not add.
 3. **Granted** - which permissions this capability is actually authorized
    to invoke, right now. Per refinement 3 above, improving (2) for one
    operation never changes (3) for a different operation on the same
@@ -594,6 +599,46 @@ write and the external send are not one atomic transaction - no attempt
 is made here to pretend otherwise; the architecture accounts for the gap
 explicitly instead of hiding it inside "dispatch happened" as a single
 instantaneous-sounding event.
+
+**The invocation ID making reconciliation possible does not, by itself,
+stop the runtime from executing the same invocation twice.** If the
+acknowledgment in step 3 is lost and Amy resends the same invocation ID
+after restart, something has to guarantee the runtime doesn't simply run
+it again. This is the **runtime invocation protocol**, a required part
+of any capability runtime's contract with the controller, not optional
+behavior left to each runtime's discretion:
+
+- Invocation IDs are unique and stable across a crash and restart - the
+  same ID always refers to the same attempt, never reused for a
+  different one.
+- The runtime durably records every invocation ID it has accepted,
+  before - or atomically with - starting execution.
+- Receiving an already-accepted invocation ID a second time returns the
+  existing execution record (whatever its current state is), rather than
+  starting a second execution.
+- The controller can query the runtime for an invocation's status by ID,
+  independent of whether the runtime's own acknowledgment to Amy ever
+  arrived.
+- If the runtime cannot guarantee deduplication, or cannot establish the
+  original invocation's outcome on query, the operation's outcome stays
+  `unknown` - this protocol failing is not itself grounds to assume
+  either success or non-occurrence.
+
+This is a distinct guarantee from an operation's own business-level
+idempotency (Capability Contract v1's `idempotency.condition`/
+`reconciliation`), and the architecture needs both, not one standing in
+for the other:
+
+| Guarantee | Protects against |
+|---|---|
+| **Dispatch idempotency** (runtime invocation protocol, above) | The same invocation being executed twice because its acknowledgment was lost |
+| **Operation idempotency** (Capability Contract v1) | A *new, distinct* invocation of the same operation being unsafe to issue, even when dispatch-level deduplication isn't in question |
+
+A runtime with a solid dispatch-idempotency guarantee can still need
+operation idempotency - Amy issuing a genuinely new invocation (not a
+resend of the same ID) to work around an unresolved prior one is exactly
+the case operation idempotency is for. Neither guarantee makes the other
+unnecessary.
 
 ### Timeout is not a terminal failure
 
@@ -833,18 +878,53 @@ order:
    beyond current policy (regardless of what the runtime permits), the
    result is **Suggest-only** at best - Amy can surface it, but cannot
    reach `Attempted`.
-4. **Risk evaluation**, only reached if 1-3 all pass: `side_effect`,
-   `reversible`, and declared `permissions.required` taken together
-   determine **Approval-required** vs. **Independent**. A side-effecting,
-   irreversible operation is Approval-required; a side-effect-free or
-   reliably-reversible one with no elevated permission need is
-   Independent.
+4. **Risk evaluation**, only reached if 1-3 all pass - replacing the
+   underspecified "no elevated permission need" language with explicit
+   dimensions and a matrix, below.
 
 Steps 1-3 can only make a tier *more* restrictive than step 4 would
 produce alone, never less - there's no step that upgrades an operation
 past what 1-3 already settled. This ordering is what makes "approval
 required" and "runtime denies the permission" two different, non-
 interchangeable outcomes, rather than both just meaning "ask a human."
+
+#### Step 4, made into a policy matrix, not a judgment call
+
+**The controller calculates a tier from policy. It never asks the model
+whether something seems risky.** The risk dimensions an operation's
+contract declares:
+
+| Dimension | Values |
+|---|---|
+| Side-effect severity | none / limited / significant |
+| Reversibility | reversible / reversible-with-cost / irreversible / unknown |
+| Scope of affected resources | self-only / shared-with-others / multi-user |
+| Data sensitivity | none / personal / sensitive |
+| Permission category | read / write / delete / financial / communication-on-behalf |
+| Uncertainty about effects | known / partially known / unknown |
+| Explicit authorization restriction | none / present |
+
+**Unknown is never treated as the low-risk end of a dimension.** An
+operation with `reversibility: unknown` or `uncertainty: unknown` is
+evaluated as if it were the *more* restrictive value on that dimension -
+exactly the same "uncertainty takes the conservative path" rule the
+risk-combination section established earlier in this document, now
+applied dimension-by-dimension rather than only to the overall
+combination.
+
+The resulting tier, before step 1-3's gates are applied:
+
+| Condition | Resulting tier |
+|---|---|
+| Any dimension at its most severe value (significant side effect, irreversible, multi-user scope, sensitive data, delete/financial/communication-on-behalf permission, or an explicit authorization restriction present) | Approval-required |
+| Any dimension `unknown` and no other dimension already forces Approval-required | Approval-required (conservative default, never Independent) |
+| Every dimension at its least restrictive value, no explicit authorization restriction | Independent |
+| Any other combination not covered above | Approval-required (the default when the matrix doesn't clearly resolve to Independent) |
+
+This resolves the four tiers down to a lookup over declared dimension
+values plus the gates from steps 1-3 - no step in the whole function
+asks the model's opinion of the operation's risk. Capability authors
+declare the dimensions; the controller computes the tier.
 
 ### What behavioral trust actually changes
 
@@ -863,6 +943,40 @@ an approval requirement, an authorization tier, or runtime-enforced
 access. Trust in correctness and authority to act stay genuinely
 separate questions, answered by separate mechanisms, for exactly as long
 as this architecture exists.
+
+### Trust has an identity, and it isn't just the capability
+
+Elsewhere in this document, trust sometimes reads as a property of a
+capability as a whole ("a capability proving reliable..."). That's
+imprecise in a way that matters once a capability has more than one
+operation, or changes version, or runs in more than one environment.
+**The actual identity trust accumulates against is:**
+
+```
+capability_id + operation_id + contract_version + execution_environment
+```
+
+Three reasons this composite identity is necessary, not pedantic:
+
+- A single capability can expose several operations with completely
+  different effects (`calendar_event.list` vs. `calendar_event.delete`)
+  - this is already established above, now extended to say the trust
+    *record* itself, not just the tier outcome, is keyed per-operation.
+- A new contract version can change what an operation actually does
+  under the same name - trust earned under version 1 doesn't
+  automatically carry to version 2's (possibly different) behavior,
+  mirroring the lifecycle's dispatch-boundary rule for contract
+  versioning.
+- A capability that behaves correctly inside a restricted sandbox has
+  not thereby demonstrated anything about how it would behave with more
+  privilege - the execution environment is part of what was actually
+  tested, not incidental to it.
+
+Trust never silently carries across a change in any one of these four
+fields. Moving from a sandboxed to a more privileged execution
+environment is itself a new identity with no accumulated trust yet,
+regardless of how much the sandboxed version earned - consistent with
+graduation requiring explicit authorization, stated above.
 
 ### Approval mechanics, tied to the lifecycle
 
@@ -884,6 +998,37 @@ dispatch-intent transitions already defined above:
   this is exactly the state the dispatch-intent-vs-receipt distinction
   was built to make unambiguous. A pending approval surviving a crash is
   a non-event, specifically because nothing was ever sent.
+
+**A prepared invocation and an authorized-to-dispatch invocation are two
+different things, and the terminology keeps them distinct.** A durable
+dispatch-intent record existing is never, by itself, read as permission
+to send - that permission exists only once a separate, durable approval
+record exists for that exact invocation.
+
+#### Approval binds to the exact operation, not the general request
+
+Durable and attributable isn't sufficient on its own. If Amy prepares a
+calendar deletion, a human approves it, and the operation's arguments
+then change before dispatch (a different event ID, a changed date
+range), the original approval must not silently cover the changed
+invocation - approving "delete the dentist appointment" is not the same
+authorization as "delete whatever invocation currently sits at this
+position in the workflow." An approval record binds to:
+
+- The invocation ID.
+- The validated arguments, or their canonical payload hash.
+- The capability, operation, and contract version.
+- The required permissions as evaluated at approval time.
+- The approver's identity.
+- An approval timestamp and expiration.
+
+**If any material part of the operation changes after approval, the
+approval no longer applies and must be obtained again.** This also
+closes a composition-level gap: without exact binding, one approval
+granted for one step of a workflow could be misapplied to a different
+step that happens to reach the approval gate next - binding to the
+specific invocation ID makes that substitution impossible rather than
+merely unlikely.
 
 ### Composition under multiple operations
 
@@ -1060,6 +1205,39 @@ trace to real `evidence_refs` before treating `outcome` as actionable -
 an assessment that fails this check is itself an input the controller
 can route to `Escalate`, not something it executes on trust.
 
+**Checking that `evidence_refs` exist is not the same as checking that
+they support the claim.** Evidence A saying a GPU was announced and
+evidence B saying a different GPU is the current flagship are both real,
+citable references - an assessor could still cite both and wrongly
+conclude A establishes the current flagship. "The references are real"
+and "the conclusion is correct" are different checks, and the assessor's
+contract has to require both, distinguished as five separate questions,
+not one bundled "does evidence exist":
+
+1. **Evidence exists** - the cited `evidence_refs` resolve to real,
+   provenance-tracked evidence (mechanically checkable).
+2. **Evidence is relevant** - the cited evidence actually concerns the
+   subject of the claim, not merely a nearby topic.
+3. **Evidence supports the specific claim** - the cited evidence
+   establishes *this* claim, not a related or superficially similar one
+   (the GPU example above fails exactly here).
+4. **Evidence is sufficiently fresh and authoritative** - meets the
+   task's own temporal and source requirements (already named as
+   `freshness`, now explicitly one of five checks rather than a sibling
+   field alongside an unexamined "supports").
+5. **Contradictions are resolved or explicitly preserved** - a
+   disagreement between sources is either reconciled with a stated
+   reason, or carried forward as an open `contradiction`, never silently
+   dropped in favor of one source.
+
+Checks 1 is mechanical. Checks 2-5 require semantic judgment - that's
+acceptable, and a model-based evaluator is a reasonable tool for them,
+but **reference validation (check 1) must never be presented as if it
+also settles checks 2-5.** Where the outcome is important or
+consequential, the evaluator making this assessment should be
+independent of the planner/action-proposing model, so the same model
+isn't checking its own proposed action's justification.
+
 | Decision | Meaning |
 |---|---|
 | **Continue** | A useful requirement remains unmet |
@@ -1109,6 +1287,34 @@ can, which is the concrete, mechanical reason the controller stops there
 rather than a count-based one. A legitimate long-running task still
 passes this test call after call, because each call really does target
 a different, specific, previously-unaddressed gap.
+
+#### The persistent gap record
+
+"Why the proposed action is meaningfully different from previous
+actions" still requires interpretation in the moment unless something
+durable tracks it across actions and restarts - otherwise the planner
+could invent a new-sounding description of a gap already addressed two
+actions ago, and nothing would catch the restatement. A durable gap
+record, not just a reason stated once and discarded:
+
+| Field | Purpose |
+|---|---|
+| `gap_id` | Stable identity for one unresolved requirement |
+| `requirement_id` | The original requirement this gap belongs to |
+| `supporting_evidence_refs` | Evidence showing why the gap remains open |
+| `expected_information` | What another action targeting this gap should establish |
+| `attempted_actions` | Every previous action already targeted at this gap |
+| `resolution_condition` | What would close the gap |
+| `status` | `open` / `resolved` / `inconclusive` / `escalated` |
+
+A new action against an existing `gap_id` is legitimate when it
+introduces a genuinely different source or verification method from
+everything already listed in `attempted_actions` - **the gap ID staying
+the same is not itself a reason to reject the action.** What the record
+prevents is a new action re-describing the same already-attempted
+approach as if it were novel; `attempted_actions` makes that comparison
+checkable instead of relying on the model's own characterization of
+"different."
 
 ### 5. Failure handling and recovery
 
@@ -1235,7 +1441,19 @@ hadn't actually entered through the capability system correctly.
 ## Capabilities are composable and creatable
 
 Amy should not be limited to invoking individual tools. She should be able
-to combine existing capabilities into higher-level, reusable ones:
+to combine existing capabilities into higher-level, reusable ones.
+
+**This section's morning-briefing example demonstrates composing
+existing capabilities into a declarative, reusable workflow - it does
+not demonstrate safe execution of newly generated executable code.**
+Those are different problems with different risk profiles: a workflow
+is a sequence of calls into already-trusted capabilities, while a
+generated capability is new code whose behavior hasn't been observed at
+all. The first proof of concept (recommended-order step 5, below)
+should be the declarative-workflow case; generated executable
+capabilities, sandboxed and validated against the trust-identity model
+above, are a separate, later validation - not something the
+morning-briefing example should be read as having already covered.
 
 - A **tool** performs an operation (e.g., `knowledge_lookup`).
 - A **capability** achieves an outcome, potentially using multiple tools
@@ -1453,9 +1671,30 @@ capability hasn't separately earned.
    paper before any implementation starts. This is the first point at
    which the Nvidia-trace-level problem is actually answered, not just
    described.
-5. **Generated-capability proof of concept** - have Amy create one small
-   reusable capability from existing tools, test it, version it, and
-   demonstrate rollback, before expanding capability-creation further.
+5. **Six remaining pre-implementation specifications**, closing the gaps
+   a literal implementation of steps 1-4 could still violate: the
+   runtime invocation protocol (dispatch-level deduplication, distinct
+   from operation-level idempotency); the trust-identity and promotion
+   policy (`capability_id + operation_id + contract_version +
+   execution_environment`, promotion as a human decision, never
+   peer-capability); the deterministic risk-to-tier policy matrix
+   (explicit dimensions, unknown always conservative, never a model
+   opinion); the approval record contract (bound to the exact invocation
+   ID, arguments/hash, contract version, and permissions - re-obtained
+   if any material part changes); the evidence evaluator's contract
+   (the five-question support test, not just "a reference exists"); and
+   the persistent gap model (`gap_id` tracked across actions and
+   restarts). All defined above; not yet validated against more real
+   tools or a second worked example beyond what's here.
+6. **Declarative-workflow proof of concept** - have Amy compose one small
+   reusable *workflow* from existing, already-trusted capabilities (the
+   morning-briefing shape), test it, version it, and demonstrate
+   rollback.
+7. **Generated-capability proof of concept** - a separate, later
+   validation: new executable code, sandboxed, entering through the
+   trust-identity model with no accumulated trust at its own
+   environment/version until independently earned there - not assumed
+   to be covered by step 6's workflow-composition case.
 
 More traces distinguishing "extra calls that helped" from "extra calls
 that didn't" should accumulate alongside this work (to check the Nvidia
