@@ -70,6 +70,7 @@ def build_router(config: Config) -> APIRouter:
             config,
             "explicit_research_request",
             topic[:200],
+            topic[:200],
             {"request": topic[:2000], "explicitUserRequest": True},
             session_id=str(body.get("sessionId") or "") or None,
             category="knowledge",
