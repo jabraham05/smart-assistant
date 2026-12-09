@@ -454,3 +454,52 @@ def test_has_tool_failure_narration_does_not_flag_web_search_disclosure():
 def test_has_tool_failure_narration_does_not_flag_knowledge_search_disclosure():
     text = "Knowledge search check failed - unable to access that at this time."
     assert has_tool_failure_narration(text, ["knowledge_search"]) is False
+
+
+# Real, live-verified incident (2026-12-09, session amy-main, "What's the
+# current price of a gallon of gas in the US?" - found during the 30-
+# question follow-up lookup-accuracy battery, scripts/lookup-questions-test-2.mjs).
+# A DIFFERENT failure mode from the two Tesla fixtures above: there, a check
+# failed to fire at all. Here, the check correctly fires on the FIRST
+# attempt, a retry correctly occurs - and the retry still delivers nothing
+# usable. Detection worked; recovery didn't. A retry event is evidence that
+# recovery was ATTEMPTED, never that it SUCCEEDED - that must become an
+# explicit, separately-measured property of a turn, not something a mere
+# count of retry events can stand in for.
+#
+# The real sequence, captured via main.py's trace events:
+#   1. First attempt's reply opens with a checking-now phrase (not
+#      reproduced verbatim here - whichever exact wording triggered it on
+#      the live run isn't preserved in the capture, only the trace
+#      confirming it fired).
+#   2. has_unwarranted_checking_opener correctly flags it -> retry fires
+#      with reason "unwarranted_checking_opener".
+#   3. The retry's OWN reply is itself only a second status-only fragment -
+#      "I'll look that up quickly." - no tool was called, no substantive
+#      answer followed.
+#   4. That second, still-empty reply is never itself re-flagged or
+#      re-retried, so it ships to the user as the final answer to a
+#      factual question, containing no fact.
+#
+# Root cause for step 4, confirmed directly below: this is NOT the same
+# `if called_tools: return False` guard as the Tesla final-answer fixture
+# (called_tools is empty here, same as a case the guard was designed to
+# catch) - it's that _UNWARRANTED_CHECKING_OPENER's phrase coverage simply
+# doesn't match this wording, the same category of regex-coverage gap as
+# the "I'm looking that up for you." / Chancellor-of-Germany case observed
+# in the same test run (not yet its own fixture).
+@pytest.mark.xfail(reason="_UNWARRANTED_CHECKING_OPENER's phrase coverage misses 'I'll look that up quickly.' even with called_tools empty - detection fired on attempt 1, but the retry's own status-only reply on attempt 2 goes uncaught, so a retry occurring is not evidence a substantive answer was ever delivered")
+def test_retry_recovery_can_fail_even_though_detection_worked():
+    retry_reason = "unwarranted_checking_opener"  # what actually fired on attempt 1, live
+    final_text = "I'll look that up quickly."  # attempt 2's entire reply, live
+    tool_call_count = 0  # attempt 2 called nothing
+
+    assert retry_reason == "unwarranted_checking_opener"  # detection: worked
+    assert tool_call_count == 0  # recovery: no tool was ever actually run
+
+    # This is the assertion that currently fails: a turn whose final kept
+    # text is itself just another checking-only fragment, with zero tool
+    # calls, must not be treated as having delivered a substantive answer -
+    # the gas-price question got a status update instead of a price.
+    delivered_substantive_answer = not has_unwarranted_checking_opener(final_text, [])
+    assert delivered_substantive_answer is False
