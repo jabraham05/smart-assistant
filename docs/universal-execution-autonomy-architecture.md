@@ -142,16 +142,22 @@ specific ways:
    goal was achieved through it belongs to the execution controller or
    evaluation & learning, never to `run_command`'s own contract.
 
-## A standard capability contract
+## Capability Contract v1
 
-The five-real-tool validation above established two principles the
-contract's identity model has to reflect directly, not patch around:
+The five-real-tool validation established two principles the contract's
+identity model has to reflect directly, not patch around:
 
 - **A capability is not necessarily equivalent to one registered tool.**
   (`calendar_event`'s four actions.)
 - **Verification does not necessarily happen at the same layer where
   execution happens.** (`run_command`'s exit code proves the process ran,
   not that the user's actual goal was achieved.)
+
+A second review pass added three refinements, folded directly into v1
+below rather than left as separate notes: how the operation gets resolved
+in the first place, a sharper split inside the verification model, and a
+firm boundary between trusting a capability's *behavior* and granting it
+*permissions*.
 
 So the contract's identity is a hierarchy, not a flat record:
 
@@ -167,29 +173,80 @@ Capability
             └── Verification responsibility
 ```
 
+### 1. Operation resolution happens from validated arguments, not inference
+
 A `Capability` (e.g. `calendar_event`) declares one or more `Operation`s
-(e.g. `list`, `create`, `update`, `delete`). **The controller resolves the
-operation before applying its execution policy** - never the bare
-capability name. A capability with exactly one operation (most tools) is
-just the degenerate case of this hierarchy, not a different shape.
+(e.g. `list`, `create`, `update`, `delete`). The controller never infers
+which operation applies from the model's proposed tool call in isolation -
+it resolves the operation from the call's *validated* arguments first,
+then applies that operation's contract:
 
-### Three verification responsibilities
+```
+calendar_event(action="delete", event_id="evt_123")
+         │
+         ▼
+1. Validate arguments against calendar_event's schema (action is one of
+   the declared operations; event_id is present and well-formed)
+         │
+         ▼
+2. Resolve to calendar_event.delete specifically
+         │
+         ▼
+3. Apply *delete's* contract (approval required, irreversible) - never
+   list's (no approval, fully safe to retry)
+```
 
-Every operation declares which of three verification modes applies -
-"how do we know this worked" is answered differently depending on what
-the operation actually is, and the contract must say which answer applies
-rather than assume one:
+An invalid or ambiguous `action` value must not silently resolve to
+whichever operation's contract happens to be the most permissive - it's a
+validation failure, handled before any operation's contract is consulted
+at all, not a fallback into `list`'s safe defaults. This matters
+specifically because a single malformed or adversarial argument (a typo in
+`action`, or a model hallucinating an operation name that doesn't exist)
+must fail the same way regardless of which operation it was probably
+*trying* to be.
 
-| Mode | Who establishes success | Example |
-|---|---|---|
-| **Self-verified** | The capability independently confirms its own outcome | `display_show` reads back the active screen state |
-| **Result-verified** | The capability returns evidence; another layer evaluates whether it satisfies the requirement | `knowledge_lookup` returns passages; the controller judges relevance/freshness/coverage |
-| **Deferred** | The primitive cannot establish task-level success at all; the calling capability/workflow must verify the outcome | `run_command`'s exit code 0 proves the process succeeded, not that the requested software change works |
+### 2. Verification: responsibility, evidence, and inconclusive outcomes
 
-This exists specifically so the architecture never confuses *successful
-execution* with *successful completion of the user's goal* - those are
-different claims, and the contract has to let them be different claims
-instead of collapsing them into one boolean.
+The three verification modes from the prior draft stay, but each now
+separates *who is responsible* for verification from *what evidence*
+establishes it - and explicitly allows for the case where available
+evidence settles neither success nor failure:
+
+| Mode | Responsibility | Evidence | Example |
+|---|---|---|---|
+| **Self-verified** | The capability itself | A direct readback of the state the operation was meant to change | `display_show`: state readback establishes the requested view is active |
+| **Result-verified** | A layer above the capability (the controller) | Structured data the capability returns, evaluated against the original requirement | `knowledge_lookup`: returned passages are evaluated against the information requirement (relevance/freshness/coverage) |
+| **Deferred** | The calling capability/workflow | Whatever that caller independently checks - the primitive's own return value is necessary but not sufficient | `run_command`: exit code establishes process completion; the calling workflow verifies the intended result actually happened |
+
+**Verification outcomes are three-valued, not boolean: `success`,
+`failure`, or `unknown`.** An operation whose evidence doesn't clearly
+establish either must report `unknown` rather than being forced into one
+side - this is not the same thing as `failure`, and treating it as
+`failure` would make the controller retry work that may have already
+succeeded, exactly the same category of waste the Nvidia trace
+illustrated from the opposite direction. A `calendar_event.delete` whose
+state-readback evidence is itself unavailable (e.g. the calendar API is
+briefly unreachable right after the delete call returns) is `unknown`, not
+`failure` - the controller's next action for `unknown` (re-check,
+escalate, or proceed cautiously) is a distinct policy decision from its
+response to a confirmed `failure`.
+
+### 3. Trust in behavior is not authorization to act
+
+The prior draft separated *declared* metadata from *verified* trust. One
+more boundary is needed inside "verified": **trust that a capability's
+execution behavior matches its declared contract must never, by itself,
+expand what permissions it's authorized to invoke.**
+
+Concretely: if a generated workflow demonstrates - through real, observed
+outcomes, not self-description - that it reliably executes
+`calendar_event.list` exactly as declared, that earned trust applies
+*only* to continuing to invoke `list` with the same confidence. It must
+not transfer to `create` or `delete`, which require their own
+permissions (`calendar_write`, `calendar_delete`) and their own
+independently-earned behavioral trust. Correctness-trust and
+authorization are two separate dimensions that happen to both apply to
+the same capability - never one dimension that upgrades the other.
 
 ### Formal shape (conceptual draft, not finalized)
 
@@ -211,6 +268,7 @@ capability:
       verification:
         responsibility: result_verified
         evidence: returned_events
+        # outcome is one of: success | failure | unknown
 
     create:
       effects:
@@ -235,7 +293,7 @@ capability:
         required: [calendar_delete]
 
       execution:
-        approval: required   # see note below - this must not be a hardcoded action name
+        approval: required   # derived from risk below, never a hardcoded action-name check
 
       verification:
         responsibility: result_verified
@@ -262,67 +320,89 @@ capability:
         evidence_owner: calling_capability   # exit code alone is not sufficient
 ```
 
-**Important qualification on `approval: required`:** this must not be a
-hardcoded per-action-name rule (today's equivalent of "if action ==
-'delete'"). It needs to derive from the operation's declared risk
-(side-effect + irreversibility + permission scope together), so a newly
-discovered capability with an equally destructive, irreversible operation
-gets the same treatment without anyone having to add its specific action
-name to a list anywhere. The contract schema should carry enough
-structured risk information (`side_effect`, `reversible`,
-`permissions.required`) for the controller to *derive* the approval
-requirement, not be told it directly per operation.
+**`approval: required` must derive from declared risk, never from a
+hardcoded action name.** It's a function of `side_effect`, `reversible`,
+and `permissions.required` taken together - so a newly discovered
+capability with an equally destructive, irreversible operation gets the
+same treatment automatically, without anyone adding its specific name to
+a list anywhere. The contract carries the structured risk inputs; the
+controller derives the approval requirement from them.
 
-### Declared metadata vs. verified trust
+### Declared metadata vs. verified trust vs. granted permission
 
-A capability's contract is a *declaration*, not a fact the controller has
-independently confirmed. A generated capability must not be able to grant
-itself elevated trust just by writing `verification.responsibility:
-self_verified` into its own contract - that would make trust self-
-assigned, which defeats the point of having a contract at all. The
-controller needs to track, separately from the declaration itself,
-whether that declaration has actually been exercised and checked (e.g., a
-generated capability's first several real invocations are treated as
-`result_verified` regardless of what it claims about itself, until enough
-real outcomes confirm the claim, or a human/existing-trusted-capability
-explicitly promotes it). "Declared" and "verified" are different fields,
-never collapsed into one.
+Three distinct fields, never collapsed into each other:
 
-### Six cases the next schema draft needs to demonstrate
+1. **Declared** - what the capability's own contract claims about itself.
+   Input to the controller's decision, never the decision itself - a
+   generated capability cannot grant itself elevated trust just by writing
+   `self_verified` into its own declaration.
+2. **Verified** - what the controller has actually observed match the
+   declaration, accumulated from real invocations (a generated
+   capability's first several real calls are treated as `result_verified`
+   regardless of what it claims about itself, until enough confirmed
+   outcomes - or an explicit promotion by a human or an already-trusted
+   capability - justify more).
+3. **Granted** - which permissions this capability is actually authorized
+   to invoke, right now. Per refinement 3 above, improving (2) for one
+   operation never changes (3) for a different operation on the same
+   capability.
 
-1. **One registered tool, multiple operation contracts** -
-   `calendar_event`'s four operations above.
-2. **A tool with no self-verification** - `run_command`'s deferred
-   verification above.
-3. **A workflow combining multiple tools with different permissions** -
-   e.g. the "morning briefing" workflow (calendar `list` +
-   `knowledge_lookup`/`web_search` + `display_show`) needs
-   `calendar_read` and `display_access` together; the workflow's own
-   permission requirement must be the union of its steps' requirements,
-   never silently broader than that union (this is clarification area 4,
-   permission inheritance under composition, made concrete).
+### Six validation cases, worked through
+
+1. **One registered tool, multiple operation contracts.** `calendar_event`
+   above: four operations, four different `effects`/`permissions`/
+   `verification` blocks under one `capability.id`. Passes by
+   construction - the schema has no field that assumes one contract per
+   tool.
+
+2. **A tool with no self-verification.** `run_command` above:
+   `verification.responsibility: deferred`, with no self-check field at
+   all. Passes - `deferred` is a first-class value, not an absence the
+   controller has to special-case.
+
+3. **A workflow combining multiple tools with different permissions.**
+   The "morning briefing" workflow (calendar `list` + `knowledge_lookup`/
+   `web_search` + `display_show`) needs `calendar_read` and
+   `display_access`. Its own declared `permissions.required` must equal
+   the union of its steps' requirements - `[calendar_read,
+   display_access]`, nothing broader. If a later edit to the workflow adds
+   a step needing `calendar_write`, the union changes and the workflow's
+   own declared permissions must be re-derived, not left stale - this is
+   a concrete form of refinement 3 above: the workflow's permission set is
+   earned by what its steps actually require, not claimed independently.
+
 4. **A newly generated capability using the same contract with zero
-   controller changes** - the morning-briefing workflow itself,
-   authored after the fact from existing primitives, must be invocable
-   by the same controller code path as `calendar_event` or `run_command`,
-   with no `if capability.id == "morning_briefing"` anywhere.
-5. **Missing or malformed metadata fails safely** - a capability with no
-   contract, or one missing required fields, must default to the most
-   restrictive interpretation (approval required, no idempotency assumed,
-   verification deferred) - never to the most permissive one. Silence
-   must never be read as a grant.
-6. **Versioning and compatibility** - if `calendar_event` bumps from
-   version 1 to version 2 and `delete`'s `reversible` field changes (or a
-   permission requirement is tightened), an already-planned or in-flight
-   workflow built against version 1's contract must not silently inherit
-   version 2's semantics mid-execution - the controller needs to detect
-   the version mismatch and treat it explicitly (re-validate, or fail
-   safely), not assume contracts are immutable once referenced.
+   controller changes.** The morning-briefing workflow itself, authored
+   after the fact from existing primitives, is invoked through the exact
+   same resolution path as case 1's `calendar_event.delete` -
+   `(validate arguments) -> (resolve operation) -> (apply that
+   operation's contract)` - with no `if capability.id ==
+   "morning_briefing"` anywhere in the controller. Its *correctness*
+   trust starts unverified per the declared/verified/granted split above,
+   but the controller code path handling it is identical to a built-in
+   tool's.
 
-A capability's declared contract and the controller's verified trust in it
-are tracked as separate fields for exactly the reason case 5 exists:
-self-declaration is input to the controller's decision, never the decision
-itself.
+5. **Missing or malformed metadata fails safely.** A capability with no
+   contract, or one missing a required field (say, no
+   `verification.responsibility` declared at all), resolves to the most
+   restrictive interpretation available: `approval: required`,
+   `idempotent: unknown`, `verification.responsibility: deferred`. Not
+   because that's a good guess at what the capability actually does, but
+   because silence must never be read as a grant - the missing-metadata
+   case and the deliberately-declared-deferred case (`run_command`) end up
+   with the same restrictive defaults by design, even though one is an
+   honest declaration and the other is an absence.
+
+6. **Versioning and compatibility.** `calendar_event` version 1 to version
+   2, where `delete`'s `reversible` field changes from `no` to
+   `conditional` (say, a trash/undo window gets added) or
+   `permissions.required` tightens. A workflow already planned or
+   in-flight against version 1's contract must not silently inherit
+   version 2's semantics mid-execution. The controller detects the version
+   mismatch at invocation time and either re-validates the plan against
+   the new contract or fails the step safely - contracts are not assumed
+   immutable once referenced, and a version bump is a signal to re-check,
+   not a background update to apply silently.
 
 ## Capabilities are composable and creatable
 
@@ -485,16 +565,46 @@ capability contract and universal controller, not bespoke research logic:
   finding).
 - Not an implementation plan.
 
+## Capability Contract v1 checklist
+
+- [x] Capability and operation identity (hierarchy above)
+- [x] Validated operation resolution (refinement 1 - validate arguments,
+      then resolve the operation, then apply its contract; never infer
+      from the raw proposed call)
+- [x] Side effects, idempotency, reversibility (per-operation fields)
+- [x] Permission requirements and risk derivation (`approval: required`
+      derived from `side_effect` + `reversible` + `permissions.required`,
+      never a hardcoded action-name check)
+- [x] Self-verified, result-verified, deferred verification (refinement 2)
+- [x] Unknown/inconclusive verification outcomes (`success | failure |
+      unknown`, not forced to a boolean)
+- [x] Declared vs. independently verified trust vs. granted permission
+      (refinement 3 - a three-way split, not two)
+- [x] All six validation cases, worked through above
+
+This is a conceptual draft that satisfies the checklist, not a finalized,
+implementation-ready schema - the next real schema draft still needs to
+be checked against more tools than the five used here, and against an
+actually-built generated capability, not a hypothetical one (the
+morning-briefing workflow is used throughout as a worked example, but
+doesn't exist as running code).
+
+**The principle this entire contract exists to preserve:** Amy can create
+a new capability without anyone changing the controller, but she must
+never be able to make that capability trusted or authorized merely by
+describing it as safe. Declared metadata is always an input to a
+decision the controller and its accumulated verified history make - never
+the decision itself, and never a path to granting permissions a
+capability hasn't separately earned.
+
 ## Recommended implementation order
 
-1. **Capability contract schema** - now formalized as the
-   Capability/Operation/Execution-contract hierarchy above, with the three
-   verification responsibilities and the six validation cases it needs to
-   demonstrate. Not finalized until all six pass, including against a
-   generated capability, not just the five pre-existing tools checked so
-   far.
-2. **Execution lifecycle and evidence model** - once the schema passes
-   those six cases, define
+1. **Capability contract schema** - checklist above complete as a
+   conceptual draft. Not finalized until validated against more tools
+   than the five checked here, and against a real (not hypothetical)
+   generated capability.
+2. **Execution lifecycle and evidence model** - once the schema is
+   actually finalized, define
    required → attempted → dispatched → completed → verified precisely,
    including partial execution, interruptions, recovery, and side-effect
    reconciliation (clarification area 3 above). Keep the Evidence Registry
