@@ -29,7 +29,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import type { Caller } from "./auth.js";
-import { ProposalError, RECORD_TYPES, canonicalJson, parseSource } from "./proposal.js";
+import { ProposalError, RECORD_TYPES, SINGLE_VALUED_PREDICATES, canonicalJson, parseSource } from "./proposal.js";
 import { verifySource, type MessageLookup, type SourceVerdict } from "./provenance.js";
 import { IdempotencyConflictError, SourceNotAllowedError } from "./service.js";
 
@@ -265,6 +265,19 @@ async function attemptMerge(
         );
         if (dup.rows[0]) {
           conflicts.push({ relationId: r.id, predicate: r.predicate, reason: `the target already has this active fact (${dup.rows[0].id}); retract one of them first` });
+        } else if (s === tgt.id && r.subject_entity_id === src.id && SINGLE_VALUED_PREDICATES.has(r.predicate)) {
+          // The survivor would end up with two current values of a
+          // single-valued predicate.
+          const other = await client.query<{ id: string }>(
+            "SELECT id FROM memory_relations WHERE subject_entity_id = $1 AND predicate = $2 AND status = 'active' LIMIT 1",
+            [tgt.id, r.predicate],
+          );
+          if (other.rows[0]) {
+            conflicts.push({
+              relationId: r.id, predicate: r.predicate,
+              reason: `${r.predicate} has one current value and the target already has one (${other.rows[0].id}); replace, correct or retract first`,
+            });
+          }
         }
       }
     }
