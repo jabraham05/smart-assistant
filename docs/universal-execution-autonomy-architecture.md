@@ -534,65 +534,116 @@ do next?** A lifecycle that only works while the process stays alive
 isn't sufficient for an autonomy architecture that's meant to work
 proactively, across restarts, not just within one live request.
 
-### The five states
+**The central principle everything below exists to serve: Amy must never
+infer that an operation did not happen merely because she failed to
+record that it happened.** This is more fundamental than any individual
+retry or stopping policy - it's what makes persistent autonomy safe
+across crashes, interruptions, and uncertain external systems. The
+remainder of this section was revised specifically to close the gaps
+where a first pass still let that inference happen implicitly.
+
+### The five states, plus the gap between them
 
 | State | Meaning |
 |---|---|
 | **Required** | A planned operation exists, with its requirement, the contract version it was planned against, and its permission requirements - but nothing has been dispatched yet. |
-| **Attempted** | Amy has prepared an invocation. The capability runtime has not necessarily received it yet - this state can exist entirely locally, with nothing external having happened. |
-| **Dispatched** | The runtime has received the invocation. Its actual outcome may still be unknown - dispatch is not completion. |
-| **Completed** | Execution returned, or otherwise reached a terminal execution result. **This does not establish that the intended outcome occurred** - a `run_command` call reaching exit code 0 is `completed`; whether it achieved what it was run for is a separate, later question. |
-| **Verified** | Evidence has been evaluated against the original requirement. The result is `success`, `failure`, or `unknown` (the three-valued outcome from Capability Contract v1). |
+| **Attempted** | Amy has prepared an invocation. **No dispatch intent necessarily exists yet** - this state can exist entirely locally, with nothing external having happened. |
+| *(durable dispatch intent - see below)* | Amy is about to hand the operation to the capability runtime. This is a real, separately-durable checkpoint, not a label on `Attempted`. |
+| **Dispatched** | The runtime has **acknowledged receipt** of the invocation, by invocation ID. Its actual execution outcome may still be unknown - acknowledgment of receipt is not completion. |
+| **Completed** | The runtime has reported a terminal execution result - success or failure, confirmed, not merely inferred from elapsed time. **This does not establish that the intended outcome occurred.** |
+| **Verified** | Evidence has been evaluated against the original requirement. The result is `success`, `failure`, or `unknown`. |
 
-**`completed` must never be read as `verified`.** This is the same
-distinction Capability Contract v1 draws between execution and goal
-achievement, now given its own place in the lifecycle rather than left
-implicit in the verification-responsibility model alone. A state machine
-that let `completed` stand in for `verified` would quietly reintroduce
-exactly the confusion the contract work was done to prevent.
+**`completed` must never be read as `verified`.** Execution and goal
+achievement are different claims, and the lifecycle keeps them as
+different states.
 
-### Who can transition what
+### The dispatch-persistence gap, closed
 
-- **Required → Attempted**: the planner/controller, when it decides to
-  act on a requirement.
-- **Attempted → Dispatched**: the capability runtime, and only once it has
-  actually received the invocation - never claimed in advance by the
-  component preparing the call.
-- **Dispatched → Completed**: the capability runtime, when execution
-  reaches a terminal result (including a terminal *failure* - a crash or
-  timeout the runtime can observe directly is still a completion, just an
-  unsuccessful one; it's not stuck at `dispatched` forever).
-- **Completed → Verified**: whichever layer owns verification for that
-  operation, per the responsibility split above - self-verified means the
-  capability itself makes this transition; result-verified means the
-  controller does, using its own independently-gathered evidence;
-  deferred means the calling capability/workflow does, using whatever it
-  separately checks.
+A first pass of this lifecycle said "the fact that dispatch happened...
+must be durable before waiting for the result" - true, but it doesn't
+close the most dangerous crash window on its own. Consider: Amy persists
+`Attempted`, sends the invocation, the runtime receives it and starts
+executing, and Amy crashes *before* persisting `Dispatched`. On restart,
+the durable record says `Attempted` - but the operation may already be
+executing, or may even have completed. `Attempted` meaning "nothing
+external has *necessarily* happened" does not mean nothing external
+*did* happen, and a recovery process that reads `Attempted` as "safe to
+start fresh" would violate the central principle above immediately.
 
-No other component transitions state directly. In particular, the
-component that *prepared* an invocation (moved it to `Attempted`) is never
-the same component trusted to decide it reached `Completed` - that
-would let a component mark its own work done without the runtime having
-confirmed receipt at all.
+The fix is a durable **dispatch intent and receipt** distinction, not a
+two-state jump from `Attempted` straight to `Dispatched`:
 
-### What gets persisted, and when
+1. **Before sending anything**, Amy persists an invocation record:
+   unique invocation ID, the operation and its validated arguments (or a
+   securely stored reference/hash of them), the contract version in
+   force, a reference back to the original requirement, an idempotency
+   key where the operation's contract declares one, and a dispatch-intent
+   timestamp. This persisted record *is* the durable dispatch intent -
+   it exists whether or not the send that follows ever reaches the
+   runtime.
+2. Amy sends the invocation, tagged with that invocation ID.
+3. The runtime acknowledges receipt, using that same invocation ID. Only
+   that acknowledgment is what gets persisted as `Dispatched`.
 
-Durability has to bracket the side effect, not just follow it:
+If Amy crashes between steps 1 and 3 - after sending, before recording
+the acknowledgment - recovery reconciles using the invocation ID or
+idempotency key, exactly because that ID was made durable *before* the
+send, not after. It must never assume the operation was never received
+just because the local acknowledgment record is missing. The database
+write and the external send are not one atomic transaction - no attempt
+is made here to pretend otherwise; the architecture accounts for the gap
+explicitly instead of hiding it inside "dispatch happened" as a single
+instantaneous-sounding event.
 
-- Before dispatch: the `Required` record (requirement, contract version,
-  permissions) and the `Attempted` record (what's about to be sent) are
-  both persisted *before* the capability runtime is invoked - not
-  constructed after the fact from whatever happened to survive.
-- After dispatch, before completion: the fact that dispatch happened -
-  specifically including, for any operation with a `stable_idempotency_key`
-  per Capability Contract v1's idempotency model, that key itself - must
-  be durable before waiting for the result. This is exactly what makes
-  the key checkable later; a key generated only in memory and lost in a
-  crash is useless for reconciliation.
-- After completion: the terminal execution result (`Completed`, with
-  whatever the runtime returned) is persisted before verification is
-  attempted - verification can be deferred, retried, or re-run against
-  already-durable completion evidence, without needing to re-dispatch.
+### Timeout is not a terminal failure
+
+A first pass said a timeout the runtime observes is "still a completion,
+just an unsuccessful one." That's wrong in a way that matters: a timeout
+tells Amy she didn't receive a result in the expected window, not that
+the operation stopped. A notification provider can accept a send, delay
+its response, and still deliver - calling that `Completed: failure` and
+moving on would encourage exactly the dangerous behavior this lifecycle
+exists to prevent: repeating an operation that may have already
+succeeded.
+
+| Runtime observation | Meaning |
+|---|---|
+| Terminal success | Runtime confirms execution completed successfully → `Completed`, verification proceeds normally |
+| Terminal failure | Runtime confirms execution failed → `Completed`, but with a failure result, not success |
+| Timeout / lost connection | Execution outcome unknown → stays `Dispatched - outcome unknown`, does **not** transition to `Completed` at all |
+| Runtime crash | Depends on whether the runtime itself can establish what happened on its own restart - if it can, treat as terminal success/failure; if it can't, same as timeout |
+
+A timeout or lost connection leaves the operation in a recoverable,
+unresolved state - `Dispatched` with an `outcome: unknown` annotation,
+not a forced `Completed`. Verification's existing three-valued outcome
+(`success`/`failure`/`unknown`) already has room for this; the fix here
+is making sure the *lifecycle state itself* doesn't force a premature
+`Completed` before genuinely reaching one.
+
+### Reconciliation requires defined evidence, not absence of evidence
+
+The three recovery outcomes (confirmed sent / confirmed not sent /
+genuinely unknown) are right conceptually, but "confirmed not sent"
+needs a stronger bar than "reconciliation finds no evidence." **Absence
+of evidence is not evidence of non-execution** - a provider may have
+accepted a notification without yet indexing it in a delivery-history
+endpoint; a calendar API may be eventually consistent; an operation may
+still be processing. Each outcome needs its evidence defined, not
+inferred from a lookup returning empty:
+
+| Outcome | What counts as evidence |
+|---|---|
+| **Confirmed sent** | Authoritative provider acknowledgment, a successful operation lookup, or independently observable resulting state (the event actually exists on the calendar, the file actually exists on disk) |
+| **Confirmed not sent** | Authoritative rejection, confirmed non-acceptance from the provider, or an idempotency guarantee that makes re-invoking provably safe regardless of what happened before |
+| **Unknown** | Missing, delayed, contradictory, or inconclusive evidence - including a lookup that returned nothing, *unless* that specific provider's own contract explicitly guarantees "not found" means "never happened" |
+
+The controller must never treat an empty lookup result as proof of
+non-execution unless the provider's own contract makes that guarantee
+explicitly. This is also exactly why `idempotency.condition` and
+`idempotency.reconciliation` (Capability Contract v1) need to be
+machine-checkable rather than descriptive labels - "confirmed not sent"
+as a recovery outcome is only as trustworthy as the idempotency
+reconciliation check backing it.
 
 ### Worked example: a crash mid-workflow
 
@@ -601,46 +652,89 @@ notification**, update a project, prepare a briefing. The service
 crashes right after step 3's notification is sent, but before Amy records
 that it completed.
 
-On restart, Amy must not blindly re-send that notification. The durable
-record from the previous subsection matters here specifically: if step 3
-was persisted as `Dispatched` (with its idempotency key, if the
-notification capability has one) before the crash, recovery means
-checking the *actual external state* - did the notification provider
-confirm delivery, independent of whether Amy's own process survived to
-record it - not replaying from the last fully-`Completed` step and
-assuming nothing in between happened.
+On restart, Amy must not blindly re-send that notification. Because step
+3's invocation record (ID, idempotency key if the notification capability
+declares one) was persisted *before* the send - the dispatch-intent fix
+above - recovery can reconcile using that ID even without a recorded
+acknowledgment. Recovery checks the *actual external state*, evaluated
+against the evidence table above, not a bare "did we get an
+acknowledgment":
 
-Three outcomes recovery has to distinguish, not collapse into one:
+1. **Confirmed sent** (meets the confirmed-sent evidence bar) → mark step
+   3 `Completed`/`Verified` after the fact, resume at step 4. Never
+   re-dispatch.
+2. **Confirmed not sent** (meets the confirmed-not-sent evidence bar,
+   not merely an empty lookup) → safe to retry step 3, protected further
+   by the idempotency key if the retry races with a delayed real
+   delivery.
+3. **Genuinely unknown** (evidence doesn't clear either bar) → carried
+   forward as `unknown`, not guessed in either direction - Amy escalates
+   (asks, or flags for review) rather than silently re-sending or
+   silently treating it as done.
 
-1. **Confirmed sent** (reconciliation finds external evidence the
-   notification went out) → mark step 3 `Completed`/`Verified` after the
-   fact, resume at step 4. Never re-dispatch.
-2. **Confirmed not sent** (reconciliation finds no evidence, or an
-   explicit failure from the provider) → safe to retry step 3 - this is
-   exactly the case a `stable_idempotency_key` protects even if the retry
-   races with a delayed real delivery.
-3. **Genuinely unknown** (the notification provider itself can't say,
-   or the check times out) → this is not the same as either of the
-   above, and the lifecycle must carry `unknown` forward rather than
-   guessing - Amy should escalate (ask, or flag for review) rather than
-   either silently re-sending or silently treating it as done.
+### Workflow-level persistence and recovery
 
-The workflow-level state (which of the 5 steps are `Completed`/`Verified`
-versus still `Required`) has to be durable too, independent of any single
-step's own state - otherwise recovery doesn't know it's mid-workflow at
-all, only that one isolated operation was interrupted.
+Individual operation state isn't sufficient on its own - and a workflow
+isn't necessarily a simple five-step sequence. It can have dependencies,
+parallel steps, conditional branches, and nested sub-capabilities. The
+durable workflow record needs to preserve:
 
-### Linking evidence to requirement and contract version
+- Workflow ID and workflow *version* (the workflow definition itself can
+  change over time, same as a capability's contract can).
+- A distinct workflow *execution* ID (one workflow definition can have
+  many separate runs).
+- Step IDs and their dependencies on each other.
+- Each step's operation, and the contract version that step was planned
+  against.
+- Each step's current lifecycle state and verification outcome.
+- Which steps are currently blocked by unresolved dependencies.
+- The overall workflow status.
 
-Every `Verified` record needs to carry, not just its outcome, but what
-requirement it was verified against and which version of the capability's
-contract was in force when it was dispatched. This matters directly for
-case 6 of Capability Contract v1's validation (version mismatches): if
-`calendar_event` bumps from version 1 to version 2 between a step's
-`Attempted` and `Completed` states, the verification step needs to know
-it's judging a version-1 dispatch, not silently apply version 2's
-(possibly different) verification evidence requirements to a call that
-was made under the older contract.
+**A workflow's overall status is not just `Completed` or `Verified`.**
+Three successful steps, one step stuck at `unknown`, and one step not
+yet started is neither a completed workflow nor cleanly a failed one -
+collapsing that into a binary would hide exactly the kind of ambiguity
+this whole lifecycle exists to preserve rather than paper over. Workflow
+orchestration status is its own, separate vocabulary from the five
+per-operation lifecycle states, not a renaming of them:
+
+`running` · `blocked` · `awaiting_reconciliation` · `awaiting_approval` ·
+`failed` · `completed` · `cancelled`
+
+### Evidence provenance, not just outcome
+
+A `Verified` record needs more than "what requirement, what contract
+version" - evidence itself can go stale, and provenance has to be
+traceable even if verification is repeated after a restart:
+
+| Field | Purpose |
+|---|---|
+| `requirement_id` | What outcome was required |
+| `invocation_id` | Which specific execution produced this evidence |
+| `contract_version` | Which execution contract applied |
+| `evidence_source` | Where the evidence came from |
+| `evidence_timestamp` | When it was observed |
+| `verification_owner` | Which layer made the verification decision (self/controller/caller, per the responsibility split) |
+| `verification_outcome` | `success`, `failure`, or `unknown` |
+
+A calendar event existing immediately after creation establishes one
+thing; the same event's existence checked again hours later, during a
+post-crash reconciliation, establishes something related but distinct -
+the `evidence_timestamp` is what lets a later verification pass tell
+those apart instead of treating all evidence as equally fresh.
+
+### Contract versioning has a dispatch boundary
+
+The rule made explicit, not just implied: **before** dispatch, a
+contract-version mismatch between what was planned and what's current
+requires revalidation or safe rejection - never a silent proceed. **After**
+dispatch, the invocation stays pinned to the contract version it was
+actually authorized and executed under; recovery and verification use
+that pinned version, not whatever version is current by the time they
+run, unless an explicit migration/compatibility procedure says otherwise.
+Without this, a contract version changing between planning and execution
+could silently change what an operation *means* without the original
+plan ever having been revisited.
 
 ## Capabilities are composable and creatable
 
