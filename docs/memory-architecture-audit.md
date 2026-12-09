@@ -60,13 +60,25 @@ All of these skip the test user (`is_test_user`).
   filters do the work.
 - **Research queue:** deduplicates by title-word overlap.
 
-### 1.4 Anomalies found (not fixed in this PR)
-- **`memory_entries` is empty**, and so are `documents`, while 7 admin entities
-  exist from 2026-12-01. Either the memory and research DBs were reset after
-  12-01, or admin-user ingest isn't landing. This must be explained **before**
-  WP2's baseline evaluation. Otherwise there is nothing real to compare against.
-  The recent agent-service traffic in the logs is test-user traffic (`req-test-1`),
-  which ingest skips on purpose.
+### 1.4 Anomalies found
+- **Empty memory tables: resolved (2026-12-08). It was a deliberate fresh-start
+  wipe, not a persistence bug.**
+  - The user cleared the tables themselves.
+  - On-disk evidence matches: `memory_entries` and `review_turns` were emptied on
+    2026-11-28, around the commit that gave the iOS app a fixed admin user id.
+    `documents` was emptied on 11-29.
+  - The memory-engine `/ingest` path was verified live with a single probe row,
+    which was then deleted. Its row id (~1791) shows about 1,790 entries were
+    ingested before the wipe.
+  - The `nomic-embed-text` embedding model is installed and responding, and
+    schema columns match the INSERT statements.
+  - The 2026-12-01 disconnect fix (`detached_stream.py`, 10-11) is live.
+  - **One small open check:** an `amy-main` conversation on 2026-12-01 created
+    7 entities after the wipe but left no `memory_entries` or `review_turns`
+    rows. Those files haven't been modified since 11-28. That is expected if
+    those tables were cleared again after 12-01. Otherwise, confirm on the next
+    real (admin) chat that rows appear in both tables. Test-user traffic is
+    skipped on purpose.
 - **The existing `entities` rows are notes, not world entities.** Each one is a
   `fact`/`preference`/`decision` row whose `name` is the first 80 characters of a
   sentence (for example, "User received a job offer from <company>…"). The
@@ -241,14 +253,22 @@ docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U assistant -d research
   `name_key`, which is generated.
 - To roll back, use `postgres/rollback/37-create-memory-relations.down.sql`. It
   drops the relation tables, so dump them first once WP2 starts writing.
+- **Applied live on 2026-12-08** with the user's approval. A full `research` DB
+  dump was taken first and kept outside the repo. Verified:
+  - both tables and the guard trigger exist;
+  - all 7 entities got a `name_key`;
+  - knowledge-engine `/health` and `/entities` still work;
+  - knowledge-engine's exact INSERT statement succeeds, tested inside a
+    transaction that was rolled back.
 
 ## 5. Baseline evaluation (WP0 §1.2): status and plan
 - **Existing harness:** `scripts/benchmark-memory-retrieval.mjs` compares
   memory-engine against Honcho on stored history. Its last result is
   `benchmark-results/memory-retrieval-2026-09-22…`. `scripts/eval-harness.mjs`
   and `regression-suite.mjs` cover chat behavior.
-- **Blocker:** with 0 live `memory_entries`, a baseline run today measures
-  nothing. Resolve anomaly 1.4 first, or seed a fixture corpus.
+- **Constraint:** after the fresh start there is no real history yet, so a
+  baseline run today measures nothing. The baseline has to come from the
+  fixture corpus below. Don't seed synthetic rows into the live tables.
 - **Recommendation for WP2:** a fixture-based eval with a seeded corpus and
   expected answers, covering the plan's ten categories: semantic, exact,
   relationship, temporal, historical, contradiction, entity resolution,
