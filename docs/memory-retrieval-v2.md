@@ -1,10 +1,24 @@
 # Memory retrieval: isolation (live) and v2 (evaluation only) — WP5
 
-Status: **WP5 acceptance NOT met.** User isolation is complete and ready to
-deploy. Retrieval v2 is implemented and benchmarked, but it fails the
-approved acceptance floors (below), so it is not wired into `/search` and
-live retrieval stays on the legacy ranking (now user-scoped). The floors in
-`evaluation/memory-retrieval/v1/thresholds.json` were not changed.
+Status (reviewed 2026-12-09): **isolation approved for merge; WP5 stays
+open.** Retrieval v2 is implemented and benchmarked, but it fails the
+approved acceptance floors (below). It stays benchmark-only: it is not wired
+into `/search`, and live retrieval stays on the legacy ranking (now
+user-scoped). The floors in `evaluation/memory-retrieval/v1/thresholds.json`
+are unchanged.
+
+What comes next, per the review:
+- **Planner interpretation:** the existing Planner judgment emits a bounded
+  structure: entities, relationship concepts and direction, `asOf`/`knownAt`,
+  requested status (proposals only when the question asks about them), and
+  whether memory can answer. Retrieval still enforces ownership, provenance,
+  status, time and relevance. No synonym table built from benchmark
+  questions.
+- **Nomic task prefixes:** a separate experiment on corpus v2, with
+  re-embedding, a new baseline and a review.
+- **Held-out set:** a held-out evaluation set that was not used for tuning
+  is required before final retrieval acceptance. Until then, v2 numbers are
+  development measurements.
 
 ## 1. User isolation (ships with this PR)
 
@@ -36,17 +50,21 @@ candidate, so neither the relevance gate nor the model ever sees it.
 Benchmark: other-user results **0 in raw and gated** retrieval, in every
 mode (baseline: other-user rows in 28% of queries).
 
-### Deploy order
+### Deploy order (fail closed)
 
-1. Migration 40 (both databases). Live has 0 relations and 0 NULL-user
-   memory rows, so there is nothing to backfill or register.
-2. agent-service and skills-mcp (they start sending `userId`).
-3. memory-engine. An old caller without `userId` gets 400, and memory is
-   simply empty for it.
+1. Apply migration 40 to both databases. Live has 0 relations and 0
+   NULL-user memory rows, so there is nothing to backfill or register.
+   memory-engine needs `memory_session_owners`, so this comes first.
+2. Deploy memory-engine with mandatory user scoping. From this point there
+   is no unscoped search. The old callers get 400 and memory is empty for
+   them until step 3. That is intended: an old memory-engine would silently
+   ignore a new caller's `userId`.
+3. Deploy agent-service and skills-mcp, which propagate the user. Keep the
+   gap between steps 2 and 3 short.
 
 The rollback n8n Chat workflow (`9YdYYhVGfsKgj4yz`) calls skills-mcp
-without `userId`, so its `memory_recall` refuses. agent-service is the live
-path.
+without `userId`, so its `memory_recall` refuses. That is expected. There is
+deliberately no unscoped fallback.
 
 ## 2. Retrieval v2 (`memory-engine/src/retrieval/`, evaluation only)
 
