@@ -254,8 +254,21 @@ export async function getMessageById(
   config: Config,
   id: number,
 ): Promise<{ role: string; userId: string | null; sessionId: string; content: string } | null> {
-  const result = await getPool(config).query<{ role: string; user_id: string | null; session_id: string; content: string }>(
-    "SELECT role, user_id, session_id, content FROM memory_entries WHERE id = $1",
+  return messageById(getPool(config), id);
+}
+
+// The message's owner is its user_id or, for a legacy row (user_id NULL),
+// the user its session is registered to (migration 40) - the same rule
+// retrieval uses, so a legacy turn is evidence for exactly the user who
+// can retrieve it, and for nobody if its session is unregistered.
+export async function messageById(
+  db: { query: Pool["query"] },
+  id: number,
+): Promise<{ role: string; userId: string | null; sessionId: string; content: string } | null> {
+  const result = await db.query<{ role: string; user_id: string | null; session_id: string; content: string }>(
+    `SELECT m.role, COALESCE(m.user_id, o.user_id) AS user_id, m.session_id, m.content
+       FROM memory_entries m LEFT JOIN memory_session_owners o ON m.user_id IS NULL AND o.session_id = m.session_id
+      WHERE m.id = $1`,
     [id],
   );
   const row = result.rows[0];

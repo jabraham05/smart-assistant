@@ -19,9 +19,10 @@ import { performance } from "node:perf_hooks";
 import pg from "pg";
 import "../src/pg-types.js";
 import type { Config } from "../src/config.js";
-import { hybridSearchMemory } from "../src/db.js";
+import { hybridSearchMemory, messageById } from "../src/db.js";
 import { loadCorpus, repoRoot, validateCorpus } from "./corpus.js";
 import { loadEmbeddings } from "./embeddings.js";
+import { loadFacts } from "./facts-loader.js";
 import { gateDrift, isRelevantMemory, readProductionGate } from "./gate.js";
 import { RESULT_FORMAT } from "./check.js";
 import { readDenylist } from "./pii.js";
@@ -103,7 +104,25 @@ async function main() {
     }
   }
   await admin.query("ANALYZE memory_entries");
+
+  // 3b. The relation store: every fact through the real write API.
+  const researchAdmin = new pg.Pool({ host: target.host, port: target.port, database: "research", user: target.adminUser, password: target.adminPassword, max: 2 });
+  await assertThrowawayDatabase(researchAdmin, target.sentinel, "research");
+  const rowOfTurn = new Map([...turnOfRow].map(([row, turn]) => [turn, row]));
+  // Any timestamp at or after this was stamped by the load ("now"); every
+  // fixture date is far earlier.
+  const dbNow = (await admin.query<{ now: Date }>("SELECT now()")).rows[0].now;
+  const loadStartedAt = new Date(Math.min(Date.now(), dbNow.getTime()) - 10 * 60_000);
+  const latestFixture = Math.max(...corpus.facts.map((f) => Date.parse(f.recordedAt)), ...corpus.turns.map((t) => Date.parse(t.createdAt)));
+  if (latestFixture >= loadStartedAt.getTime()) throw new Error("a fixture date is not in the past; the timestamp replay can't tell it from a load stamp");
+  const factLoad = await loadFacts(corpus, researchAdmin, (id) => messageById(admin, id), rowOfTurn, loadStartedAt);
+  await researchAdmin.query("ANALYZE memory_relations");
+  await researchAdmin.query("ANALYZE memory_relation_sources");
+  await researchAdmin.end();
   await admin.end();
+  console.log(`facts: ${factLoad.relationOfFact.size} loaded via ${factLoad.proposals} proposals, ${factLoad.skipped.length} skipped, ${factLoad.mismatches.length} status mismatches`);
+  for (const a of factLoad.adjustments) console.log(`  replay adjustment ${a.fact}: ${a.adjustment}`);
+  for (const m of factLoad.mismatches) console.log(`  status mismatch ${m.fact}: fixture ${m.expected}, store ${m.actual}${m.detail ? ` (${m.detail})` : ""}`);
 
   // 4. Retrieval, as the read-only role.
   const readerPool = new pg.Pool({ host: target.host, port: target.port, database: "memory", user: target.readerUser, password: target.readerPassword, max: 1 });
@@ -210,6 +229,13 @@ async function main() {
       embeddingCallsPerRetrieval: 1,
       embeddingCallsNote: "production /search embeds the query once per call; the benchmark substitutes the snapshotted vector",
       unstableQueries: unstable,
+      factLoad: {
+        loaded: factLoad.relationOfFact.size,
+        proposals: factLoad.proposals,
+        skipped: factLoad.skipped,
+        statusMismatches: factLoad.mismatches,
+        replayAdjustments: factLoad.adjustments,
+      },
     },
     summary: {
       ...summarize(scores),
