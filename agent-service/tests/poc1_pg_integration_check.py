@@ -93,6 +93,53 @@ async def main() -> int:
         await fresh_controller.run_to_quiescence(execution_id, definition)
         checks.append(("no re-dispatch on recovery resume", runtimes["calendar_event"].dispatch_count == dispatch_count_before))
 
+        # Workflow and contract versions remain pinned, independently of
+        # each other, exactly as docs/poc1-declarative-workflow-implementation-plan.md
+        # requires - a second definition version must never retroactively
+        # change what an already-created execution/step is pinned to.
+        v2_definition = WorkflowDefinition(workflow_id=test_workflow_id, version="v2", steps=MORNING_BRIEFING_V1.steps)
+        await pool.execute(
+            "INSERT INTO workflow_definitions (workflow_id, version, steps) VALUES ($1, $2, $3)",
+            v2_definition.workflow_id, v2_definition.version, "[]",
+        )
+        checks.append(("execution stays pinned to its own definition_version after a v2 definition exists",
+                       (await repo.get_execution(execution_id)).definition_version == "v1"))
+        checks.append(("step stays pinned to its own contract_version after a v2 definition exists",
+                       (await repo.get_step(execution_id, "calendar")).contract_version == "v1"))
+
+        # Transaction behavior: a write that fails partway through a
+        # transaction must not leave partial state behind - test this
+        # directly against the schema rather than through the repository,
+        # since the repository itself doesn't currently wrap multi-
+        # statement sequences in an explicit transaction (each repository
+        # method is one statement). This confirms the SCHEMA's own
+        # constraints enforce atomicity, not merely that the repository's
+        # Python-level logic behaves as expected.
+        rollback_workflow_id = f"{test_workflow_id}_rollback"
+        try:
+            async with pool.acquire() as conn:
+                async with conn.transaction():
+                    await conn.execute(
+                        "INSERT INTO workflow_definitions (workflow_id, version, steps) VALUES ($1, $2, $3)",
+                        rollback_workflow_id, "v1", "[]",
+                    )
+                    # Force a failure partway through - FK violation (step
+                    # referencing a nonexistent execution) inside the same
+                    # transaction as the definition insert above.
+                    await conn.execute(
+                        "INSERT INTO workflow_steps (execution_id, step_id, capability_id, operation_id, contract_version) "
+                        "VALUES ($1, 'bad', 'x', 'y', 'v1')",
+                        uuid.uuid4(),  # a fresh execution_id that was never created - FK violation
+                    )
+        except asyncpg.PostgresError:
+            pass
+        rollback_def_count = await pool.fetchval(
+            "SELECT count(*) FROM workflow_definitions WHERE workflow_id = $1", rollback_workflow_id
+        )
+        checks.append(("a failed multi-statement transaction leaves no partial state (definition insert rolled back too)",
+                       rollback_def_count == 0))
+        await pool.execute("DELETE FROM workflow_definitions WHERE workflow_id = $1", rollback_workflow_id)
+
         requirement_id = f"{test_workflow_id}/artifact"
         gap1 = await repo.upsert_gap(
             requirement_id, expected_information="x", resolution_condition="y",
@@ -107,6 +154,25 @@ async def main() -> int:
 
         row_count = await pool.fetchval("SELECT count(*) FROM gap_records WHERE requirement_id = $1", requirement_id)
         checks.append(("exactly one gap_records row at the database level", row_count == 1))
+
+        # Database state survives closing and reopening the connection
+        # pool entirely - the closest this script can get to simulating an
+        # actual process restart without a second process.
+        await pool.close()
+        pool = await asyncpg.create_pool(
+            host=os.environ.get("POSTGRES_HOST", "postgres"),
+            port=int(os.environ.get("POSTGRES_PORT", "5432")),
+            database=os.environ.get("EVENTS_DB_NAME", "events"),
+            user=os.environ.get("POSTGRES_USER", "assistant"),
+            password=os.environ["POSTGRES_PASSWORD"],
+        )
+        reopened_repo = AsyncpgWorkflowRepository(pool)
+        post_reopen_execution = await reopened_repo.get_execution(execution_id)
+        checks.append(("execution status survives a closed and reopened connection pool",
+                       post_reopen_execution.status == WorkflowStatus.COMPLETED))
+        post_reopen_gap = await reopened_repo.get_gap(requirement_id)
+        checks.append(("gap record survives a closed and reopened connection pool",
+                       post_reopen_gap is not None and post_reopen_gap.gap_id == gap1.gap_id))
     finally:
         await pool.execute("DELETE FROM gap_records WHERE requirement_id LIKE $1", f"{test_workflow_id}%")
         await pool.execute(

@@ -53,6 +53,28 @@ class VerificationOutcome(str, Enum):
     UNKNOWN = "unknown"
 
 
+class DispatchPolicy(str, Enum):
+    """What's safe to do when a dispatch's outcome is ambiguous (status()
+    returns None after a send may already have happened), per operation
+    class - never a controller-wide default, since the right answer
+    genuinely differs by what the operation itself and its runtime can
+    guarantee."""
+
+    # Repeating a read has no duplication risk - safe to resend under the
+    # operation's own contract regardless of runtime dedup support.
+    READ_ONLY_REPEAT_SAFE = "read_only_repeat_safe"
+    # The runtime (or a ledger wrapping it) can answer status(invocation_id)
+    # authoritatively - safe to resend, since a duplicate send is caught.
+    SIDE_EFFECTING_RUNTIME_DEDUP = "side_effecting_runtime_dedup"
+    # No runtime dedup and no reconciliation path - must never be resent
+    # once a send may have happened; stays unknown until a human or a
+    # separate reconciliation mechanism resolves it.
+    SIDE_EFFECTING_NO_DEDUP = "side_effecting_no_dedup"
+    # No runtime dedup, but a downstream system can be queried for the
+    # operation's actual outcome independently (e.g. an external task ID).
+    SIDE_EFFECTING_EXTERNAL_RECONCILIATION = "side_effecting_external_reconciliation"
+
+
 # --- Declarative workflow definition -----------------------------------
 
 
@@ -64,6 +86,9 @@ class StepDefinition:
     contract_version: str = "v1"
     depends_on: tuple[str, ...] = ()
     args: dict[str, Any] = field(default_factory=dict)
+    # Defaults conservatively - a step must opt INTO a weaker guarantee by
+    # declaring it, never fall into one by omission.
+    dispatch_policy: DispatchPolicy = DispatchPolicy.SIDE_EFFECTING_NO_DEDUP
 
 
 @dataclass(frozen=True)
@@ -86,6 +111,12 @@ class StepRecord:
     state: LifecycleState = LifecycleState.REQUIRED
     invocation_id: str | None = None
     external_task_id: str | None = None
+    # Durable - set True the moment dispatch() is actually called, BEFORE
+    # the call, so a crash during the call still leaves this persisted.
+    # This is what lets the controller tell "never sent" apart from
+    # "sent, outcome unknown" on recovery, independent of whether the
+    # runtime itself can answer that question.
+    send_attempted: bool = False
     verification_outcome: VerificationOutcome | None = None
     result: Any = None
     error: str | None = None
@@ -341,11 +372,51 @@ class WorkflowController:
             # but checking status() first avoids even attempting a redundant
             # send when the runtime already has an answer.
             existing = await runtime.status(step.invocation_id)
-            result = existing if existing is not None else await runtime.dispatch(
-                step.invocation_id, step_def.operation_id, step_def.args
-            )
+
+            if existing is None and step.send_attempted and step_def.dispatch_policy in (
+                DispatchPolicy.SIDE_EFFECTING_NO_DEDUP,
+            ):
+                # A send may already have happened (send_attempted was
+                # persisted before the previous attempt's dispatch() call),
+                # the runtime can't tell us either way (status() came back
+                # None), and this operation's own policy provides no dedup
+                # or external reconciliation path. Per the system-wide
+                # contract that a controller can only guarantee safe
+                # recovery to the extent the runtime provides durable
+                # evidence of what happened: this must NOT be resent. It
+                # stays ambiguous - DISPATCH_INTENT, outcome unknown -
+                # rather than risk a duplicate side effect.
+                step.verification_outcome = VerificationOutcome.UNKNOWN
+                step.error = (
+                    f"ambiguous dispatch for {step_def.capability_id}.{step_def.operation_id}: send may have "
+                    "already happened, runtime provides no dedup/reconciliation for this operation's policy "
+                    f"({step_def.dispatch_policy.value}) - not resending"
+                )
+                await self._repo.save_step(step)
+                return
+
+            if existing is not None:
+                result = existing
+            else:
+                step.send_attempted = True
+                await self._repo.save_step(step)  # durable BEFORE the call, not after
+                result = await runtime.dispatch(step.invocation_id, step_def.operation_id, step_def.args)
+
             step.external_task_id = result.external_task_id or step.external_task_id
-            step.state = LifecycleState.DISPATCHED
+            if result.outcome in (VerificationOutcome.SUCCESS, VerificationOutcome.FAILURE):
+                # Trust a terminal outcome returned directly by dispatch()
+                # (or found via status() above) immediately - a runtime
+                # with no status()-by-ID support at all (the real
+                # skills-mcp shape) would otherwise never let this step
+                # leave Dispatched, since there would be nothing further
+                # to poll. The DISPATCHED state below is for operations
+                # that are genuinely still pending after dispatch returns
+                # (the async-pipeline case), not a mandatory extra round
+                # trip for every operation.
+                step.result = result.payload
+                step.state = LifecycleState.COMPLETED
+            else:
+                step.state = LifecycleState.DISPATCHED
             await self._repo.save_step(step)
 
         if step.state == LifecycleState.DISPATCHED:

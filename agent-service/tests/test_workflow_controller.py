@@ -10,6 +10,7 @@ from __future__ import annotations
 import pytest
 
 from src.workflow_controller import (
+    DispatchPolicy,
     InMemoryWorkflowRepository,
     LifecycleState,
     RuntimeResult,
@@ -395,3 +396,106 @@ async def test_a_version_bump_does_not_touch_an_existing_version_contract_pinnin
     assert (await repo.get_step(exec_v1.execution_id, "calendar")).contract_version == v1_calendar_contract
     assert (await repo.get_execution(exec_v1.execution_id)).definition_version == "v1"
     assert (await repo.get_execution(exec_v2.execution_id)).definition_version == "v2"
+
+
+# --- Dispatch policy: ambiguous outcome must never be resent when the ----
+# operation's own policy provides no dedup or reconciliation path
+
+
+async def test_ambiguous_dispatch_with_no_dedup_policy_is_never_resent():
+    """Simulates exactly the real skills-mcp gap documented in the plan:
+    a runtime whose status() always returns None (no invocation-ID
+    tracking at all) for an operation declared SIDE_EFFECTING_NO_DEDUP.
+    A send_attempted=True left over from a prior attempt must leave the
+    step ambiguous on the next pass, never cause a second dispatch()."""
+
+    class _NoStatusRuntime:
+        """A real-shaped stand-in for the current skills-mcp runtime: it
+        can execute dispatch(), but status() has nothing to look up and
+        always returns None."""
+
+        def __init__(self):
+            self.dispatch_count = 0
+
+        async def dispatch(self, invocation_id, operation_id, args):
+            self.dispatch_count += 1
+            return RuntimeResult(outcome=VerificationOutcome.SUCCESS, payload="submitted")
+
+        async def status(self, invocation_id):
+            return None
+
+    repo = InMemoryWorkflowRepository()
+    runtime = _NoStatusRuntime()
+    controller = WorkflowController(repo, {"growth_research_request": runtime})
+    definition = WorkflowDefinition(
+        workflow_id="x",
+        version="v1",
+        steps=(
+            StepDefinition(
+                step_id="submit",
+                capability_id="growth_research_request",
+                operation_id="submit",
+                dispatch_policy=DispatchPolicy.SIDE_EFFECTING_NO_DEDUP,
+            ),
+        ),
+    )
+    execution_id = await controller.start(definition)
+
+    # Manually simulate: a prior attempt reached DISPATCH_INTENT, called
+    # dispatch() (send_attempted persisted True), then the process crashed
+    # before the DISPATCHED transition was ever recorded.
+    step = await repo.get_step(execution_id, "submit")
+    step.invocation_id = "fixed-id"
+    step.state = LifecycleState.DISPATCH_INTENT
+    step.send_attempted = True
+    await repo.save_step(step)
+
+    await controller.run_to_quiescence(execution_id, definition)
+
+    assert runtime.dispatch_count == 0  # never resent
+    recovered = await repo.get_step(execution_id, "submit")
+    assert recovered.state == LifecycleState.DISPATCH_INTENT  # stays ambiguous, not forced to any terminal state
+    assert recovered.verification_outcome == VerificationOutcome.UNKNOWN
+    assert "not resending" in recovered.error
+
+    execution = await repo.get_execution(execution_id)
+    assert execution.status == WorkflowStatus.AWAITING_RECONCILIATION
+
+
+async def test_a_fresh_step_with_no_dedup_policy_still_dispatches_once():
+    """The no-dedup policy only blocks a RESEND after send_attempted was
+    already True - it must not prevent the very first legitimate attempt."""
+
+    class _NoStatusRuntime:
+        def __init__(self):
+            self.dispatch_count = 0
+
+        async def dispatch(self, invocation_id, operation_id, args):
+            self.dispatch_count += 1
+            return RuntimeResult(outcome=VerificationOutcome.SUCCESS, payload="submitted")
+
+        async def status(self, invocation_id):
+            return None
+
+    repo = InMemoryWorkflowRepository()
+    runtime = _NoStatusRuntime()
+    controller = WorkflowController(repo, {"growth_research_request": runtime})
+    definition = WorkflowDefinition(
+        workflow_id="x",
+        version="v1",
+        steps=(
+            StepDefinition(
+                step_id="submit",
+                capability_id="growth_research_request",
+                operation_id="submit",
+                dispatch_policy=DispatchPolicy.SIDE_EFFECTING_NO_DEDUP,
+            ),
+        ),
+    )
+    execution_id = await controller.start(definition)
+    await controller.run_to_quiescence(execution_id, definition)
+
+    assert runtime.dispatch_count == 1
+    step = await repo.get_step(execution_id, "submit")
+    assert step.state == LifecycleState.VERIFIED
+    assert step.send_attempted is True

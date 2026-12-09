@@ -364,17 +364,46 @@ read has no duplication risk - but it is not something this plan should
 claim is handled when it isn't. **This is an open integration gap, not a
 limitation worked around by assuming a resend is safe.**
 
-**2. `growth_research_request`'s submission step has the same gap, even
-though its downstream status check does not.** Once accepted,
-`growth_research_request` returns a real `opportunityId` - a genuine,
-durable handle for reconciling the *asynchronous research pipeline's*
-status afterward, which is what this plan's `external_task_id` field and
-acceptance test 4d rely on. But the *submission call itself* has no
-dispatch-level deduplication at the skills-mcp layer - a resend of
-`growth_research_request` after a lost acknowledgment would submit a
-second, distinct research request unless agent-service's own
-`/growth/research-requests` endpoint separately deduplicates by content,
-which has not been confirmed in this phase and should not be assumed.
+**1a. Closed at the controller level, pending runtime wiring.**
+`workflow_controller.py` now declares a `DispatchPolicy` per step
+(`read_only_repeat_safe` / `side_effecting_runtime_dedup` /
+`side_effecting_no_dedup` / `side_effecting_external_reconciliation`,
+defaulting conservatively to `side_effecting_no_dedup` - a step must opt
+into a weaker guarantee, never fall into one by omission) and a durable
+`send_attempted` flag on each step record, set True *before* `dispatch()`
+is called, not after. On recovery, if `status()` comes back `None` and
+`send_attempted` is already `True` for a `side_effecting_no_dedup` step,
+the controller now refuses to resend - it leaves the step at
+`DISPATCH_INTENT` with `verification_outcome = UNKNOWN` and an explicit
+error, rather than guessing either way. This directly enforces the
+operation-class table (read-only is always safe to retry; side-effecting
+with no dedup/reconciliation path must never be blindly resent). The
+three morning-briefing steps are declared `read_only_repeat_safe`.
+
+**2. `growth_research_request`'s submission step had the same gap, even
+though its downstream status check does not - now addressed by a durable
+invocation ledger at the runtime boundary, per the recommended design.**
+`src/invocation_ledger.py` adds `InvocationLedger` (claim/record_dispatched/
+record_completed/get - `InMemoryInvocationLedger` for tests,
+`AsyncpgInvocationLedger` against
+`postgres/init/38-create-invocation-ledger.sql` for real use) and
+`LedgeredCapabilityRuntime`, a `CapabilityRuntime` wrapper that claims an
+invocation ID atomically (`INSERT ... ON CONFLICT DO NOTHING`) before
+ever making the real one-shot call, then records its result durably -
+giving a stateless transport durable idempotency without skills-mcp
+itself needing to change. `claim()`'s atomicity is unit-tested against
+`InMemoryInvocationLedger` (same contract as the real asyncpg version):
+a second `dispatch()` for the same `invocation_id` never calls the
+wrapped function again, and a claimed-but-not-yet-completed row (the
+crash-after-claim case) reports `UNKNOWN`, never a guessed success or
+failure. `workflow_definitions.py`'s `submit` step is now declared
+`side_effecting_runtime_dedup` **on the explicit condition that it is
+wired to a `LedgeredCapabilityRuntime`** - if it is ever connected to a
+plain, unwrapped HTTP call instead, that declaration must revert to
+`side_effecting_no_dedup`. Whether `agent-service`'s own
+`/growth/research-requests` endpoint *also* deduplicates by content
+server-side remains unconfirmed and is no longer load-bearing: the ledger
+is what the controller now actually depends on.
 
 **3. Live database integration is schema-verified but not yet
 execution-verified against the real database from within this session.**
@@ -385,10 +414,18 @@ implementing the exact same `WorkflowRepository` interface the controller
 already uses against fakes) was written and is consistent with that
 schema. A standalone integration check
 (`agent-service/tests/poc1_pg_integration_check.py`) exists to run this
-scenario against the real database end-to-end (persist a run, simulate a
-process restart with a fresh repository instance, confirm no
-re-dispatch, confirm gap-upsert semantics at the database level, clean up
-its own rows) - but this session's own permission boundary correctly
+scenario against the real database end-to-end: persist a run; simulate a
+process restart with a fresh repository instance and confirm no
+re-dispatch; confirm an execution's `definition_version` and a step's
+`contract_version` both stay pinned even after a second, later
+definition version is inserted; confirm gap-upsert semantics at the
+database level; confirm a failed multi-statement transaction (a forced FK
+violation partway through) leaves no partial state behind, checked
+directly against the schema rather than through the repository; and
+confirm execution/gap state survives closing and reopening the
+connection pool entirely, the closest approximation to a real process
+restart available without a second process - but this session's own
+permission boundary correctly
 declined both routes available to actually run it: reading the real
 postgres password out of the live `.env`, and executing code inside the
 live, running `assistant-agent-service-1` production container. Running
