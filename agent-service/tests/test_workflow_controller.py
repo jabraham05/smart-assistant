@@ -91,16 +91,16 @@ async def test_permission_revoked_after_preflight_is_caught_at_dispatch_time():
     revoked = {"weather_get"}
     controller = WorkflowController(repo, runtimes, is_authorized=lambda cap, op: cap not in revoked)
 
-    execution_id = controller.start(MORNING_BRIEFING_V1)
+    execution_id = await controller.start(MORNING_BRIEFING_V1)
     await controller.run_to_quiescence(execution_id, MORNING_BRIEFING_V1)
 
-    weather_step = repo.get_step(execution_id, "weather")
+    weather_step = await repo.get_step(execution_id, "weather")
     assert weather_step.state == LifecycleState.COMPLETED
     assert weather_step.verification_outcome == VerificationOutcome.UNKNOWN
     assert "permission revoked" in weather_step.error
     assert runtimes["weather_get"].dispatch_count == 0  # never actually sent
 
-    calendar_step = repo.get_step(execution_id, "calendar")
+    calendar_step = await repo.get_step(execution_id, "calendar")
     assert calendar_step.state == LifecycleState.VERIFIED  # unaffected by the other step's revocation
 
 
@@ -117,12 +117,12 @@ async def test_independent_steps_run_without_serialization_and_survive_a_sibling
     }
     controller = WorkflowController(repo, runtimes)
 
-    execution_id = controller.start(MORNING_BRIEFING_V1)
+    execution_id = await controller.start(MORNING_BRIEFING_V1)
     await controller.run_to_quiescence(execution_id, MORNING_BRIEFING_V1)
 
-    calendar_step = repo.get_step(execution_id, "calendar")
-    tasks_step = repo.get_step(execution_id, "tasks")
-    weather_step = repo.get_step(execution_id, "weather")
+    calendar_step = await repo.get_step(execution_id, "calendar")
+    tasks_step = await repo.get_step(execution_id, "tasks")
+    weather_step = await repo.get_step(execution_id, "weather")
 
     # The failing step's own record is terminal and unknown...
     assert weather_step.verification_outcome == VerificationOutcome.UNKNOWN
@@ -133,7 +133,7 @@ async def test_independent_steps_run_without_serialization_and_survive_a_sibling
     assert tasks_step.result == "2 tasks"
 
     # Aggregate status reflects partial completion, not a blanket pass/fail.
-    execution = repo.get_execution(execution_id)
+    execution = await repo.get_execution(execution_id)
     assert execution.status == WorkflowStatus.AWAITING_RECONCILIATION
 
 
@@ -147,13 +147,13 @@ async def test_dependent_step_never_dispatches_before_its_dependency():
         repo, {"growth_research_request": submit_runtime, "research_task_status": status_runtime}
     )
 
-    execution_id = controller.start(DEEP_RESEARCH_V1)
+    execution_id = await controller.start(DEEP_RESEARCH_V1)
     await controller.run_to_quiescence(execution_id, DEEP_RESEARCH_V1)
 
     assert submit_runtime.dispatch_count == 1
     # status never even attempted dispatch before submit completed - but
     # since submit succeeds in one pass here, status should have started.
-    status_step = repo.get_step(execution_id, "status")
+    status_step = await repo.get_step(execution_id, "status")
     assert status_step.state in (LifecycleState.DISPATCH_INTENT, LifecycleState.DISPATCHED)
 
 
@@ -167,21 +167,21 @@ async def test_4a_crash_before_send_is_safe_to_dispatch_on_recovery():
     single_step_def = WorkflowDefinition(
         workflow_id="x", version="v1", steps=(StepDefinition(step_id="s", capability_id="calendar_event", operation_id="list"),)
     )
-    execution_id = controller.start(single_step_def)
+    execution_id = await controller.start(single_step_def)
 
     # Manually advance only as far as dispatch-intent (simulating a crash
     # after that record persisted, before any send was attempted).
-    step = repo.get_step(execution_id, "s")
+    step = await repo.get_step(execution_id, "s")
     step.invocation_id = "fixed-invocation-id"
     step.state = LifecycleState.DISPATCH_INTENT
-    repo.save_step(step)
+    await repo.save_step(step)
     assert runtime.dispatch_count == 0  # nothing was ever sent
 
     # "Restart": run_to_quiescence again against the same (surviving) repo.
     await controller.run_to_quiescence(execution_id, single_step_def)
 
     assert runtime.dispatch_count == 1
-    assert repo.get_step(execution_id, "s").state == LifecycleState.VERIFIED
+    assert (await repo.get_step(execution_id, "s")).state == LifecycleState.VERIFIED
 
 
 async def test_4b_crash_after_runtime_acceptance_before_ack_never_double_executes():
@@ -195,12 +195,12 @@ async def test_4b_crash_after_runtime_acceptance_before_ack_never_double_execute
     single_step_def = WorkflowDefinition(
         workflow_id="x", version="v1", steps=(StepDefinition(step_id="s", capability_id="calendar_event", operation_id="list"),)
     )
-    execution_id = controller.start(single_step_def)
+    execution_id = await controller.start(single_step_def)
 
-    step = repo.get_step(execution_id, "s")
+    step = await repo.get_step(execution_id, "s")
     step.invocation_id = "fixed-invocation-id"
     step.state = LifecycleState.DISPATCH_INTENT
-    repo.save_step(step)
+    await repo.save_step(step)
 
     # Simulate the runtime having already accepted the invocation directly
     # (as if the real send happened, then the process died before the
@@ -210,8 +210,8 @@ async def test_4b_crash_after_runtime_acceptance_before_ack_never_double_execute
     await controller.run_to_quiescence(execution_id, single_step_def)
 
     assert runtime.dispatch_count == 0  # recovery never called dispatch() again
-    assert repo.get_step(execution_id, "s").result == "only-once"
-    assert repo.get_step(execution_id, "s").state == LifecycleState.VERIFIED
+    assert (await repo.get_step(execution_id, "s")).result == "only-once"
+    assert (await repo.get_step(execution_id, "s")).state == LifecycleState.VERIFIED
 
 
 async def test_4c_crash_after_completed_resumes_remaining_steps_without_redispatch():
@@ -222,23 +222,23 @@ async def test_4c_crash_after_completed_resumes_remaining_steps_without_redispat
         "task_context_manage": _FakeRuntime(_success(payload="tasks")),
     }
     controller = WorkflowController(repo, runtimes)
-    execution_id = controller.start(MORNING_BRIEFING_V1)
+    execution_id = await controller.start(MORNING_BRIEFING_V1)
 
     # Drive only the calendar step to Completed, as if the process then died.
-    calendar_step = repo.get_step(execution_id, "calendar")
+    calendar_step = await repo.get_step(execution_id, "calendar")
     calendar_step.invocation_id = "cal-inv"
     calendar_step.state = LifecycleState.DISPATCH_INTENT
-    repo.save_step(calendar_step)
+    await repo.save_step(calendar_step)
     await controller._advance_step(execution_id, MORNING_BRIEFING_V1.steps[0])
-    assert repo.get_step(execution_id, "calendar").state in (LifecycleState.COMPLETED, LifecycleState.VERIFIED)
+    assert (await repo.get_step(execution_id, "calendar")).state in (LifecycleState.COMPLETED, LifecycleState.VERIFIED)
     calendar_dispatch_count = runtimes["calendar_event"].dispatch_count
 
     # "Restart": resume the whole workflow.
     await controller.run_to_quiescence(execution_id, MORNING_BRIEFING_V1)
 
     assert runtimes["calendar_event"].dispatch_count == calendar_dispatch_count  # not re-dispatched
-    assert repo.get_step(execution_id, "weather").state == LifecycleState.VERIFIED
-    assert repo.get_step(execution_id, "tasks").state == LifecycleState.VERIFIED
+    assert (await repo.get_step(execution_id, "weather")).state == LifecycleState.VERIFIED
+    assert (await repo.get_step(execution_id, "tasks")).state == LifecycleState.VERIFIED
 
 
 async def test_4d_crash_during_async_research_preserves_external_task_mapping():
@@ -250,15 +250,15 @@ async def test_4d_crash_during_async_research_preserves_external_task_mapping():
     controller = WorkflowController(
         repo, {"growth_research_request": submit_runtime, "research_task_status": status_runtime}
     )
-    execution_id = controller.start(DEEP_RESEARCH_V1)
+    execution_id = await controller.start(DEEP_RESEARCH_V1)
     await controller.run_to_quiescence(execution_id, DEEP_RESEARCH_V1)
 
-    submit_step = repo.get_step(execution_id, "submit")
+    submit_step = await repo.get_step(execution_id, "submit")
     assert submit_step.external_task_id == "opp-42"
-    status_step = repo.get_step(execution_id, "status")
+    status_step = await repo.get_step(execution_id, "status")
     assert status_step.state == LifecycleState.DISPATCHED  # still waiting - unknown, not forced Completed
 
-    execution = repo.get_execution(execution_id)
+    execution = await repo.get_execution(execution_id)
     assert execution.status == WorkflowStatus.AWAITING_RECONCILIATION
 
     # "Restart": the external_task_id mapping survives, so recovery resumes
@@ -266,7 +266,7 @@ async def test_4d_crash_during_async_research_preserves_external_task_mapping():
     assert submit_runtime.dispatch_count == 1
     await controller.run_to_quiescence(execution_id, DEEP_RESEARCH_V1)
     assert submit_runtime.dispatch_count == 1  # never resubmitted
-    assert repo.get_step(execution_id, "submit").external_task_id == "opp-42"
+    assert (await repo.get_step(execution_id, "submit")).external_task_id == "opp-42"
 
 
 # --- Acceptance test 5: freshness relative to the workflow's own ---------
@@ -281,13 +281,13 @@ async def test_a_failed_step_produces_a_specific_unresolved_gap_not_a_blanket_su
         "task_context_manage": _FakeRuntime(_success()),
     }
     controller = WorkflowController(repo, runtimes)
-    execution_id = controller.start(MORNING_BRIEFING_V1)
+    execution_id = await controller.start(MORNING_BRIEFING_V1)
     await controller.run_to_quiescence(execution_id, MORNING_BRIEFING_V1)
 
-    weather_step = repo.get_step(execution_id, "weather")
+    weather_step = await repo.get_step(execution_id, "weather")
     assert weather_step.verification_outcome == VerificationOutcome.FAILURE
-    assert repo.get_step(execution_id, "calendar").verification_outcome == VerificationOutcome.SUCCESS
-    assert repo.get_step(execution_id, "tasks").verification_outcome == VerificationOutcome.SUCCESS
+    assert (await repo.get_step(execution_id, "calendar")).verification_outcome == VerificationOutcome.SUCCESS
+    assert (await repo.get_step(execution_id, "tasks")).verification_outcome == VerificationOutcome.SUCCESS
 
 
 # --- Acceptance test 6: terminal condition verifies the deliverable, ----
@@ -321,15 +321,15 @@ async def test_pipeline_reporting_done_with_no_artifact_leaves_the_workflow_unre
     controller = WorkflowController(
         repo, {"growth_research_request": submit_runtime, "research_task_status": status_runtime}
     )
-    execution_id = controller.start(DEEP_RESEARCH_V1)
+    execution_id = await controller.start(DEEP_RESEARCH_V1)
     await controller.run_to_quiescence(execution_id, DEEP_RESEARCH_V1)
 
-    status_step = repo.get_step(execution_id, "status")
+    status_step = await repo.get_step(execution_id, "status")
     assert status_step.state == LifecycleState.DISPATCHED  # never forced to Completed
-    execution = repo.get_execution(execution_id)
+    execution = await repo.get_execution(execution_id)
     assert execution.status == WorkflowStatus.AWAITING_RECONCILIATION
 
-    gap = controller.record_gap(
+    gap = await controller.record_gap(
         "deep_research/" + execution_id,
         expected_information="a retrievable knowledge document linked to the submitted topic",
         resolution_condition="pipeline_done AND artifact is retrievable AND artifact.linked_request == opp-7",
@@ -340,7 +340,7 @@ async def test_pipeline_reporting_done_with_no_artifact_leaves_the_workflow_unre
 
     # A second check against the same unresolved requirement updates the
     # existing gap rather than creating a duplicate.
-    gap_again = controller.record_gap(
+    gap_again = await controller.record_gap(
         "deep_research/" + execution_id,
         expected_information="a retrievable knowledge document linked to the submitted topic",
         resolution_condition="pipeline_done AND artifact is retrievable AND artifact.linked_request == opp-7",
@@ -363,35 +363,35 @@ async def test_the_same_workflow_definition_runs_independently_across_two_execut
     }
     controller = WorkflowController(repo, runtimes)
 
-    exec_a = controller.start(MORNING_BRIEFING_V1)
+    exec_a = await controller.start(MORNING_BRIEFING_V1)
     await controller.run_to_quiescence(exec_a, MORNING_BRIEFING_V1)
-    assert repo.get_execution(exec_a).status == WorkflowStatus.COMPLETED
+    assert (await repo.get_execution(exec_a)).status == WorkflowStatus.COMPLETED
 
-    exec_b = controller.start(MORNING_BRIEFING_V1)
+    exec_b = await controller.start(MORNING_BRIEFING_V1)
     assert exec_b != exec_a  # execution ID is distinct from the definition and from any other run
     await controller.run_to_quiescence(exec_b, MORNING_BRIEFING_V1)
-    assert repo.get_execution(exec_b).status == WorkflowStatus.COMPLETED
-    assert repo.get_step(exec_a, "calendar").result == repo.get_step(exec_b, "calendar").result  # same definition, same (fake) data
+    assert (await repo.get_execution(exec_b)).status == WorkflowStatus.COMPLETED
+    assert (await repo.get_step(exec_a, "calendar")).result == (await repo.get_step(exec_b, "calendar")).result  # same definition, same (fake) data
 
 
-def test_a_version_bump_does_not_touch_an_existing_version_contract_pinning():
+async def test_a_version_bump_does_not_touch_an_existing_version_contract_pinning():
     v2 = WorkflowDefinition(
         workflow_id="morning_briefing",
         version="v2",
         steps=MORNING_BRIEFING_V1.steps + (StepDefinition(step_id="extra", capability_id="task_context_manage", operation_id="list"),),
     )
     repo = InMemoryWorkflowRepository()
-    exec_v1 = repo.create_execution(MORNING_BRIEFING_V1.workflow_id, MORNING_BRIEFING_V1.version)
+    exec_v1 = await repo.create_execution(MORNING_BRIEFING_V1.workflow_id, MORNING_BRIEFING_V1.version)
     for s in MORNING_BRIEFING_V1.steps:
-        repo.init_step(exec_v1.execution_id, s)
-    v1_calendar_contract = repo.get_step(exec_v1.execution_id, "calendar").contract_version
+        await repo.init_step(exec_v1.execution_id, s)
+    v1_calendar_contract = (await repo.get_step(exec_v1.execution_id, "calendar")).contract_version
 
-    exec_v2 = repo.create_execution(v2.workflow_id, v2.version)
+    exec_v2 = await repo.create_execution(v2.workflow_id, v2.version)
     for s in v2.steps:
-        repo.init_step(exec_v2.execution_id, s)
+        await repo.init_step(exec_v2.execution_id, s)
 
     # The v1 execution's already-pinned step contract version is untouched
     # by v2's definition existing.
-    assert repo.get_step(exec_v1.execution_id, "calendar").contract_version == v1_calendar_contract
-    assert repo.get_execution(exec_v1.execution_id).definition_version == "v1"
-    assert repo.get_execution(exec_v2.execution_id).definition_version == "v2"
+    assert (await repo.get_step(exec_v1.execution_id, "calendar")).contract_version == v1_calendar_contract
+    assert (await repo.get_execution(exec_v1.execution_id)).definition_version == "v1"
+    assert (await repo.get_execution(exec_v2.execution_id)).definition_version == "v2"

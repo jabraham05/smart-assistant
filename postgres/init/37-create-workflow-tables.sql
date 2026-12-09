@@ -1,6 +1,6 @@
 -- Only runs against a fresh, empty postgres-data volume (docker-entrypoint-initdb.d
 -- behavior). This volume already exists, so apply it manually instead:
---   docker compose exec -i postgres psql -U assistant -d events < postgres/init/36-create-workflow-tables.sql
+--   docker compose exec -i postgres psql -U assistant -d events < postgres/init/37-create-workflow-tables.sql
 \connect events
 
 -- POC 1 (declarative workflow), per docs/poc1-declarative-workflow-implementation-plan.md.

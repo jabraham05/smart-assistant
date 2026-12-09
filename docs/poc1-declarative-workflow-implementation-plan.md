@@ -340,6 +340,64 @@ what the capability itself returns.
   of orchestration, recovery, and verification - not throughput, latency
   budgets, or concurrent-workflow load.
 
+## Integration-phase findings (recorded, not silently compensated for)
+
+Per the instruction that if a real backend can't currently guarantee what
+the controller assumes, that gets documented as an integration gap rather
+than papered over with an assumption that a resend is safe:
+
+**1. The real skills-mcp runtime cannot currently honor the runtime
+invocation protocol as specified.** `skills-mcp/src/index.ts` runs
+"stateless mode: a fresh McpServer + transport per request, no session" -
+every tool call (`calendar_event`, `weather_get`, `task_context_manage`,
+`growth_research_request`) is a one-shot request/response with no
+server-side record of invocation IDs, no idempotent-receipt-on-resend
+behavior, and no status-by-invocation-ID lookup endpoint. Concretely:
+`CapabilityRuntime.status()` against a real HTTP-backed implementation of
+these tools has nothing to query - it would have to always return `None`,
+which means the controller's "query before ever resending" step (the
+mechanism behind acceptance test 4's case 4b) cannot actually prevent a
+duplicate side effect for any of these four capabilities today. For the
+three read-only ones (`calendar_event.list`, `weather_get.current`,
+`task_context_manage` read-mode) this is low-consequence - repeating a
+read has no duplication risk - but it is not something this plan should
+claim is handled when it isn't. **This is an open integration gap, not a
+limitation worked around by assuming a resend is safe.**
+
+**2. `growth_research_request`'s submission step has the same gap, even
+though its downstream status check does not.** Once accepted,
+`growth_research_request` returns a real `opportunityId` - a genuine,
+durable handle for reconciling the *asynchronous research pipeline's*
+status afterward, which is what this plan's `external_task_id` field and
+acceptance test 4d rely on. But the *submission call itself* has no
+dispatch-level deduplication at the skills-mcp layer - a resend of
+`growth_research_request` after a lost acknowledgment would submit a
+second, distinct research request unless agent-service's own
+`/growth/research-requests` endpoint separately deduplicates by content,
+which has not been confirmed in this phase and should not be assumed.
+
+**3. Live database integration is schema-verified but not yet
+execution-verified against the real database from within this session.**
+`postgres/init/37-create-workflow-tables.sql` was applied directly to the
+live `events` database and confirmed to create all four tables cleanly.
+`agent-service/src/workflow_repository_pg.py` (an `AsyncpgWorkflowRepository`
+implementing the exact same `WorkflowRepository` interface the controller
+already uses against fakes) was written and is consistent with that
+schema. A standalone integration check
+(`agent-service/tests/poc1_pg_integration_check.py`) exists to run this
+scenario against the real database end-to-end (persist a run, simulate a
+process restart with a fresh repository instance, confirm no
+re-dispatch, confirm gap-upsert semantics at the database level, clean up
+its own rows) - but this session's own permission boundary correctly
+declined both routes available to actually run it: reading the real
+postgres password out of the live `.env`, and executing code inside the
+live, running `assistant-agent-service-1` production container. Running
+`poc1_pg_integration_check.py` (or `pytest tests/test_workflow_repository_pg.py`,
+which skips rather than fails when it can't reach postgres) from an
+environment that already has the real credentials - the user's own
+terminal, or a session explicitly authorized for it - is the next step to
+actually close this out, not something this session should work around.
+
 ## Sequencing
 
 1. Durable schema for the four record types above (migration, not
