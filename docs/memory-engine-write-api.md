@@ -50,12 +50,21 @@ established server-side.
 
 - A source type outside the caller's list gets **403**.
 
-### User identity
-- The acting user comes **only** from the `X-Amy-User-Id` header, and only
-  from callers allowed to act for users. Any other caller sending it gets 403.
-- A `userId` or `caller` field in the body is refused with **400**.
-- `"me"` resolves to the self entity of that header's user and nobody
-  else's.
+### User identity: authentication *and* authorization
+The rule:
+1. **Caller identity** comes from its token.
+2. **User identity** comes from the authenticated request context, the
+   `X-Amy-User-Id` header. A `userId` or `caller` field in the body is refused
+   with **400**, so the body can never override either identity.
+3. **The caller must be authorized to act for that user.** Two checks:
+   - The caller must be one that is allowed to act for users at all (see the
+     table above). Otherwise it gets 403.
+   - The user must be on `MEMORY_ACTING_USERS`. Otherwise it gets **403**.
+     If the list is empty, no caller can act for anyone.
+
+Amy is single-user, so this is deliberately a single allow-list (one entry
+today), not a per-caller or per-tenant ACL framework. `"me"` resolves to that
+user's self entity and nobody else's.
 
 ### Source verification (`provenance.ts`)
 | Declared source | What the engine checks | Result |
@@ -64,6 +73,25 @@ established server-side.
 | `human_correction` | The same message checks, and it **must be a user-authored message**. A logged-in human-UI caller (`chat-ui`) is accepted on the strength of the caller instead. | Verified: human authority. **Otherwise refused with 403 and audited.** Claiming human authority you can't back up is refused, not downgraded. |
 | `document`, `external`, `tool_observation` | Caller-attested; only the caller check applies. | `caller_attested`, attested authority. |
 | `model_inference` | — | `caller_attested`, inference authority. |
+
+### What "verified" means, and what it doesn't
+`verified_user` is **source verification**, not semantic proof. It
+establishes three things deterministically:
+- the cited message exists;
+- it belongs to the acting user and the claimed session, and was written by
+  the user;
+- it contains the quoted text.
+
+It does **not** establish that the message actually supports the proposed
+relation. A caller could cite the real message "I like tea" for
+`works_at → Fabrikam`. Whether a source *supports* a claim is a separate
+evaluation problem that WP2 does not attempt. So:
+- `verified_user` buys authority over **whose** words they are, not over
+  **what they mean**;
+- the recorded excerpt lets a human (or a later evaluator) check the claim
+  against its evidence;
+- nothing in the API, the response or the docs should be read as "the quote
+  proves the fact".
 
 ### Trust policy
 | Authority | New facts | `end` / `replace` an active fact | `retract` |
@@ -127,15 +155,18 @@ X-Amy-User-Id: admin
 - **503** means the API is not configured.
 
 ### Audit guarantees (`memory_write_log`)
-The proposal's transaction and the audit of a *failed* proposal are
-deliberately separate. A rolled-back transaction can't carry its own audit
-row.
+A rolled-back transaction can't carry its own audit row. So a rejected
+proposal is undone to a **savepoint** taken just after the idempotency check.
+Every knowledge change is discarded, and the rejection is written in the same
+*outer* transaction, which then commits. Atomic knowledge writes are
+preserved, and the rejection is recorded while the idempotency lock is still
+held.
 
 | Outcome | Audited? | How |
 |---|---|---|
 | 200 applied / partial / rejected (per-item rejections) | **Always** | Same transaction as the changes. The audit row exists if and only if the changes committed. |
-| 422 rolled back by a constraint or date conflict | **Yes, best effort** | All knowledge changes are rolled back first. The rejection is then written in a **separate transaction** (`rolled_back = true`). If that second write fails (for example, the database is unreachable), the 422 is still returned and the failure is logged to stderr. The original error is never masked. |
-| 403 refused `human_correction` provenance | **Yes** | A separate single-statement write; nothing else was attempted. |
+| 422 rolled back by a constraint or date conflict | **Best effort** (normally yes) | Primary path: roll back to the savepoint, write the rejection (`rolled_back = true`), commit. If that fails, for example because the connection broke, the fallback is a fresh transaction on another connection. **If both fail, the rejection is not recorded.** The 422 is still returned, and the original error is never masked. That failure is made observable: a structured log line `{"event":"memory_audit_write_failed", proposalId, caller, userId, idempotencyKey, rejection, primaryError, fallbackError, auditFailuresTotal}` plus a counter at `GET /memory/health` (`auditFailures`, since process start). |
+| 403 refused `human_correction` provenance | Best effort | A single-statement write; nothing else was attempted. If it fails, the request returns 500 instead of 403, so the failure is still visible. |
 | 400 / 401 / 403 (caller, user or source-type check) / 409 / 503 | No | Rejected before the proposal is accepted for processing: unauthenticated, malformed, or not permitted. |
 | 500 (unexpected error) | No | Rolled back; logged to stderr. |
 
@@ -148,10 +179,22 @@ row.
   This also applies to a recorded 422 rollback, which is replayed rather than
   retried.
 - **Same key, different hash:** 409.
-- **Concurrent duplicates:** an advisory lock on `idem:<caller>:<key>`
-  serializes them. The first applies; the rest wait, then replay its result.
-  Tested with 8 concurrent duplicates: one application, one log row, one
-  source.
+- **Concurrent duplicates serialize before any mutation.** The first
+  statement of the transaction takes an advisory lock on
+  `idem:<caller>:<key>`. That lock is held until COMMIT, so a duplicate
+  can't read the log, let alone write, until the first has committed its
+  result: either the applied response, or the recorded rejection (see the
+  savepoint above). The duplicate then reads that row and replays it. It never
+  re-executes the mutation.
+  - Tested with 8 concurrent duplicates of a successful proposal: one
+    application, one log row, one source.
+  - Tested with 6 concurrent duplicates of a proposal that **rolls back**: one
+    execution, five replays of the recorded rejection.
+- **Retries return the original stored outcome.** A replay returns the
+  `response` stored at the time. It is never recomputed against newer state.
+  Tested by ending a fact and then retrying the request that created it: the
+  original "created" response comes back, and the ended fact is not
+  re-created.
 - Refused-provenance attempts are audited **without** taking the key, so a
   caller can retry the same key once it cites a verifiable message.
 
@@ -185,8 +228,16 @@ row.
   replaces whose start is earlier than the current value are refused, so every
   link satisfies `old.valid_until = new.valid_from` and
   `new.valid_from ≥ old.valid_from`.
-- The migration 37 unique index and guard trigger (no cycles, same
-  subject and predicate, successor not earlier) remain the backstop.
+- **The database, not just the service, protects the chain.** The service's
+  date check only gives a friendlier error first. A test bypasses the service
+  and writes SQL directly, and the database refuses each of these:
+  - closing a relation before it started (CHECK, 23514);
+  - a successor that starts before its predecessor (guard trigger, 23514);
+  - a successor with a different predicate (guard trigger, 23514);
+  - a second active copy of the same edge (unique index, 23505);
+  - forging `accepted_at`/`closed_at` (the trigger overwrites them).
+  Cycles, and a `superseded_by` link that is changed or set twice, are refused
+  by the same migration 37 guard trigger.
 - **Tests** run on separate pool connections:
   - 12 parallel creates: 1 entity, 1 edge, 12 sources;
   - 6 parallel undated replaces: 1 current value, 5 links;
@@ -199,12 +250,34 @@ row.
 - `accepted_at` / `closed_at` (migration 38) are **transaction time**: when
   Amy started and stopped treating the relation as a current, accepted fact.
   A trigger sets them; callers can't.
+- **How the instant is chosen.** The trigger does **not** use `now()`, which is
+  the transaction's *start* time. A transaction that started, then queued on a
+  lock while another accepted a row, would stamp that row closed *before* it
+  was accepted. A deterministic test reproduced this with the old trigger
+  (`closed_at` 32 ms before `accepted_at`). Instead:
+  - The service pins one instant per proposal **after acquiring all its
+    locks** (`set_config('memory.tx_time', clock_timestamp())`), so instants
+    follow lock order.
+  - A replace's "old closed" and "new accepted" share that instant, so there
+    is no gap and no overlap.
+  - Writers that don't pin an instant fall back to the write's own
+    `clock_timestamp()`.
+  - `closed_at` is clamped to at least `accepted_at`, and a CHECK
+    (`memory_relations_belief_order`) makes the inverse impossible.
+- **Residual imprecision.** The instant is taken at write time, not commit
+  time, so `knownAt` can be off by the few milliseconds a transaction takes to
+  commit.
 
 | Read | Meaning |
 |---|---|
 | default | **Current**: what Amy holds as true now (`status = active`). `includeProposed=true` adds proposals, each labelled with its status. |
 | `asOf=T` | **Valid time**: what we *now* believe was true in the world at T (accepted facts, active or ended, whose validity covers T). |
 | `knownAt=T` | **Transaction time**: what Amy believed was current at T (`accepted_at ≤ T < closed_at`). This includes facts later retracted, because that is what she believed then. |
+
+Tested: a fact accepted now but valid from last month does **not** appear in
+`knownAt` before its acceptance, but does appear in `asOf` last month. After a
+replace, `knownAt` from before the replace still shows the old value. A later
+correction (retract) does **not** change what an earlier `knownAt` returns.
 
 This is **not a full bitemporal model**. Earlier versions of a row's
 `valid_until` and properties are not kept. Enrichment changes properties in
@@ -234,12 +307,12 @@ is deliberately not built now.
   response names its `view`.
 
 ## Tests
-- `cd memory-engine && npm test` runs 21 unit tests (validation, trust policy,
+- `cd memory-engine && npm test` runs 22 unit tests (validation, trust policy,
   auth, provenance verification). The integration suite skips itself without a
   database.
 - `bash scripts/test-memory-service.sh` starts a throwaway pgvector container.
   It applies migrations 23, 37 and 38, checks that 38 can be re-applied, rolled
-  back and re-applied, then runs **38 tests**. They cover:
+  back and re-applied, then runs **46 tests** (22 unit + 24 integration). They cover:
   - everything above;
   - fabricated quotes, cross-user messages and Amy-authored "evidence";
   - refused `human_correction`;
@@ -250,7 +323,9 @@ is deliberately not built now.
   - history protection.
 
 ## Deploying (not done in this PR)
-1. Set `MEMORY_API_TOKENS` in `.env`. Without it the API stays disabled (503).
+1. Set `MEMORY_API_TOKENS` and `MEMORY_ACTING_USERS` in `.env`. Without
+   tokens the API stays disabled (503). Without acting users, no
+   user-scoped write is authorized.
 2. Apply migration 38:
    `docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U assistant -d postgres < postgres/init/38-create-memory-write-log-and-outbox.sql`
 3. Rebuild memory-engine only:

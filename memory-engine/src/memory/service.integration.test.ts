@@ -18,6 +18,7 @@ import {
   SourceNotAllowedError,
   getEntityContext,
   resolveEntity,
+  auditFailureCount,
   submitProposal,
   type ProposalResponse,
 } from "./service.js";
@@ -343,6 +344,190 @@ describe("memory write path (integration)", { skip }, () => {
     assert.ok(results.every((r) => r.status === "fulfilled"), JSON.stringify(results.filter((r) => r.status === "rejected")));
     assert.equal(await count("SELECT count(*) n FROM memory_relations WHERE predicate = 'based_in' AND status = 'active'"), 1);
     assert.equal(await count("SELECT count(*) n FROM memory_relations WHERE predicate = 'based_in' AND status = 'superseded' AND superseded_by IS NOT NULL"), 5);
+    // Transaction time must stay coherent even though these transactions
+    // started together and then queued on the relation lock.
+    const rows = (await pool.query<{ id: string; accepted_at: Date; closed_at: Date | null; superseded_by: string | null }>(
+      "SELECT id, accepted_at, closed_at, superseded_by FROM memory_relations WHERE predicate = 'based_in'")).rows;
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    for (const r of rows) {
+      if (r.closed_at) assert.ok(r.closed_at >= r.accepted_at, `closed_at ${r.closed_at.toISOString()} < accepted_at ${r.accepted_at.toISOString()}`);
+      if (r.superseded_by) assert.ok(byId.get(r.superseded_by)!.accepted_at >= r.accepted_at, "successor accepted before its predecessor");
+    }
+  });
+
+  test("knownAt: late acceptance, replacement and correction", async () => {
+    const tick = () => new Promise((r) => setTimeout(r, 15));
+    const tBefore = new Date().toISOString();
+    await tick();
+    // Accepted NOW but valid from last month: it was true then, but Amy
+    // didn't know it then.
+    const job = await propose({ source: conv(), relations: [{ subject: "me", predicate: "volunteers_at", object: { name: "Food Bank", type: "organization" }, validFrom: "2026-11-01" }] });
+    const self = job.entities.find((e) => e.ref === "self")!.entityId!;
+    const vol = async (o: { asOf?: string; knownAt?: string }) =>
+      (await getEntityContext(pool, self, o))!.relations.filter((r) => r.predicate === "volunteers_at").map((r) => r.otherName);
+    assert.deepEqual(await vol({ asOf: "2026-11-15T00:00:00Z" }), ["Food Bank"], "valid time: true last month");
+    assert.deepEqual(await vol({ knownAt: tBefore }), [], "transaction time: not known before it was accepted");
+    await tick();
+    const tAccepted = new Date().toISOString();
+    await tick();
+
+    // Replaced now: a knownAt from before the replace still shows the old value.
+    await propose({ source: conv(), relations: [{ subject: "me", predicate: "volunteers_at", object: { name: "Animal Shelter", type: "organization" }, mode: "replace" }] });
+    await tick();
+    const tReplaced = new Date().toISOString();
+    await tick();
+    assert.deepEqual(await vol({ knownAt: tAccepted }), ["Food Bank"]);
+    assert.deepEqual(await vol({ knownAt: tReplaced }), ["Animal Shelter"]);
+
+    // A later correction closes the shelter row but must not rewrite what
+    // Amy believed at tReplaced.
+    await propose({
+      source: { type: "human_correction", ref: "amy-main", messageRef: say("No, I never volunteered at the Animal Shelter.") },
+      relations: [{ subject: "me", predicate: "volunteers_at", object: "Animal Shelter", mode: "retract" }],
+    });
+    assert.deepEqual(await vol({ knownAt: tReplaced }), ["Animal Shelter"], "history of belief is not rewritten");
+    assert.deepEqual(await vol({}), [], "current view reflects the correction");
+    assert.deepEqual(await vol({ knownAt: tAccepted }), ["Food Bank"]);
+  });
+
+  test("idempotency: a retry returns the ORIGINAL stored outcome, not one recomputed against newer state", async () => {
+    const body = { idempotencyKey: "replay-stale", source: conv(), relations: [{ subject: "me", predicate: "collects", object: { name: "Stamps", type: "hobby" } }] };
+    const first = await propose(body);
+    assert.equal(first.relations[0].outcome, "created");
+    await propose({ source: conv(), relations: [{ subject: "me", predicate: "collects", object: "Stamps", mode: "end" }] });
+    const retry = await propose(body);
+    assert.equal(retry.replayed, true);
+    // Compared as serialized JSON - what HTTP callers receive.
+    assert.deepEqual({ ...retry, replayed: false }, JSON.parse(JSON.stringify(first)), "the original response, not a recomputation");
+    assert.equal(await count("SELECT count(*) n FROM memory_relations WHERE predicate = 'collects' AND status = 'active'"), 0, "the retry did not re-create the ended fact");
+  });
+
+  test("idempotency: concurrent duplicates of a proposal that ROLLS BACK still execute once", async () => {
+    const body = {
+      idempotencyKey: "dup-rollback",
+      source: conv(),
+      relations: [
+        { subject: "me", predicate: "likes", object: { name: "Rollback Probe", type: "concept" } },
+        { subject: "me", predicate: "works_at", object: "Fabrikam", mode: "replace", validFrom: "1990-01-01" },
+      ],
+    };
+    const results = await Promise.allSettled(Array.from({ length: 6 }, () => propose(body)));
+    const responses = results.map((r) => (r.status === "rejected" ? (r.reason as ProposalRejectedError).response : r.value));
+    assert.equal(responses.filter((r) => !r.replayed).length, 1, "exactly one execution; the rest replay the recorded rejection");
+    assert.ok(responses.every((r) => r.rolledBack && r.status === "rejected"));
+    assert.equal(await count("SELECT count(*) n FROM memory_write_log WHERE idempotency_key = 'dup-rollback'"), 1);
+    assert.equal(await count("SELECT count(*) n FROM entities WHERE name = 'Rollback Probe'"), 0);
+  });
+
+  test("audit-write failure after a rollback is observable and never masks the 422", async () => {
+    // A pool whose transactional connection works but every write to the
+    // audit table fails - simulates the audit write itself breaking.
+    // Both the in-transaction write (client.query) and the fallback write
+    // (pool.query) are intercepted.
+    const isAuditWrite = (sql: unknown) => typeof sql === "string" && sql.includes("INSERT INTO memory_write_log");
+    const outage = () => Promise.reject(Object.assign(new Error("simulated audit outage"), { code: "XX000" }));
+    const failing = new Proxy(pool, {
+      get(target, prop) {
+        if (prop === "query") {
+          return (sql: unknown, ...rest: unknown[]) => (isAuditWrite(sql) ? outage() : (target.query as (...a: unknown[]) => unknown)(sql, ...rest));
+        }
+        if (prop === "connect") {
+          return async () => {
+            const client = await target.connect();
+            const query = client.query.bind(client) as (...a: unknown[]) => unknown;
+            const wrapped = Object.create(client) as typeof client;
+            (wrapped as unknown as { query: unknown }).query = (sql: unknown, ...rest: unknown[]) => (isAuditWrite(sql) ? outage() : query(sql, ...rest));
+            return wrapped;
+          };
+        }
+        const v = Reflect.get(target, prop);
+        return typeof v === "function" ? v.bind(target) : v;
+      },
+    });
+    const logged: string[] = [];
+    const origError = console.error;
+    console.error = (...a: unknown[]) => logged.push(a.map(String).join(" "));
+    const before = auditFailureCount();
+    try {
+      await assert.rejects(
+        () => submitProposal(failing, lookup, agent, "u1", { source: conv(), relations: [{ subject: "me", predicate: "works_at", object: "Fabrikam", mode: "replace", validFrom: "1985-01-01" }] }),
+        ProposalRejectedError,
+      );
+    } finally {
+      console.error = origError;
+    }
+    assert.equal(auditFailureCount(), before + 1, "metric incremented");
+    const line = logged.find((l) => l.includes("memory_audit_write_failed"));
+    assert.ok(line, `structured log emitted; got: ${logged.join(" | ")}`);
+    assert.equal(JSON.parse(line!).event, "memory_audit_write_failed");
+  });
+
+  test("transaction time stays coherent when a transaction started BEFORE the row it closes was accepted", async () => {
+    // Deterministic version of the lock-queue race: tx1 starts, tx2
+    // accepts a row and commits, then tx1 (still open) closes that row.
+    const [s, o] = (await pool.query<{ id: string }>("SELECT id FROM entities WHERE type = 'organization' ORDER BY created_at LIMIT 2")).rows.map((r) => r.id);
+    const tx1 = await pool.connect();
+    try {
+      await tx1.query("BEGIN");
+      await tx1.query("SELECT 1");
+      await new Promise((r) => setTimeout(r, 30));
+      const id = (await pool.query<{ id: string }>(
+        "INSERT INTO memory_relations (subject_entity_id, predicate, object_entity_id, status) VALUES ($1, 'tx_order', $2, 'active') RETURNING id", [s, o])).rows[0].id;
+      await tx1.query("UPDATE memory_relations SET status = 'superseded', valid_until = now() + interval '1 day' WHERE id = $1", [id]);
+      await tx1.query("COMMIT");
+      const t = await one<{ accepted_at: Date; closed_at: Date }>("SELECT accepted_at, closed_at FROM memory_relations WHERE id = $1", [id]);
+      assert.ok(t.closed_at >= t.accepted_at, `closed_at ${t.closed_at.toISOString()} precedes accepted_at ${t.accepted_at.toISOString()}`);
+    } finally {
+      await tx1.query("ROLLBACK").catch(() => undefined);
+      tx1.release();
+    }
+  });
+
+  test("the DATABASE (not just the service) refuses invalid replacement chains", async () => {
+    // Bypass the service entirely: what a buggy future writer could try.
+    const ids = (await pool.query<{ id: string }>("SELECT id FROM entities WHERE type = 'organization' ORDER BY created_at LIMIT 3")).rows.map((r) => r.id);
+    const [s, a, b] = ids;
+    const ins = async (o: string, vf: string, status = "active") =>
+      (await pool.query<{ id: string }>(
+        "INSERT INTO memory_relations (subject_entity_id, predicate, object_entity_id, valid_from, status) VALUES ($1, 'db_guard', $2, $3, $4) RETURNING id",
+        [s, o, vf, status])).rows[0].id;
+    const oldId = await ins(a, "2030-06-01");
+    // closing before it started: CHECK
+    await assert.rejects(pool.query("UPDATE memory_relations SET status = 'superseded', valid_until = '2030-01-01' WHERE id = $1", [oldId]), { code: "23514" });
+    await pool.query("UPDATE memory_relations SET status = 'superseded', valid_until = '2030-07-01' WHERE id = $1", [oldId]);
+    // successor that starts before the old row: trigger
+    const early = await ins(b, "2030-01-01");
+    await assert.rejects(pool.query("UPDATE memory_relations SET superseded_by = $2 WHERE id = $1", [oldId, early]), { code: "23514" });
+    // successor with a different predicate: trigger
+    const other = (await pool.query<{ id: string }>(
+      "INSERT INTO memory_relations (subject_entity_id, predicate, object_entity_id, valid_from) VALUES ($1, 'db_guard_other', $2, '2030-07-01') RETURNING id", [s, b])).rows[0].id;
+    await assert.rejects(pool.query("UPDATE memory_relations SET superseded_by = $2 WHERE id = $1", [oldId, other]), { code: "23514" });
+    // a second active copy of the same edge: unique index
+    await assert.rejects(ins(b, "2030-08-01"), { code: "23505" });
+    // transaction-time columns can't be forged
+    await pool.query("UPDATE memory_relations SET accepted_at = '2000-01-01', closed_at = NULL WHERE id = $1", [oldId]);
+    const t = await one<{ accepted_at: Date; closed_at: Date | null }>("SELECT accepted_at, closed_at FROM memory_relations WHERE id = $1", [oldId]);
+    assert.ok(t.accepted_at.getFullYear() > 2000 && t.closed_at, "trigger keeps accepted_at/closed_at");
+  });
+
+  test("acting-user authorization: only allow-listed users, and the body can't override", async () => {
+    const secret = "test-secret-agent-0002";
+    const app = express();
+    app.use(express.json());
+    app.use("/memory", memoryRouter({ getPool: () => pool, lookupMessage: lookup, tokens: new Map([[secret, "agent-service"]]), actingUsers: new Set(["u1"]) }));
+    const server = app.listen(0);
+    const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/memory/proposals`;
+    const post = (user: string, body: unknown) =>
+      fetch(url, { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${secret}`, "x-amy-user-id": user }, body: JSON.stringify(body) });
+    try {
+      const body = { source: conv("(u2 turn)", { user: "u2" }), relations: [{ subject: "me", predicate: "likes", object: "Postgres" }] };
+      const res = await post("u2", body);
+      assert.equal(res.status, 403, "authenticated caller, but not authorized for u2");
+      assert.match(((await res.json()) as { error: string }).error, /not authorized to act for user/);
+      assert.equal((await post("u1", { ...body, userId: "u2" })).status, 400, "body can't override identity");
+    } finally {
+      server.close();
+    }
   });
 
   test("concurrency: out-of-order dated replaces can't corrupt the chain", async () => {
@@ -371,8 +556,8 @@ describe("memory write path (integration)", { skip }, () => {
     const kSecret = "test-secret-knowledge-1";
     const app = express();
     app.use(express.json());
-    app.use("/memory", memoryRouter({ getPool: () => pool, lookupMessage: lookup, tokens: new Map([[secret, "agent-service"], [kSecret, "knowledge-engine"]]) }));
-    app.use("/off", memoryRouter({ getPool: () => pool, lookupMessage: lookup, tokens: new Map() }));
+    app.use("/memory", memoryRouter({ getPool: () => pool, lookupMessage: lookup, tokens: new Map([[secret, "agent-service"], [kSecret, "knowledge-engine"]]), actingUsers: new Set(["u1"]) }));
+    app.use("/off", memoryRouter({ getPool: () => pool, lookupMessage: lookup, tokens: new Map(), actingUsers: new Set() }));
     const server = app.listen(0);
     const root = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     const post = (body: unknown, headers: Record<string, string> = { authorization: `Bearer ${secret}`, "x-amy-user-id": "u1" }, path = "/memory") =>

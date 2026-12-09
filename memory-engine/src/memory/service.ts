@@ -4,9 +4,10 @@
 //
 // One proposal = one transaction on one connection: entity resolution,
 // relation changes, provenance, the audit row and the outbox rows all
-// commit together or not at all. If a constraint rolls the proposal back,
-// the rejection is audited afterwards in a SEPARATE transaction (see
-// "Audit guarantees" in docs/memory-engine-write-api.md).
+// commit together or not at all. If a constraint rejects the proposal,
+// every knowledge change is rolled back to a savepoint and the rejection is
+// recorded in the same outer transaction (fallback: a separate one). See
+// "Audit guarantees" in docs/memory-engine-write-api.md.
 //
 // Trust: who is calling, which user they act for, and how much of the
 // source claim is real are all decided server-side (auth.ts,
@@ -205,6 +206,7 @@ export async function applyProposal(
   const proposalId = randomUUID();
   const callerName = ctx.caller.name;
   const client = await pool.connect();
+  let savepoint = false;
   try {
     await client.query("BEGIN");
 
@@ -223,6 +225,14 @@ export async function applyProposal(
         return { ...prior.rows[0].response, replayed: true };
       }
     }
+    // Everything after this point is the proposal's knowledge write. If a
+    // constraint rejects it we roll back TO HERE - discarding every
+    // knowledge change - and record the rejection in the same outer
+    // transaction, while the idempotency lock is still held. A concurrent
+    // duplicate therefore can't slip in between "rolled back" and
+    // "rejection recorded" and execute the mutation a second time.
+    await client.query("SAVEPOINT proposal_work");
+    savepoint = true;
 
     // --- Normalize every name once, then lock (phase 1: entities) ----------
     const allRefs: EntityRef[] = [
@@ -339,6 +349,11 @@ export async function applyProposal(
         return s ? [`rel:${s}:${r.predicate}`] : [];
       }),
     );
+    // One transaction-time instant for this proposal, taken AFTER all locks:
+    // instants follow lock order, and a replace's "old closed" and "new
+    // accepted" are the same instant (no gap, no overlap). Used by the
+    // memory_relations_times trigger (migration 38); SET LOCAL scope.
+    await client.query("SELECT set_config('memory.tx_time', clock_timestamp()::text, true)");
 
     const relationOutcomes: RelationOutcome[] = p.rejections
       .filter((x) => x.kind === "relation")
@@ -396,27 +411,75 @@ export async function applyProposal(
     await client.query("COMMIT");
     return response;
   } catch (e) {
-    await client.query("ROLLBACK").catch(() => undefined);
     const code = (e as { code?: string }).code;
-    if (e instanceof DateConflict || (code && code.startsWith("23"))) {
-      const response: ProposalResponse = {
-        proposalId, status: "rejected", replayed: false, rolledBack: true,
-        sourceVerification: ctx.verdict.verification, entities: [],
-        relations: [{ index: e instanceof DateConflict ? e.index : -1, relationId: null, outcome: "rejected", status: null, reason: (e as Error).message }],
-      };
-      // Audit the rejection in its own transaction - the proposal's was
-      // rolled back. Best effort: if the database is unreachable here the
-      // original rejection is still returned, never masked.
-      try {
-        await insertLog(pool, proposalId, ctx, p, requestHash, "rejected", true, rawBody, response);
-      } catch (logErr) {
-        console.error("memory: failed to audit rolled-back proposal", proposalId, logErr);
-      }
-      throw new ProposalRejectedError((e as Error).message, response);
+    if (!(e instanceof DateConflict || (code && code.startsWith("23")))) {
+      await client.query("ROLLBACK").catch(() => undefined);
+      throw e;
     }
-    throw e;
+    const response: ProposalResponse = {
+      proposalId, status: "rejected", replayed: false, rolledBack: true,
+      sourceVerification: ctx.verdict.verification, entities: [],
+      relations: [{ index: e instanceof DateConflict ? e.index : -1, relationId: null, outcome: "rejected", status: null, reason: (e as Error).message }],
+    };
+    await auditRollback(pool, client, savepoint, { proposalId, ctx, p, requestHash, rawBody, response });
+    throw new ProposalRejectedError((e as Error).message, response);
   } finally {
     client.release();
+  }
+}
+
+// --- Rejection auditing ----------------------------------------------------
+// Process-local counter of audit writes that failed after a rollback.
+// Exposed on GET /memory/health so an operator (or a later metrics
+// exporter) can see that rejections went unrecorded.
+let auditFailures = 0;
+export function auditFailureCount(): number {
+  return auditFailures;
+}
+
+// Primary path: roll back to the savepoint (all knowledge changes gone),
+// write the rejection, COMMIT - still under the idempotency lock.
+// Fallback: if that fails (e.g. the connection broke), try a fresh
+// transaction on another connection. If that ALSO fails the 422 is still
+// returned - rejection auditing is best-effort - but the failure is made
+// observable: one structured log line + the counter above.
+async function auditRollback(
+  pool: Pool,
+  client: PoolClient,
+  savepoint: boolean,
+  a: { proposalId: string; ctx: ProposalContext; p: NormalizedProposal; requestHash: string; rawBody: unknown; response: ProposalResponse },
+): Promise<void> {
+  const write = (db: Pool | PoolClient) =>
+    insertLog(db, a.proposalId, a.ctx, a.p, a.requestHash, "rejected", true, a.rawBody, a.response);
+  let primaryError: unknown = null;
+  if (savepoint) {
+    try {
+      await client.query("ROLLBACK TO SAVEPOINT proposal_work");
+      await write(client);
+      await client.query("COMMIT");
+      return;
+    } catch (err) {
+      primaryError = err;
+    }
+  }
+  await client.query("ROLLBACK").catch(() => undefined);
+  try {
+    await write(pool);
+    return;
+  } catch (fallbackError) {
+    auditFailures += 1;
+    console.error(JSON.stringify({
+      event: "memory_audit_write_failed",
+      level: "error",
+      proposalId: a.proposalId,
+      caller: a.ctx.caller.name,
+      userId: a.ctx.userId,
+      idempotencyKey: a.p.idempotencyKey,
+      rejection: a.response.relations[0]?.reason ?? null,
+      primaryError: primaryError instanceof Error ? primaryError.message : primaryError === null ? null : String(primaryError),
+      fallbackError: fallbackError instanceof Error ? fallbackError.message : String(fallbackError),
+      auditFailuresTotal: auditFailures,
+    }));
   }
 }
 

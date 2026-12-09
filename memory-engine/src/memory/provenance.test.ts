@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CALLER_POLICIES, authenticate, parseTokens, type Caller } from "./auth.js";
+import { CALLER_POLICIES, authenticate, parseActingUsers, parseTokens, type Caller } from "./auth.js";
 import { verifySource, type StoredMessage } from "./provenance.js";
 import type { NormalizedSource } from "./proposal.js";
 
@@ -24,6 +24,12 @@ test("parseTokens/authenticate: known callers only, short secrets ignored, const
   assert.equal(authenticate(tokens, "Bearer aaaaaaaaaaaaaaaa2"), null);
   assert.equal(authenticate(tokens, undefined), null);
   assert.equal(parseTokens(undefined).size, 0);
+});
+
+test("parseActingUsers: explicit allow-list, empty means nobody", () => {
+  assert.deepEqual([...parseActingUsers(" admin , ,u2")], ["admin", "u2"]);
+  assert.equal(parseActingUsers(undefined).size, 0);
+  assert.equal(parseActingUsers("").size, 0);
 });
 
 test("a verified user message gives human authority and the stored text as excerpt", async () => {

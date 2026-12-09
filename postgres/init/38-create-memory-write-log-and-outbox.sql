@@ -72,24 +72,43 @@ UPDATE memory_relations SET accepted_at = created_at WHERE accepted_at IS NULL A
 UPDATE memory_relations SET closed_at = updated_at WHERE closed_at IS NULL AND status IN ('superseded', 'rejected');
 CREATE INDEX IF NOT EXISTS memory_relations_belief_idx ON memory_relations (accepted_at, closed_at);
 
+-- Timestamp source. NOT now(): now() is when the transaction STARTED, and
+-- a transaction that started, then queued on a lock while another one
+-- accepted a row, would stamp that row closed BEFORE it was accepted.
+-- Instead: the per-proposal instant the Memory Engine pins with
+--   set_config('memory.tx_time', clock_timestamp()::text, true)
+-- AFTER taking all its locks (so instants follow lock order, and a
+-- replace's close + accept share one instant), else the write's own
+-- clock_timestamp(). closed_at is additionally clamped to >= accepted_at,
+-- and a CHECK makes the inverse impossible.
+-- Residual, documented: the instant is taken at write time, not commit
+-- time, so a knownAt query can be off by the few ms a transaction takes
+-- to commit.
 CREATE OR REPLACE FUNCTION memory_relations_times() RETURNS trigger
 LANGUAGE plpgsql AS $fn$
+DECLARE
+  ts timestamptz := COALESCE(NULLIF(current_setting('memory.tx_time', true), '')::timestamptz, clock_timestamp());
 BEGIN
   IF TG_OP = 'INSERT' THEN
-    NEW.accepted_at := CASE WHEN NEW.status IN ('active', 'superseded') THEN now() END;
-    -- Inserted already-ended history was never believed to be current.
-    NEW.closed_at := CASE WHEN NEW.status IN ('superseded', 'rejected') THEN now() END;
+    NEW.accepted_at := CASE WHEN NEW.status IN ('active', 'superseded') THEN ts END;
+    -- Inserted already-ended history was never believed to be current:
+    -- accepted_at = closed_at, an empty belief interval.
+    NEW.closed_at := CASE WHEN NEW.status IN ('superseded', 'rejected') THEN ts END;
   ELSE
     NEW.accepted_at := OLD.accepted_at;
     NEW.closed_at := OLD.closed_at;
     IF NEW.status <> OLD.status THEN
-      IF NEW.status = 'active' THEN NEW.accepted_at := now(); END IF;
-      IF NEW.status IN ('superseded', 'rejected') THEN NEW.closed_at := now(); END IF;
+      IF NEW.status = 'active' THEN NEW.accepted_at := ts; END IF;
+      IF NEW.status IN ('superseded', 'rejected') THEN NEW.closed_at := GREATEST(ts, NEW.accepted_at); END IF;
     END IF;
   END IF;
   RETURN NEW;
 END;
 $fn$;
+
+ALTER TABLE memory_relations DROP CONSTRAINT IF EXISTS memory_relations_belief_order;
+ALTER TABLE memory_relations ADD CONSTRAINT memory_relations_belief_order
+  CHECK (closed_at IS NULL OR accepted_at IS NULL OR closed_at >= accepted_at);
 
 DROP TRIGGER IF EXISTS memory_relations_times_trg ON memory_relations;
 CREATE TRIGGER memory_relations_times_trg

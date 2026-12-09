@@ -459,6 +459,8 @@ services:
       MEMORY_EMBEDDING_MODEL: ${MEMORY_EMBEDDING_MODEL:-nomic-embed-text}
       # /memory write API callers, "name:secret,..." (see memory-engine/src/memory/auth.ts). Empty = API disabled (503).
       MEMORY_API_TOKENS: ${MEMORY_API_TOKENS:-}
+      # Users those callers may act for (X-Amy-User-Id). Empty = none.
+      MEMORY_ACTING_USERS: ${MEMORY_ACTING_USERS:-}
     depends_on: [postgres, ollama]
     networks: [assistant-net]
 

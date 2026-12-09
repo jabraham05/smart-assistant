@@ -8,6 +8,11 @@
 // in the claimed session (source.ref), and the excerpt - if given - must
 // literally appear in it. The stored text then becomes the excerpt, so a
 // fabricated quote can't be recorded as evidence.
+//
+// This is SOURCE verification, not semantic proof: it establishes whose
+// words these are and that the quote is real - NOT that the message
+// supports the proposed relation. That is a separate evaluation problem
+// (see "What verified means" in docs/memory-engine-write-api.md).
 
 import type { Caller } from "./auth.js";
 import type { NormalizedSource } from "./proposal.js";

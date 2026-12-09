@@ -3,7 +3,7 @@ import { loadConfig } from "./config.js";
 import * as db from "./db.js";
 import { embedText } from "./lib/ollama-embeddings.js";
 import { getResearchPool, memoryRouter } from "./memory/routes.js";
-import { parseTokens } from "./memory/auth.js";
+import { parseActingUsers, parseTokens } from "./memory/auth.js";
 
 const config = loadConfig(process.env);
 
@@ -157,6 +157,7 @@ app.use(
     getPool: () => getResearchPool(config),
     lookupMessage: (id) => db.getMessageById(config, id),
     tokens: parseTokens(process.env.MEMORY_API_TOKENS),
+    actingUsers: parseActingUsers(process.env.MEMORY_ACTING_USERS),
   }),
 );
 

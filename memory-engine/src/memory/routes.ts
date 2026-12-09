@@ -10,6 +10,7 @@ import {
   ProposalRejectedError,
   ProvenanceRefusedError,
   SourceNotAllowedError,
+  auditFailureCount,
   getEntityContext,
   submitProposal,
   resolveEntity,
@@ -40,6 +41,8 @@ export interface MemoryRouterDeps {
   lookupMessage: MessageLookup;
   // secret -> caller name (auth.parseTokens). Empty => API disabled.
   tokens: Map<string, string>;
+  // Users that act-for-user callers may represent (auth.parseActingUsers).
+  actingUsers: Set<string>;
 }
 
 type AuthedRequest = Request & { caller?: Caller; actingUserId?: string | null };
@@ -56,7 +59,8 @@ export function memoryRouter(deps: MemoryRouterDeps): Router {
   // Every /memory route is authenticated - reads expose personal facts too.
   //   503 no tokens configured (fails closed)
   //   401 missing/unknown token
-  //   403 X-Amy-User-Id from a caller not allowed to act for users
+  //   403 X-Amy-User-Id from a caller not allowed to act for users, or for
+  //       a user not on MEMORY_ACTING_USERS
   router.use((req: AuthedRequest, res: Response, next) => {
     if (deps.tokens.size === 0) return res.status(503).json({ error: "memory API disabled: MEMORY_API_TOKENS not configured" });
     const caller = authenticate(deps.tokens, req.header("authorization"));
@@ -66,6 +70,11 @@ export function memoryRouter(deps: MemoryRouterDeps): Router {
       return res.status(403).json({ error: `caller '${caller.name}' may not act for a user` });
     }
     if (userHeader && !USER_ID_RE.test(userHeader)) return res.status(400).json({ error: "invalid X-Amy-User-Id" });
+    // Authentication != authorization: the caller must also be allowed to
+    // represent THIS user.
+    if (userHeader && !deps.actingUsers.has(userHeader)) {
+      return res.status(403).json({ error: `caller '${caller.name}' is not authorized to act for user '${userHeader}'` });
+    }
     req.caller = caller;
     req.actingUserId = userHeader;
     next();
@@ -92,6 +101,12 @@ export function memoryRouter(deps: MemoryRouterDeps): Router {
       console.error("memory proposal failed:", e);
       res.status(500).json({ error: e instanceof Error ? e.message : String(e) });
     }
+  });
+
+  // GET /memory/health - write-path observability. auditFailures counts
+  // rejections whose audit write failed since process start.
+  router.get("/health", (_req: Request, res: Response) => {
+    res.json({ ok: true, auditFailures: auditFailureCount() });
   });
 
   // GET /memory/entities/resolve?name=&type= - read-only candidates, the

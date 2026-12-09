@@ -73,3 +73,13 @@ export function authenticate(tokens: Map<string, string>, authorization: string 
   }
   return null;
 }
+
+// Caller -> user AUTHORIZATION (authentication above only says who the
+// caller is). A caller allowed to act for users may act ONLY for users on
+// this explicit allow-list, so an authenticated service can't attribute
+// facts to an arbitrary user id. Amy is single-user today: one entry.
+//   MEMORY_ACTING_USERS="admin"     (empty => no caller may act for anyone)
+// Deliberately not a per-caller/per-tenant ACL framework.
+export function parseActingUsers(raw: string | undefined): Set<string> {
+  return new Set((raw ?? "").split(",").map((u) => u.trim()).filter(Boolean));
+}

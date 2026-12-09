@@ -8,6 +8,7 @@ DROP TABLE IF EXISTS memory_write_log;
 DROP TRIGGER IF EXISTS memory_relations_times_trg ON memory_relations;
 DROP FUNCTION IF EXISTS memory_relations_times();
 DROP INDEX IF EXISTS memory_relations_belief_idx;
+ALTER TABLE memory_relations DROP CONSTRAINT IF EXISTS memory_relations_belief_order;
 ALTER TABLE memory_relations DROP COLUMN IF EXISTS closed_at;
 ALTER TABLE memory_relations DROP COLUMN IF EXISTS accepted_at;
 COMMIT;
