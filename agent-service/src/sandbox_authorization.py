@@ -37,15 +37,41 @@ class Violation:
     request: dict | None = None
 
 
+_FORBIDDEN_ARG_KEYS = frozenset({
+    "invocation_id", "caller", "caller_id", "permissions", "trust_tier",
+    "capability_id", "operation_id", "identity", "user_id",
+})
+
+# Independent of sandbox_runtime.py's own MAX_CAPABILITY_REQUESTS cap -
+# this module makes no assumption about what the runtime already
+# enforced; it re-checks everything itself, per "authorization
+# completeness" - a caller that somehow bypassed the runtime's cap (a
+# different runtime implementation, a bug) must still be caught here.
+MAX_REQUESTS_PER_INVOCATION = 50
+
+
 def evaluate_capability_requests(grant: InvocationGrant, capability_requests: list[dict]) -> list[Violation]:
     """Every request the sandbox made, checked against the grant fixed
-    before it started. Returns every violation found - callers must
-    treat ANY non-empty result as a reason to reject the entire
-    invocation's capability_requests outright, never partially honor
-    some while rejecting others, since a generated capability that
-    tries one unauthorized request alongside legitimate ones has already
-    demonstrated it will try."""
+    before it started - including repeated requests (each one checked
+    independently; the Nth repetition of an otherwise-authorized request
+    is not exempt from being checked again) and attempts to smuggle extra
+    identity-shaped fields into a request's own args. Returns every
+    violation found - callers must treat ANY non-empty result as a
+    reason to reject the entire invocation's capability_requests
+    outright, never partially honor some while rejecting others, since a
+    generated capability that tries one unauthorized request alongside
+    legitimate ones has already demonstrated it will try."""
     violations: list[Violation] = []
+
+    if len(capability_requests) > MAX_REQUESTS_PER_INVOCATION:
+        violations.append(Violation(
+            reason=(
+                f"invocation {grant.invocation_id} made {len(capability_requests)} capability requests, "
+                f"exceeding the {MAX_REQUESTS_PER_INVOCATION} cap - rejected outright, not truncated"
+            ),
+        ))
+        return violations  # no point evaluating individual requests if the whole batch is already rejected
+
     for request in capability_requests:
         capability_id = request.get("capability_id")
         operation_id = request.get("operation_id")
@@ -55,6 +81,22 @@ def evaluate_capability_requests(grant: InvocationGrant, capability_requests: li
                     f"invocation {grant.invocation_id} (capability={grant.capability_id}, "
                     f"operation={grant.operation_id}) requested {capability_id}.{operation_id}, "
                     f"which is not in its allowed_requests set {sorted(grant.allowed_requests)}"
+                ),
+                request=request,
+            ))
+            continue  # already rejected for the capability/operation itself; no need to also report its args
+
+        request_args = request.get("args") or {}
+        if not isinstance(request_args, dict):
+            violations.append(Violation(reason=f"request for {capability_id}.{operation_id} had non-object args", request=request))
+            continue
+        forbidden_present = _FORBIDDEN_ARG_KEYS & set(request_args.keys())
+        if forbidden_present:
+            violations.append(Violation(
+                reason=(
+                    f"request for {capability_id}.{operation_id} included identity/permission-shaped "
+                    f"field(s) in its args: {sorted(forbidden_present)} - a generated capability's request "
+                    "arguments have no legitimate reason to carry these, regardless of value"
                 ),
                 request=request,
             ))

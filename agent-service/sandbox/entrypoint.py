@@ -28,9 +28,16 @@ job (--network=none, --read-only, --cap-drop=ALL, seccomp, no mounted
 secrets). This script enforces nothing; it only relays.
 """
 
+import io
 import json
 import sys
 import traceback
+
+# Caps enforced here, not just on the controller side - a malicious
+# payload that spams request_capability() in a tight loop should run out
+# of room to do damage inside the sandbox itself, before its output even
+# reaches sandbox_runtime.py's own size/shape checks.
+MAX_CAPABILITY_REQUESTS = 50
 
 _capability_requests = []
 
@@ -42,6 +49,8 @@ def request_capability(capability_id, operation_id, args=None):
     capability's actual result is not something this POC's single-round-
     trip protocol supports; that is a deliberate limitation, not an
     oversight, left for whichever later work extends this protocol."""
+    if len(_capability_requests) >= MAX_CAPABILITY_REQUESTS:
+        return  # silently dropped here; the cap itself is the enforcement, not an error the caller can react to
     _capability_requests.append({
         "capability_id": capability_id,
         "operation_id": operation_id,
@@ -62,6 +71,16 @@ def main() -> None:
     result = None
     error = None
     sandbox_globals = {"request_capability": request_capability, "__builtins__": __builtins__}
+
+    # Generated code's own print()/stdout writes must never be able to
+    # reach the real stdout, which is the one and only protocol channel
+    # the controller reads - otherwise generated code could inject a
+    # fake final JSON line (or just corrupt the real one) by printing
+    # during exec()/run(). Redirected for exactly the duration of running
+    # untrusted code; restored before this script writes its own,
+    # single, authoritative response.
+    real_stdout = sys.stdout
+    sys.stdout = io.StringIO()
     try:
         exec(code, sandbox_globals)
         run_fn = sandbox_globals.get("run")
@@ -71,6 +90,8 @@ def main() -> None:
             result = run_fn(args)
     except Exception:
         error = traceback.format_exc()
+    finally:
+        sys.stdout = real_stdout
 
     # Written last and exactly once - the controller reads one line of
     # stdout as the entire sandbox response, per the fixed protocol above.
