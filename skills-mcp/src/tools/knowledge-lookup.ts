@@ -3,6 +3,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { Config } from "../config.js";
 import { knowledgeSearch } from "../lib/knowledge-engine-client.js";
 import { errorResult, textResult } from "../types.js";
+import { resolveTopic } from "../lib/temporal-intent.js";
 
 // Real, live-verified incident: combining topK=3 saved-knowledge chunks with
 // maxWebSources=3 (up to 5 passages) and returning each one's full,
@@ -70,10 +71,16 @@ export function registerKnowledgeLookup(server: McpServer, config: Config): void
         knowledgeSearch(config, query, { domain, topK: topK ?? 3 }),
         (async () => {
           if (!config.tavilyApiKey) throw new Error("Web search is not configured (TAVILY_API_KEY not set).");
+          // Fix #3: this tool has no model-facing topic param at all, so
+          // resolve it entirely server-side - a relative query ("latest",
+          // "most recent", "current") with no explicit date gets "news"
+          // (the only way Tavily returns a publishedDate, see Fix #1),
+          // an explicit date reference stays on the default "general".
+          const resolvedTopic = resolveTopic(query, undefined);
           const response = await fetch(`${config.knowledgeEngineUrl}/web-search`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ query, maxSources: maxWebSources ?? 3, maxPassages: 5 }),
+            body: JSON.stringify({ query, topic: resolvedTopic, maxSources: maxWebSources ?? 3, maxPassages: 5 }),
             signal: AbortSignal.timeout(35_000),
           });
           if (!response.ok) {
