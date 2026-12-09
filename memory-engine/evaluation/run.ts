@@ -93,6 +93,15 @@ async function main() {
       [t.session, t.role, t.content, `[${emb.turn.get(t.id)!.join(",")}]`, t.grounding, s.userIdColumn, t.createdAt]);
     turnOfRow.set(r.rows[0].id, t.id);
   }
+  // Legacy sessions (user_id NULL) are registered to their owner, exactly
+  // as a live legacy row must be before it is retrievable (migration 40).
+  for (const s of corpus.sessions) {
+    if (s.userIdColumn === null) {
+      await admin.query(
+        "INSERT INTO memory_session_owners (session_id, user_id, note) VALUES ($1, $2, 'evaluation fixture')",
+        [s.id, s.owner]);
+    }
+  }
   await admin.query("ANALYZE memory_entries");
   await admin.end();
 
@@ -117,8 +126,8 @@ async function main() {
 
   const { topK } = corpus.manifest.retrieval;
   const { k } = corpus.manifest.scoring;
-  const search = (id: string, text: string) => hybridSearchMemory(config, emb.query.get(id)!, text, { topK });
-  await search(corpus.queries[0].id, corpus.queries[0].text); // warm-up (connection, plan cache)
+  const search = (id: string, text: string, userId: string) => hybridSearchMemory(config, emb.query.get(id)!, text, { topK, userId });
+  await search(corpus.queries[0].id, corpus.queries[0].text, corpus.queries[0].user); // warm-up (connection, plan cache)
 
   const scores: QueryScore[] = [];
   const details = [];
@@ -128,10 +137,10 @@ async function main() {
   for (const q of corpus.queries) {
     dbQueries = 0;
     const t0 = performance.now();
-    const rows = await search(q.id, q.text);
+    const rows = await search(q.id, q.text, q.user);
     const latencyMs = performance.now() - t0;
     const count = dbQueries;
-    const again = await search(q.id, q.text);
+    const again = await search(q.id, q.text, q.user);
     const stable = rows.map((r) => r.id).join(",") === again.map((r) => r.id).join(",");
     if (!stable) unstable.push(q.id);
     const turnId = (rowId: number) => {

@@ -48,7 +48,8 @@ app.post("/mcp", async (req, res) => {
     const taskWorkingDir =
       typeof req.query.taskWorkingDir === "string" ? req.query.taskWorkingDir : undefined;
     const background = req.query.background === "true";
-    const server = createServer(config, { chatSessionId, taskContainerId, taskWorkingDir, background });
+    const userId = typeof req.query.userId === "string" && req.query.userId.trim() ? req.query.userId.trim() : undefined;
+    const server = createServer(config, { chatSessionId, taskContainerId, taskWorkingDir, background, userId });
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
     });

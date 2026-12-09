@@ -4,7 +4,7 @@ import type { Config } from "../config.js";
 import { forgetMemory } from "../lib/memory-engine-client.js";
 import { errorResult, textResult } from "../types.js";
 
-export function registerMemoryForget(server: McpServer, config: Config): void {
+export function registerMemoryForget(server: McpServer, config: Config, userId?: string): void {
   server.registerTool(
     "memory_forget",
     {
@@ -31,8 +31,11 @@ export function registerMemoryForget(server: McpServer, config: Config): void {
       if (!trimmed) {
         return errorResult("query must not be empty or whitespace-only.");
       }
+      if (!userId) {
+        return errorResult("memory is per user and this session didn't say whose it is, so nothing was searched.");
+      }
       try {
-        const matches = await forgetMemory(config, trimmed);
+        const matches = await forgetMemory(config, trimmed, userId);
         if (matches.length === 0) {
           return textResult("No matching stored memory found - nothing was marked.");
         }

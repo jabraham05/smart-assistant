@@ -194,7 +194,7 @@ async def build_context(
         get_persona_system_prompt(config),
         get_active_instruction_skills(config),
         skills_discovery.get_skill_metadata(config),
-        memory_client.search_memory(config, chat_input),
+        memory_client.search_memory(config, chat_input, user_id),
         knowledge_client.search_knowledge(config, chat_input),
         event_bus_client.match_task_contexts(config, chat_input),
         event_bus_client.match_goals(config, chat_input),

@@ -80,16 +80,21 @@ app.post("/search", async (req, res) => {
     topK?: number;
     domain?: string;
     taskContextId?: number;
+    userId?: string;
   };
   if (!body.query || typeof body.query !== "string") {
     return res.status(400).json({ error: "query is required" });
   }
+  // Retrieval is scoped to one user (WP5); there is no unscoped search.
+  const userId = typeof body.userId === "string" ? body.userId.trim() : "";
+  if (!userId) return res.status(400).json({ error: "userId is required" });
   const topK = Number.isInteger(body.topK) && (body.topK as number) > 0 ? Math.min(body.topK as number, 20) : 5;
 
   try {
     const embedding = await embedText(config, body.query);
     const rows = await db.hybridSearchMemory(config, embedding, body.query, {
       topK,
+      userId,
       domain: body.domain,
       taskContextId: body.taskContextId,
     });
@@ -123,15 +128,18 @@ app.post("/search", async (req, res) => {
 // so scoping the search to "this session only" would miss the exact case
 // that matters.
 app.post("/entries/forget", async (req, res) => {
-  const body = req.body as { query?: string; topK?: number };
+  const body = req.body as { query?: string; topK?: number; userId?: string };
   if (!body.query || typeof body.query !== "string") {
     return res.status(400).json({ error: "query is required" });
   }
+  // Only the user's own conversations can be searched (and so retagged).
+  const userId = typeof body.userId === "string" ? body.userId.trim() : "";
+  if (!userId) return res.status(400).json({ error: "userId is required" });
   const topK = Number.isInteger(body.topK) && (body.topK as number) > 0 ? Math.min(body.topK as number, 10) : 5;
 
   try {
     const embedding = await embedText(config, body.query);
-    const rows = await db.hybridSearchMemory(config, embedding, body.query, { topK, role: "assistant" });
+    const rows = await db.hybridSearchMemory(config, embedding, body.query, { topK, userId, role: "assistant" });
     // Same gate knowledge-engine's router.ts uses for the identical reason:
     // a vector search always ranks *something* top-K regardless of true
     // relevance, so real keyword overlap (when the query has any

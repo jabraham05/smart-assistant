@@ -58,22 +58,34 @@ export function assertSafeTarget(env: NodeJS.ProcessEnv): Target {
   };
 }
 
-export async function assertThrowawayDatabase(admin: Pool, sentinel: string): Promise<void> {
+// Both databases the runner writes to (memory: turns; research: facts via
+// the write API) must carry this run's nonce and start empty.
+export const THROWAWAY_DATABASES = {
+  memory: "memory_entries",
+  research: "memory_relations",
+} as const;
+
+export async function assertThrowawayDatabase(
+  admin: Pool, sentinel: string, database: keyof typeof THROWAWAY_DATABASES = "memory",
+): Promise<void> {
+  const table = THROWAWAY_DATABASES[database];
   const db = await admin.query<{ current_database: string }>("SELECT current_database()");
-  if (db.rows[0].current_database !== "memory") throw new SafetyError("connected to the wrong database");
+  if (db.rows[0].current_database !== database) throw new SafetyError("connected to the wrong database");
   const has = await admin.query("SELECT 1 FROM pg_tables WHERE schemaname = 'public' AND tablename = 'eval_sentinel'");
   if (has.rowCount !== 1) throw new SafetyError("no eval_sentinel table: this is not a throwaway benchmark database");
   const nonce = await admin.query<{ nonce: string }>("SELECT nonce FROM eval_sentinel");
   if (nonce.rowCount !== 1 || nonce.rows[0].nonce !== sentinel) throw new SafetyError("eval_sentinel nonce does not match this run");
-  const rows = await admin.query<{ n: number }>("SELECT count(*)::int AS n FROM memory_entries");
-  if (rows.rows[0].n !== 0) throw new SafetyError(`memory_entries already has ${rows.rows[0].n} rows: refusing to load fixtures over existing data`);
+  const rows = await admin.query<{ n: number }>(`SELECT count(*)::int AS n FROM ${table}`);
+  if (rows.rows[0].n !== 0) throw new SafetyError(`${table} already has ${rows.rows[0].n} rows: refusing to load fixtures over existing data`);
 }
 
-export async function assertReaderCannotWrite(reader: Pool): Promise<void> {
+export async function assertReaderCannotWrite(
+  reader: Pool, database: keyof typeof THROWAWAY_DATABASES = "memory",
+): Promise<void> {
   const ro = await reader.query<{ transaction_read_only: string }>("SHOW transaction_read_only");
   if (ro.rows[0].transaction_read_only !== "on") throw new SafetyError("reader role is not read-only by default");
   try {
-    await reader.query("DELETE FROM memory_entries WHERE false");
+    await reader.query(`DELETE FROM ${THROWAWAY_DATABASES[database]} WHERE false`);
   } catch {
     return; // expected: read-only transaction / permission denied
   }

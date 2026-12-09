@@ -14,6 +14,7 @@ tool-count reliability cliff: 3/3 success at 1 tool, 0/3 at 6).
 from __future__ import annotations
 
 from dataclasses import dataclass
+from urllib.parse import urlencode
 
 from pydantic_ai import Agent
 from pydantic_ai.mcp import MCPToolset
@@ -34,7 +35,7 @@ class AgentDeps:
     relevant_tools: list[str]
 
 
-def build_skills_mcp_toolset(config: Config, session_id: str) -> MCPToolset:
+def build_skills_mcp_toolset(config: Config, session_id: str, user_id: str | None = None) -> MCPToolset:
     """Same endpoint and session-correlation query param skills-mcp already
     expects (server.ts's stateless per-request createServer() reads
     req.query.chatSessionId) - zero changes needed to skills-mcp itself.
@@ -46,7 +47,12 @@ def build_skills_mcp_toolset(config: Config, session_id: str) -> MCPToolset:
     (see LEGACY_TOOL_ALIASES) - the old tool's own implementation still
     runs if called, which is fine as a fallback; the point is never hard-
     failing on a name the model still reaches for."""
-    url = f"{config.skills_mcp_url}/mcp?chatSessionId={session_id}"
+    # userId scopes memory_recall/memory_forget to this user's own memory
+    # (memory-engine refuses an unscoped search).
+    query = {"chatSessionId": session_id}
+    if user_id:
+        query["userId"] = user_id
+    url = f"{config.skills_mcp_url}/mcp?{urlencode(query)}"
     mcp = MCPToolset(url)
 
     def _is_bound(ctx: object, tool_def: object) -> bool:
@@ -59,9 +65,9 @@ def build_skills_mcp_toolset(config: Config, session_id: str) -> MCPToolset:
     return mcp.filtered(_is_bound)
 
 
-def build_agent(config: Config, session_id: str, system_prompt: str) -> Agent[AgentDeps, str]:
+def build_agent(config: Config, session_id: str, system_prompt: str, user_id: str | None = None) -> Agent[AgentDeps, str]:
     model = OllamaModel(model_name=config.chat_model, provider=OllamaProvider(base_url=f"{config.ollama_host}/v1"))
-    toolset = build_skills_mcp_toolset(config, session_id)
+    toolset = build_skills_mcp_toolset(config, session_id, user_id)
     return Agent(
         model,
         deps_type=AgentDeps,

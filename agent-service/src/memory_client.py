@@ -38,11 +38,18 @@ class MemorySearchResult:
     grounding: str = "ungrounded"
 
 
-async def search_memory(config: Config, query: str, top_k: int = 5) -> list[MemorySearchResult]:
+async def search_memory(config: Config, query: str, user_id: str, top_k: int = 5) -> list[MemorySearchResult]:
+    """Searches ONLY this user's memory. memory-engine scopes every
+    candidate list to the user before ranking (WP5) and refuses a search
+    without one, so another user's memory can never reach the prompt."""
+    if not user_id:
+        return []
     try:
         async with httpx.AsyncClient() as client:
             res = await client.post(
-                f"{config.memory_engine_url}/search", json={"query": query, "topK": top_k}, timeout=10
+                f"{config.memory_engine_url}/search",
+                json={"query": query, "topK": top_k, "userId": user_id},
+                timeout=10,
             )
             if not res.is_success:
                 return []
