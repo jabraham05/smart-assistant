@@ -622,20 +622,33 @@ is making sure the *lifecycle state itself* doesn't force a premature
 
 ### Reconciliation requires defined evidence, not absence of evidence
 
-The three recovery outcomes (confirmed sent / confirmed not sent /
-genuinely unknown) are right conceptually, but "confirmed not sent"
-needs a stronger bar than "reconciliation finds no evidence." **Absence
-of evidence is not evidence of non-execution** - a provider may have
-accepted a notification without yet indexing it in a delivery-history
-endpoint; a calendar API may be eventually consistent; an operation may
-still be processing. Each outcome needs its evidence defined, not
-inferred from a lookup returning empty:
+The original three recovery outcomes (confirmed sent / confirmed not
+sent / genuinely unknown) conflated two different facts under "confirmed
+not sent": *the operation provably didn't happen* and *a repeat is
+provably safe regardless of whether it happened*. An idempotency
+guarantee establishes the second, never the first - "I don't know
+whether the first invocation went through, but I know a repeat is safe"
+is a real, useful, and distinct claim from "I know it never went
+through," and collapsing them would let the lifecycle quietly assert
+something about external reality (non-occurrence) that the evidence
+never actually established. Four outcomes, not three:
 
 | Outcome | What counts as evidence |
 |---|---|
 | **Confirmed sent** | Authoritative provider acknowledgment, a successful operation lookup, or independently observable resulting state (the event actually exists on the calendar, the file actually exists on disk) |
-| **Confirmed not sent** | Authoritative rejection, confirmed non-acceptance from the provider, or an idempotency guarantee that makes re-invoking provably safe regardless of what happened before |
-| **Unknown** | Missing, delayed, contradictory, or inconclusive evidence - including a lookup that returned nothing, *unless* that specific provider's own contract explicitly guarantees "not found" means "never happened" |
+| **Confirmed not sent** | Authoritative rejection, or confirmed non-acceptance from the provider - evidence that the operation itself did not occur, not merely that repeating it would be safe |
+| **Unknown, retry-safe** | The original outcome is still unresolved, but a verified idempotency guarantee (Capability Contract v1's `idempotency.condition`/`reconciliation`) makes another invocation provably safe regardless of what happened before - safe to proceed without first resolving the original uncertainty |
+| **Unknown, retry-unsafe** | The outcome is unresolved and no idempotency guarantee covers it - another invocation could duplicate a real effect; this is the case that must escalate rather than retry |
+
+"Absence of evidence is not evidence of non-execution" - a provider may
+have accepted a notification without yet indexing it in a
+delivery-history endpoint; a calendar API may be eventually consistent;
+an operation may still be processing. A lookup returning empty is
+evidence for **confirmed not sent** only when that specific provider's
+own contract explicitly guarantees "not found" means "never happened" -
+otherwise it's one of the two `unknown` rows above, distinguished from
+each other purely by whether a verified idempotency guarantee exists for
+that operation.
 
 The controller must never treat an empty lookup result as proof of
 non-execution unless the provider's own contract makes that guarantee
@@ -663,14 +676,19 @@ acknowledgment":
 1. **Confirmed sent** (meets the confirmed-sent evidence bar) → mark step
    3 `Completed`/`Verified` after the fact, resume at step 4. Never
    re-dispatch.
-2. **Confirmed not sent** (meets the confirmed-not-sent evidence bar,
-   not merely an empty lookup) → safe to retry step 3, protected further
-   by the idempotency key if the retry races with a delayed real
-   delivery.
-3. **Genuinely unknown** (evidence doesn't clear either bar) → carried
-   forward as `unknown`, not guessed in either direction - Amy escalates
-   (asks, or flags for review) rather than silently re-sending or
-   silently treating it as done.
+2. **Confirmed not sent** (authoritative rejection or non-acceptance,
+   not merely an empty lookup) → safe to retry step 3 - the operation is
+   known not to have happened, not just safely repeatable either way.
+3. **Unknown, retry-safe** (the send's own outcome is still unresolved,
+   but step 3's idempotency key makes a repeat provably safe) → retry
+   step 3 without first resolving whether the original send happened -
+   Amy can proceed on "a repeat is safe" without ever claiming "the
+   first one didn't happen."
+4. **Unknown, retry-unsafe** (unresolved, and nothing makes a repeat
+   provably safe - e.g. the notification capability declared no
+   idempotency key) → carried forward as `unknown`, not guessed in
+   either direction. Amy escalates (asks, or flags for review) rather
+   than risk a duplicate send or silently treat it as done.
 
 ### Workflow-level persistence and recovery
 
@@ -783,15 +801,68 @@ Two rules that must hold together, because each alone is insufficient:
    `calendar_event.delete` - or even `list` itself - from
    Approval-required to Independent. Only an explicit, separate
    authorization-policy change (a human changing what Amy is permitted to
-   do) can move an operation between tiers. Behavioral trust affects
-   *how much the controller second-guesses a result* (closer to the
-   execution-lifecycle's verification responsibility), never *whether
-   approval was needed in the first place*.
+   do) can move an operation between tiers.
 
 This second rule is the one most likely to be quietly violated by a
 well-intentioned implementation later ("Amy's done this safely 200
 times, let her skip approval now") - stated explicitly here so that
-instinct has something concrete to be checked against.
+instinct has something concrete to be checked against. What behavioral
+trust *does* affect is listed precisely below, so "never promotes tier"
+doesn't leave trust meaning nothing at all.
+
+### The risk-to-tier decision function
+
+The inputs to tier assignment (declared effects/reversibility, declared
+permission requirements, runtime-enforced permissions, authorization
+policy, explicit approval policy, and any detected contract violation)
+need a deterministic order of evaluation, not just a list - otherwise
+"derived from risk" is still a judgment call in practice. In evaluation
+order:
+
+1. **Contract violation check first.** If observed behavior has ever
+   exceeded this capability's declaration, the result is rejection or
+   quarantine - full stop, before any of the following steps run. A
+   capability under quarantine has no tier; it's not dispatched at all.
+2. **Runtime-enforcement check.** If the operation requires a permission
+   the runtime environment was never granted, the result is effectively
+   **Never** for this invocation - no later step can override this.
+   **Approval cannot substitute for a missing runtime permission**: a
+   human approving the action doesn't make the sandbox grant an access
+   it doesn't have.
+3. **Authorization-policy check.** If the operation requires authority
+   beyond current policy (regardless of what the runtime permits), the
+   result is **Suggest-only** at best - Amy can surface it, but cannot
+   reach `Attempted`.
+4. **Risk evaluation**, only reached if 1-3 all pass: `side_effect`,
+   `reversible`, and declared `permissions.required` taken together
+   determine **Approval-required** vs. **Independent**. A side-effecting,
+   irreversible operation is Approval-required; a side-effect-free or
+   reliably-reversible one with no elevated permission need is
+   Independent.
+
+Steps 1-3 can only make a tier *more* restrictive than step 4 would
+produce alone, never less - there's no step that upgrades an operation
+past what 1-3 already settled. This ordering is what makes "approval
+required" and "runtime denies the permission" two different, non-
+interchangeable outcomes, rather than both just meaning "ask a human."
+
+### What behavioral trust actually changes
+
+Precisely, so "never promotes tier" doesn't leave the concept empty:
+behavioral trust *may* influence whether a capability's own
+self-verification claims are accepted at face value, whether independent
+(result-verified-style) re-checking is still required on top of a
+self-verified claim, how much confidence the controller places in a
+capability's execution behavior generally, and whether a generated
+capability can graduate from sandboxed testing toward a more trusted
+execution environment - itself still subject to explicit authorization
+and runtime controls, never earned automatically by the trust alone.
+
+Behavioral trust must **never**, by itself, change a permission grant,
+an approval requirement, an authorization tier, or runtime-enforced
+access. Trust in correctness and authority to act stay genuinely
+separate questions, answered by separate mechanisms, for exactly as long
+as this architecture exists.
 
 ### Approval mechanics, tied to the lifecycle
 
@@ -961,6 +1032,34 @@ are kept explicitly separate, not merged into one judgment call:
   justified? This is the controller applying policy to the structured
   findings - deterministic, not another model call.
 
+#### The evidence assessor's required output shape
+
+A bare model-generated `success: true` isn't trustworthy enough for the
+controller to act on deterministically - the controller needs to be able
+to check that an assessment actually references real evidence and the
+real requirement, not just assert a verdict. Every assessment the
+evaluator produces carries:
+
+| Field | Purpose |
+|---|---|
+| `requirement_id` | The original requirement being assessed |
+| `claims` | Specific findings the evidence establishes |
+| `evidence_refs` | Exactly which evidence (by its own provenance record, per the lifecycle's evidence model) supports each claim |
+| `coverage` | Which parts of the requirement are satisfied, which remain unmet |
+| `contradictions` | Conflicting evidence that remains unresolved (the Japan-GDP-fixture shape) |
+| `freshness` | Whether the evidence meets the task's own temporal requirements |
+| `unresolved_gaps` | Specific remaining information gaps, named, not implied |
+| `outcome` | `satisfied` / `partially_satisfied` / `unsatisfied` / `unknown` |
+
+The controller is deterministic only with respect to *this structured
+input* - if it accepted unsupported or fabricated findings, "the
+controller is deterministic" would be true in a way that no longer means
+anything, since the actual judgment would have silently moved back into
+an unaccountable model call. So the controller validates that `claims`
+trace to real `evidence_refs` before treating `outcome` as actionable -
+an assessment that fails this check is itself an input the controller
+can route to `Escalate`, not something it executes on trust.
+
 | Decision | Meaning |
 |---|---|
 | **Continue** | A useful requirement remains unmet |
@@ -983,6 +1082,33 @@ keeps generating real `Continue`/`Refine` decisions for as long as actual
 gaps remain, so nothing here caps call count directly; the cap is always
 "is there still a named gap," which can legitimately stay yes for a long
 time.
+
+#### Resistance to invented gaps
+
+A model proposing more work could repeatedly invent slightly different
+descriptions of the same underlying uncertainty, each one superficially
+justifying another action under the rule above - this is exactly what
+the Nvidia trace's later queries look like in retrospect, each one
+rephrasing rather than genuinely narrowing. The stated-reason requirement
+above isn't sufficient on its own; **every proposed action must identify,
+checkably:**
+
+- The exact unmet requirement or uncertainty it targets.
+- The evidence (by reference, per `evidence_refs` above) showing that it
+  remains unmet.
+- What new information the proposed action is specifically expected to
+  establish.
+- Why the proposed action is meaningfully different from previous
+  actions already taken against this same requirement.
+- What result would cause Amy to stop pursuing that particular gap.
+
+This gives a direct, checkable test against the Nvidia trace: calls 3,
+5, 6, and 7 would each need to demonstrate an expected contribution
+*beyond* what calls 2 and 4 had already established - and none of them
+can, which is the concrete, mechanical reason the controller stops there
+rather than a count-based one. A legitimate long-running task still
+passes this test call after call, because each call really does target
+a different, specific, previously-unaddressed gap.
 
 ### 5. Failure handling and recovery
 
@@ -1037,6 +1163,33 @@ execution interfaces as `calendar_event` or `run_command` - the
 controller's own code never grows a special case for it, because every
 row in this table except the last is answered by something other than
 the controller.
+
+### Formal interface specification
+
+Before implementation starts, the boundary between the controller and
+every surrounding system should be a concrete interface, not an
+assumption left for whoever writes the code. This is also the direct
+test of whether a newly generated capability can enter without
+controller changes: it only can if these six interfaces are the *entire*
+surface the controller exposes and consumes.
+
+| Interface | Direction | Contents |
+|---|---|---|
+| Planner → controller | in | Normalized task and proposed plan (responsibility 1's execution request) |
+| Capability system → controller | in | Validated operation contracts (Capability Contract v1's resolved operations) |
+| Authorization system → controller | in | Permissions and approval decisions (permission/trust model's tier and approval records) |
+| Runtime → controller | in | Invocation acknowledgments and terminal execution results (lifecycle's `Dispatched`/`Completed` evidence) |
+| Evidence evaluator → controller | in | Structured findings and evidence references (this section's assessor output shape) |
+| Controller → autonomy engine / response generation | out | Execution outcome, unresolved work, and stopping reason (responsibility 6's terminal result) |
+
+Everything the controller does in responsibilities 1-6 above is defined
+purely in terms of what arrives on these six interfaces and what it
+emits on the last one - nothing else. A new generated capability that
+produces a valid contract for the first interface and valid runtime
+acknowledgments for the fourth needs no controller-side change at all;
+if a capability ever required the controller to special-case it outside
+these six interfaces, that would itself be a signal the capability
+hadn't actually entered through the capability system correctly.
 
 ### Validation scenarios (to pass on paper before implementation)
 
