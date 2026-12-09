@@ -1,29 +1,30 @@
 # POC 1: Declarative Workflow - Implementation Plan
 
-Status: **scoped implementation plan, not implementation.** This is the
-artifact requested before any code is written for proof-of-concept 1 -
-acceptance tests, affected services, persistence requirements, and
-explicit non-goals, per the decision to build the declarative-workflow
-POC before the generated-executable-capability POC
-(`docs/universal-execution-autonomy-architecture.md`, "Capabilities are
-composable and creatable" and "Recommended implementation order," steps
-6-7). Nothing here authorizes starting POC 2, touching
-`evidence_registry.py` (still frozen), or changing `safety_net.py`,
-retry behavior, or `usage_limits`.
+Status: **closed - validated.** Controller logic, both repositories
+(workflow state, invocation ledger), and the real Growth wiring are all
+implemented and verified, including against real PostgreSQL (see
+"Integration-phase findings" below). POC 1 is **frozen**: its passing
+test suite (unit tests against fakes plus the real-postgres integration
+tests) is now a regression gate, not a target for further expansion.
+Work on `docs/poc2-generated-executable-capability-plan.md` has begun;
+POC 2 must not require changes to POC 1's controller, schema, or
+dispatch-policy enforcement to accommodate generated code - if it seems
+to, that is a signal POC 2's own scope has drifted, not a reason to
+reopen POC 1.
 
 ### Authorization boundary, recorded explicitly
 
-- **Approved**: the architecture direction, and this POC 1 plan's
-  direction.
-- **Not yet authorized**: any controller code, migrations, or other
-  production changes. This plan is implementation *planning*, not an
-  implementation authorization - that remains a separate, later, explicit
-  decision once this document's contents (acceptance tests, schema,
-  sequencing) have themselves been reviewed and found sufficient.
+- **Approved and complete**: the architecture direction, this POC 1
+  plan's direction, controller implementation, both real repositories,
+  the invocation ledger, and real-postgres validation of all of the
+  above (workflow repository, invocation ledger, and both workflows
+  end-to-end).
 - Evidence Registry remains frozen.
 - Existing retry, safety-net, and `usage_limits` behavior remains
   untouched.
-- POC 2 remains deferred until POC 1 passes.
+- POC 2 is now in the design phase - see
+  `docs/poc2-generated-executable-capability-plan.md`. No POC 2 code is
+  authorized yet; that plan itself needs review first, same as this one did.
 
 ## Why this POC exists, and why it's separated from POC 2
 

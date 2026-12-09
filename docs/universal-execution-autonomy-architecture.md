@@ -1808,22 +1808,40 @@ capability hasn't separately earned.
    single capability spanning a wide risk range - including the
    negative case that shared-device scope alone, without another
    elevated risk dimension, does not force Approval-required.
-6. **Declarative-workflow proof of concept** - scoped implementation
-   plan now written: `docs/poc1-declarative-workflow-implementation-plan.md`.
-   Two real workflows (morning briefing; a deep-research
-   request/status pair, chosen specifically to exercise the persistent
-   gap model against a genuinely asynchronous pipeline), seven
-   acceptance tests, the minimal `agent-service` controller slice this
-   POC needs, durable record shapes, and explicit non-goals (no
-   generated code, Evidence Registry untouched, no real approval-UI
-   flow, no autonomy-engine-initiated execution). Success criterion:
-   Amy can create, validate, execute, resume, and verify a reusable
-   workflow with zero workflow-specific logic added to the controller.
-7. **Generated-capability proof of concept** - only after POC 1 passes, a
-   separate, later validation: new executable code, sandboxed, entering through the
-   trust-identity model with no accumulated trust at its own
-   environment/version until independently earned there - not assumed
-   to be covered by step 6's workflow-composition case.
+6. **Declarative-workflow proof of concept - closed, validated, frozen.**
+   `docs/poc1-declarative-workflow-implementation-plan.md`. Two real
+   workflows (morning briefing; a deep-research request/status pair,
+   chosen specifically to exercise the persistent gap model against a
+   genuinely asynchronous pipeline) implemented and verified end-to-end,
+   including against real PostgreSQL in the same session for both
+   durable repositories and both workflows - not merely against fakes.
+   The runtime-dedup integration gap discovered along the way
+   (skills-mcp's stateless transport has no invocation-ID tracking of
+   its own) was closed with a durable invocation ledger at the runtime
+   boundary, and an operation-class dispatch policy enforced at the
+   controller level, rather than weakening the controller's own
+   guarantees. Success criterion met: Amy can create, validate, execute,
+   resume, and verify a reusable workflow with zero workflow-specific
+   logic in the controller. This POC's passing test suite is now a
+   regression gate - no further expansion of its scope.
+7. **Generated-capability proof of concept - design in progress.**
+   `docs/poc2-generated-executable-capability-plan.md`. Answers a
+   different question than POC 1: not "can the controller execute a
+   trusted capability safely" (established) but "can Amy safely create a
+   new capability and have the same controller execute it," specifically
+   that a generated capability can never grant itself more access than
+   declared. Six things to demonstrate: generate one example capability;
+   validate its declared contract independently of its implementation
+   (static analysis, never trusting the generated code); execute it
+   inside a restricted sandbox; verify actual runtime behavior against
+   the declared contract as a second, independent check; provenance,
+   versioning, rollback, and human-controlled promotion; and an
+   adversarial test that generated code cannot escalate itself into a
+   more-trusted capability it was never granted. Explicitly out of
+   scope: any expansion of POC 1's controller, lifecycle, or
+   dispatch-policy enforcement to accommodate generated code - a
+   generated capability runs behind the exact same `CapabilityRuntime`
+   protocol POC 1 already defined.
 
 More traces distinguishing "extra calls that helped" from "extra calls
 that didn't" should accumulate alongside this work (to check the Nvidia
