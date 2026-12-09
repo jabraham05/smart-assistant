@@ -387,7 +387,34 @@ services:
       OLLAMA_HOST: http://ollama:11434
       DIGEST_MODEL: ${DIGEST_MODEL:-qwen3.5:9b}
       TAVILY_API_KEY: ${TAVILY_API_KEY}
+      # Amy's Display (docs/amy-display.md) - the display manager lives
+      # here. All optional: timezone for server-rendered times, a master
+      # switch for contextual (unrequested) screen changes, and an
+      # optional override of the services the system view watches.
+      DISPLAY_TIMEZONE: ${DISPLAY_TIMEZONE:-America/Los_Angeles}
+      DISPLAY_AUTO_ENABLED: ${DISPLAY_AUTO_ENABLED:-true}
+      DISPLAY_HEALTH_TARGETS: ${DISPLAY_HEALTH_TARGETS:-}
+      GPU_METRICS_URL: http://gpu-metrics:3020/gpu
     depends_on: [postgres]
+    networks: [assistant-net]
+
+  # Amy's Display GPU readings (docs/amy-display.md) - read-only
+  # nvidia-smi wrapper polled by event-bus's display manager. Same GPU
+  # reservation as ollama (needed for the runtime to expose the device and
+  # nvidia-smi), but it never allocates GPU memory. Internal-only.
+  gpu-metrics:
+    build:
+      context: ./gpu-metrics
+    restart: unless-stopped
+    environment:
+      NVIDIA_DRIVER_CAPABILITIES: utility
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
     networks: [assistant-net]
 
   # Owns document ingestion, chunking, embedding, hybrid retrieval, and the
@@ -631,6 +658,11 @@ services:
       # be reachable beyond localhost (Tailscale) and currently has no
       # auth at all. Single-user system, so one password, not a user table.
       AMY_AUTH_PASSWORD: ${AMY_AUTH_PASSWORD}
+      # Amy's Display kiosk (docs/amy-display.md): read-only token the Pi's
+      # browser opens /display?token=... with - only accepted on /display
+      # and /api/display/{stream,state}, never as a general login. Unset =
+      # the display page needs a normal logged-in session.
+      DISPLAY_ACCESS_TOKEN: ${DISPLAY_ACCESS_TOKEN:-}
       HONCHO_API_KEY: ${HONCHO_API_KEY}
       HONCHO_WORKSPACE_ID: smart-assistant
       # Identity picker choices (src/lib/identity.ts) - comma-separated,
