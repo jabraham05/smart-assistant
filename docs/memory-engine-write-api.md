@@ -272,11 +272,26 @@ is established; the self-alias tests use placeholder users.
 ### Relation modes
 | Mode | Existing active (same subject, predicate, object) | Otherwise |
 |---|---|---|
-| `add` | Same properties: **confirmed** (adds a source, may raise confidence). Only new keys: **enriched**. A changed value: stored as **proposed** and the active fact is untouched. | **created**. A `validUntil` in the past gives **recorded_historical** (stored as superseded). Warns when another active value exists for the same subject and predicate. |
+| `add` | Same properties: **confirmed** (adds a source, may raise confidence). Only new keys: **enriched**. A changed value: stored as **proposed** and the active fact is untouched. | **created**. A `validUntil` in the past gives **recorded_historical** (stored as superseded). Another active value for the same subject and predicate: a **single-valued** predicate holds the new one as **proposed** (see below); any other predicate creates it and warns. |
 | `replace` | Closes every **active** value for the subject and predicate at `validFrom` (default now), inserts the new value, and links `superseded_by`. **Already-ended history is never touched.** A replace that starts before a current value started is **422, fully rolled back**. The chain can only move forward in valid time. | Same. |
 | `end` | Sets superseded with `valid_until` (default now). | **rejected** (nothing to end). |
 | `retract` | Sets **rejected** (a correction); the row and its sources are kept. Verified human authority only. | Retracts a matching proposal if there is one, otherwise **rejected**. |
 | `correct` | **corrected**: the active row was *wrong*. It becomes `rejected` with `corrected_by` → a new row holding `correction` (`object`, `properties` (null deletes a key), `validFrom`, `validUntil`; unspecified fields carry over). Verified human authority only. | With `relationId`, a standalone historical record can be corrected (stays history). Otherwise **rejected**. |
+
+**Single-valued predicates.** A short, code-reviewed list
+(`SINGLE_VALUED_PREDICATES` in `proposal.ts`: `born_in`, `lives_in`,
+`married_to`, `reports_to`) names predicates that can have only one
+**current** value per subject. An `add` of a second current value is held as
+`proposed`, continues the version lineage, and its reason tells the caller
+to say what it means: `replace` (it changed) or `correct` (the current value
+is wrong). History (`validUntil` in the past) is never constrained, and
+concurrent adds are serialized by the `(subject, predicate)` lock, so only
+one becomes current. The list is deliberately conservative: anything not
+listed (`works_at`, `owns`, `uses`, `knows`, `member_of`, ...) stays
+multi-valued, because two current values are legitimate there. It is not an
+ontology and not model-editable; adding a predicate is a reviewed code
+change. A merge that would leave the survivor with two current values of a
+listed predicate is refused as a transfer conflict.
 
 **`correct` vs `replace`.** `replace` (and `end`) record a **change in the
 world**: the old fact *was* true until `valid_until`, then it is `superseded`.
@@ -438,8 +453,9 @@ claims to come from the UI. In one transaction the engine:
    already merged; the user's own entity can be a target but is never merged
    away; another user's own entity is never involved);
 3. validates **every** relation transfer before writing: a relation between
-   the two entities (would become a self-relation), or an active fact the
-   target already has, refuses the whole merge with all conflicts listed;
+   the two entities (would become a self-relation), an active fact the
+   target already has, or a second current value of a single-valued
+   predicate refuses the whole merge with all conflicts listed;
 4. re-points every relation (history included) from source to target, through
    the guard's merge exception (transaction-local `memory.merge_from` /
    `memory.merge_into`; any other re-pointing is refused by the database);
@@ -484,7 +500,7 @@ need.
   response names its `view`.
 
 ## Tests
-- `cd memory-engine && npm test` runs 26 unit tests (validation, trust policy,
+- `cd memory-engine && npm test` runs 27 unit tests (validation, trust policy,
   auth, provenance verification). The integration suite skips itself without a
   database.
 - `bash scripts/test-memory-service.sh` starts a throwaway pgvector container.
@@ -492,8 +508,8 @@ need.
   re-applied, rolled back (39's rollback restores 37's guard and 38's
   trigger verbatim, and keeps a pre-existing `fuzzystrmatch`) and
   re-applied, clones the migrated database once per integration suite, then
-  runs **86 tests** (26 unit + 60 integration: 24 write path, 11 resolution,
-  13 correction/versions, 12 merge). They cover:
+  runs **90 tests** (27 unit + 63 integration: 24 write path, 11 resolution,
+  15 correction/versions/single-valued, 13 merge). They cover:
   - everything above;
   - fabricated quotes, cross-user messages and Amy-authored "evidence";
   - refused `human_correction`;

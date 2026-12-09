@@ -267,6 +267,44 @@ describe("WP3 corrections and optimistic versions (integration)", { skip }, () =
     assert.equal(lowTrust.relations[0].version, v + 1, "low-trust replacement continues the lineage of what it would replace");
   });
 
+  test("single-valued predicates: a second current value is held, never a second active fact", async () => {
+    const robin = { name: "Robin Hale", type: "person" };
+    const first = await propose({ source: conv(), relations: [{ subject: robin, predicate: "lives_in", object: { name: "Millbrook", type: "place" } }] });
+    assert.equal(first.relations[0].outcome, "created");
+    const second = await propose({ source: conv(), relations: [{ subject: robin, predicate: "lives_in", object: { name: "Eastvale", type: "place" } }] });
+    assert.equal(second.relations[0].outcome, "proposed");
+    assert.equal(second.relations[0].status, "proposed");
+    assert.match(second.relations[0].reason!, /lives_in has one current value \(Millbrook\).*"replace".*"correct"/);
+    assert.equal(second.relations[0].version, first.relations[0].version! + 1, "the held conflict continues the lineage");
+    const activeCount = async (subject: string, predicate: string) => Number((await pool.query(
+      `SELECT count(*) n FROM memory_relations r JOIN entities e ON e.id = r.subject_entity_id
+        WHERE e.name = $1 AND r.predicate = $2 AND r.status = 'active'`, [subject, predicate])).rows[0].n);
+    assert.equal(await activeCount("Robin Hale", "lives_in"), 1);
+
+    // An explicit change still works, and history is never constrained.
+    const moved = await propose({ source: conv(), relations: [{ subject: robin, predicate: "lives_in", object: "Eastvale", mode: "replace" }] });
+    assert.equal(moved.relations[0].outcome, "replaced");
+    const past = await propose({ source: conv(), relations: [{ subject: robin, predicate: "lives_in", object: { name: "Oakport", type: "place" }, validFrom: "2015-01-01", validUntil: "2018-01-01" }] });
+    assert.equal(past.relations[0].outcome, "recorded_historical");
+    assert.equal(await activeCount("Robin Hale", "lives_in"), 1);
+
+    // Unlisted predicates stay multi-valued (warning only, as before).
+    await propose({ source: conv(), relations: [{ subject: robin, predicate: "works_at", object: { name: "Lucerne Publishing", type: "organization" } }] });
+    const job2 = await propose({ source: conv(), relations: [{ subject: robin, predicate: "works_at", object: { name: "Alpine Ski House", type: "organization" } }] });
+    assert.equal(job2.relations[0].outcome, "created");
+    assert.match(job2.relations[0].warnings![0], /possible conflict/);
+    assert.equal(await activeCount("Robin Hale", "works_at"), 2);
+  });
+
+  test("single-valued predicates: concurrent writers can't both make a value current", async () => {
+    const sam = { name: "Sam Okafor", type: "person" };
+    const managers = ["Dana Ruiz", "Lee Park", "Ari Cohen", "Mina Sato"];
+    const res = await Promise.all(managers.map((m) =>
+      propose({ source: conv(), relations: [{ subject: sam, predicate: "reports_to", object: { name: m, type: "person" } }] })));
+    assert.equal(res.filter((r) => r.relations[0].outcome === "created").length, 1);
+    assert.equal(res.filter((r) => r.relations[0].outcome === "proposed").length, 3);
+  });
+
   test("item 6: a replaced value's successor continues the version lineage", async () => {
     const add = await propose({ source: conv(), relations: [{ subject: "me", predicate: "commutes_by", object: { name: "Bus", type: "vehicle" } }] });
     const v = add.relations[0].version!;

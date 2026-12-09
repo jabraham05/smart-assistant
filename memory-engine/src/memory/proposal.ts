@@ -41,6 +41,21 @@ export const LIMITS = {
 
 // Below this a relation is stored as 'proposed' (kept, but not treated as
 // fact) rather than 'active'.
+// Predicates that can have only ONE current value per subject. Deliberately
+// short and conservative (a code change, reviewed - not an ontology, not
+// model-editable): only predicates where two simultaneous current values
+// are a contradiction for the facts Amy records. Anything not listed stays
+// multi-valued (works_at, owns, uses, knows, member_of ... can all
+// legitimately have several current values). A second current value for a
+// listed predicate is held as a proposed conflict; history (already-ended
+// facts) is never constrained.
+export const SINGLE_VALUED_PREDICATES: ReadonlySet<string> = new Set([
+  "born_in", // a birthplace never has two values
+  "lives_in", // the current primary residence
+  "married_to",
+  "reports_to", // the current direct manager
+]);
+
 export const MIN_ACTIVE_CONFIDENCE = 0.6;
 export const DEFAULT_CONFIDENCE = 0.8;
 

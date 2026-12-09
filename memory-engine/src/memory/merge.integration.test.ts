@@ -329,6 +329,20 @@ describe("WP3 human-approved entity merge (integration)", { skip }, () => {
     assert.equal((await merge(b, a)).status, "merged", "and the same merge succeeds once the fault is gone");
   });
 
+  test("single-valued predicates: a merge can't leave the survivor with two current values", async () => {
+    const keep = await entity("Kim Abara", "person");
+    const dup = await entity("Kim A. Abara", "person");
+    await propose({ source: conv(), relations: [{ subject: { id: keep }, predicate: "lives_in", object: { name: "Harbourside", type: "place" } }] });
+    const other = await propose({ source: conv(), relations: [{ subject: { id: dup }, predicate: "lives_in", object: { name: "Hillcrest", type: "place" } }] });
+    const err = await merge(dup, keep).then(() => null, (e: unknown) => e as MergeRefusedError);
+    assert.ok(err instanceof MergeRefusedError && err.httpStatus === 409);
+    assert.deepEqual(err.response.conflicts!.map((c) => c.relationId), [other.relations[0].relationId]);
+    assert.match(err.response.conflicts![0].reason, /one current value/);
+    // Resolved the human way (it was the wrong value), the merge goes through.
+    await propose({ source: fix("Kim never lived in Hillcrest"), relations: [{ subject: { id: dup }, predicate: "lives_in", object: "Hillcrest", mode: "retract" }] });
+    assert.equal((await merge(dup, keep)).status, "merged");
+  });
+
   test("HTTP: 200 merged from the UI token, 403 from agent-service, 409 conflicts", async () => {
     const a = await entity("Relecloud");
     const b = await entity("Relecloud Labs");

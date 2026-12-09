@@ -3,7 +3,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { normalizeMerge } from "./merge.js";
-import { ProposalError, normalizeProposal, parseEntityRef } from "./proposal.js";
+import { ProposalError, SINGLE_VALUED_PREDICATES, normalizePredicate, normalizeProposal, parseEntityRef } from "./proposal.js";
+
+test("single-valued predicate list stays conservative and normalized", () => {
+  assert.deepEqual([...SINGLE_VALUED_PREDICATES].sort(), ["born_in", "lives_in", "married_to", "reports_to"]);
+  for (const p of SINGLE_VALUED_PREDICATES) assert.equal(normalizePredicate(p), p, `${p} must be in normalized form`);
+  for (const multi of ["works_at", "owns", "uses", "knows", "member_of", "studied_at"]) {
+    assert.ok(!SINGLE_VALUED_PREDICATES.has(multi), `${multi} can legitimately have several current values`);
+  }
+});
 
 const UUID = "3f2a1c4e-5b6d-4e7f-8a9b-0c1d2e3f4a5b";
 const UUID2 = "9e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c6b";

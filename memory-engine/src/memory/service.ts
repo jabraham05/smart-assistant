@@ -36,6 +36,7 @@ import { verifySource, type MessageLookup, type SourceVerdict } from "./provenan
 import {
   normalizeProposal,
   RECORD_TYPES,
+  SINGLE_VALUED_PREDICATES,
   canonicalJson,
   compareProperties,
   decideStatus,
@@ -895,6 +896,30 @@ async function applyRelation(
 
   // A fact that already ended ("worked at Contoso until 2022") is history.
   const historical = isPastDate(r.validUntil);
+
+  // Single-valued predicate (proposal.ts): a second CURRENT value is a
+  // contradiction, so it's held for review instead of becoming a second
+  // active fact. The caller states what it means with "replace" (a real
+  // change) or "correct" (the current value was wrong). History isn't
+  // constrained. Serialized by the rel:<subject>:<predicate> lock.
+  if (!historical && SINGLE_VALUED_PREDICATES.has(r.predicate)) {
+    const current = await client.query<{ name: string; version: number }>(
+      `SELECT e.name, r.version FROM memory_relations r JOIN entities e ON e.id = r.object_entity_id
+        WHERE r.subject_entity_id = $1 AND r.predicate = $2 AND r.status = 'active'`,
+      [subjectId, r.predicate],
+    );
+    if (current.rows.length) {
+      const lineage = Math.max(...current.rows.map((x) => x.version)) + 1;
+      const held = await insertRelation(client, subjectId, r, objectId, "proposed", r.validFrom, r.validUntil, lineage);
+      await attach(held);
+      return {
+        ...base, relationId: held, outcome: "proposed", status: "proposed",
+        reason: `${r.predicate} has one current value (${current.rows.map((x) => x.name).join(", ")}); held as a conflict. ` +
+          `Use mode "replace" if it changed, or "correct" if the current value is wrong`,
+      };
+    }
+  }
+
   const id = await insertRelation(client, subjectId, r, objectId, historical ? "superseded" : "active", r.validFrom, r.validUntil);
   await attach(id);
 
