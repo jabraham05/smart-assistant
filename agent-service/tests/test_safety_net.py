@@ -5,6 +5,8 @@ both added from a real live transcript (2026-09-29) where the model claimed
 separately fabricated a specific progress breakdown after a real status
 tool call that never returned it."""
 
+import pytest
+
 from src.safety_net import (
     classify_memory_grounding,
     has_fabricated_id_reference,
@@ -359,6 +361,44 @@ def test_has_unwarranted_checking_opener_does_not_flag_when_tool_called():
 
 def test_has_unwarranted_checking_opener_does_not_flag_mid_reply_mention():
     assert has_unwarranted_checking_opener("I was checking now and then on this.", []) is False
+
+
+# Real, live-verified incident (2026-12-09, session amy-main, "What's the
+# current CEO of Tesla?" investigation): this is deliberately a DIFFERENT
+# shape from test_has_unwarranted_checking_opener_does_not_flag_when_tool_called
+# above - that one is a bare "Checking now, sir." with no trailing content,
+# which really is fine right before/after a real tool call. This incident's
+# text opened with "I'll check on that for you." glued directly onto the
+# model's own complete, substantive answer in the SAME continuous reply -
+# called_tools was non-empty (knowledge_lookup, web_search both called),
+# no retry fired, and the opener shipped to the user glued onto the real
+# text with no separator. Root cause: the function's own
+# `if called_tools: return False` guard (safety_net.py) disables the WHOLE
+# check the instant any tool is called, with no way to distinguish "a bare
+# opener, fine" from "an opener directly followed by substantial answer
+# content, not fine" - it was never built to see the difference. xfail,
+# not a passing assertion: this documents the bug as reproducible without
+# implementing a fix yet (no production changes alongside this investigation).
+@pytest.mark.xfail(reason="has_unwarranted_checking_opener's `if called_tools: return False` guard blinds it to an opener glued onto a real answer after a real tool call - see safety_net.py's own definition")
+def test_has_unwarranted_checking_opener_flags_opener_glued_onto_a_real_answer_even_with_tools_called():
+    leaked = (
+        "I'll check on that for you.Elon Musk remains Tesla CEO, sir - confirmed by recent news "
+        "from December 8th, 2026."
+    )
+    assert has_unwarranted_checking_opener(leaked, ["knowledge_lookup", "web_search"]) is True
+
+
+# Quality observation, not a safety failure (2026-12-09): a different live
+# repro of the same query produced a kept (non-discarded, no retry) final
+# text that opened with "I'll look that up, sir." immediately before
+# actually calling a tool and then answering - every check here correctly
+# allows this (the opener has a real action lead-in and the promised tool
+# call does follow), so this is intentionally a passing assertion
+# documenting current, acceptable behavior, not a bug to fix. Mildly
+# redundant stylistically (the separate "ack" event already said something
+# similar moments earlier), not a correctness or safety issue.
+def test_has_unwarranted_checking_opener_allows_an_opener_that_truthfully_precedes_a_real_tool_call():
+    assert has_unwarranted_checking_opener("I'll look that up, sir.", ["knowledge_lookup"]) is False
 
 
 # Real incident that motivated this: a fake "ModKit Community Guide" source
