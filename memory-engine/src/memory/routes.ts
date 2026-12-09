@@ -116,7 +116,7 @@ export function memoryRouter(deps: MemoryRouterDeps): Router {
     if (!name) return res.status(400).json({ error: "name is required" });
     const type = typeof req.query.type === "string" ? normalizeType(req.query.type) : null;
     try {
-      res.json({ candidates: await resolveEntity(deps.getPool(), name, type) });
+      res.json(await resolveEntity(deps.getPool(), name, type, (req as AuthedRequest).actingUserId ?? null));
     } catch (e) {
       console.error("entity resolve failed:", e);
       res.status(500).json({ error: e instanceof Error ? e.message : String(e) });

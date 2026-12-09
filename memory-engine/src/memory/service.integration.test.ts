@@ -113,7 +113,7 @@ describe("memory write path (integration)", { skip }, () => {
     const r3 = await propose({ source: conv(), entities: [{ name: "Never Heard Of It" }] });
     assert.equal(r3.entities[0].outcome, "not_found");
     assert.equal(await count("SELECT count(*) n FROM entities WHERE name = 'Never Heard Of It'"), 0);
-    const cands = await resolveEntity(pool, "contoso", null);
+    const cands = (await resolveEntity(pool, "contoso", null)).candidates;
     assert.equal(cands.length, 1);
     assert.equal(cands[0].matchedBy, "alias");
   });
@@ -130,7 +130,7 @@ describe("memory write path (integration)", { skip }, () => {
 
   test("knowledge records are never matched by name", async () => {
     await pool.query("INSERT INTO entities (type, name) VALUES ('fact', 'Postgres')");
-    const cands = await resolveEntity(pool, "Postgres", null);
+    const cands = (await resolveEntity(pool, "Postgres", null)).candidates;
     assert.ok(cands.every((c) => c.type !== "fact"));
     assert.equal(cands.length, 1);
   });

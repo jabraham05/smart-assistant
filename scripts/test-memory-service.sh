@@ -34,7 +34,15 @@ apply "$ROOT/postgres/init/38-create-memory-write-log-and-outbox.sql"
 apply "$ROOT/postgres/rollback/38-create-memory-write-log-and-outbox.down.sql"
 apply "$ROOT/postgres/init/38-create-memory-write-log-and-outbox.sql"
 echo "migration 38: apply / re-apply / rollback / re-apply OK"
+apply "$ROOT/postgres/init/39-memory-entity-resolution.sql"
+apply "$ROOT/postgres/init/39-memory-entity-resolution.sql"
+apply "$ROOT/postgres/rollback/39-memory-entity-resolution.down.sql"
+# After rollback, 37's guard must be back exactly (no merge exception).
+docker exec "$NAME" psql -At -U assistant -d research -c "SELECT position('merge_from' in prosrc) = 0 FROM pg_proc WHERE proname = 'memory_relations_guard'" | grep -qx t
+apply "$ROOT/postgres/init/39-memory-entity-resolution.sql"
+echo "migration 39: apply / re-apply / rollback (37 guard restored) / re-apply OK"
+if [ "${MIGRATIONS_ONLY:-}" = "1" ]; then exit 0; fi
 
 PORT="$(docker port "$NAME" 5432/tcp | head -1 | sed 's/.*://')"
 cd "$ROOT/memory-engine"
-MEMORY_TEST_PG_PORT="$PORT" node --import tsx --test src/memory/*.test.ts
+MEMORY_TEST_PG_PORT="$PORT" node --import tsx --test --test-concurrency=1 src/memory/*.test.ts

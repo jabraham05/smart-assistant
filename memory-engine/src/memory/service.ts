@@ -23,6 +23,15 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import type { Caller } from "./auth.js";
+import {
+  checkSelection,
+  findMatches,
+  followRedirect,
+  recordResolutionRequest,
+  type CandidateContext,
+  type MatchKind,
+  type ResolutionRequest,
+} from "./resolution.js";
 import { verifySource, type MessageLookup, type SourceVerdict } from "./provenance.js";
 import {
   normalizeProposal,
@@ -59,14 +68,20 @@ export class ProposalRejectedError extends Error {
   }
 }
 
-export type EntityOutcomeKind = "resolved" | "created" | "ambiguous" | "not_found" | "rejected";
+// needs_resolution: no exact match, but possible matches exist - the
+// engine will NOT create a new entity; the caller must choose (see
+// `resolution`).
+export type EntityOutcomeKind = "resolved" | "created" | "ambiguous" | "needs_resolution" | "not_found" | "rejected";
 export interface EntityOutcome {
   index: number | null; // position in `entities`, or null for a ref that only appeared in a relation
   ref: string;
   entityId: string | null;
   outcome: EntityOutcomeKind;
+  matchedBy?: MatchKind | "id" | "self" | "selected";
   reason?: string;
-  candidates?: string[];
+  candidates?: string[]; // candidate ids (same as resolution.candidates[].id)
+  resolution?: ResolutionRequest;
+  redirectedFrom?: string; // the merged entity an id reference pointed at
   warnings?: string[];
 }
 
@@ -138,15 +153,16 @@ async function lock(client: PoolClient, keys: string[]): Promise<void> {
   }
 }
 
-// One round trip: Postgres's memory_name_key() is the single definition.
-async function nameKeys(client: PoolClient, names: string[]): Promise<Map<string, string>> {
+// One round trip: Postgres's memory_name_key()/memory_name_tokens() are
+// the single definitions.
+async function nameKeys(client: PoolClient, names: string[]): Promise<{ keys: Map<string, string>; tokens: Map<string, string[]> }> {
   const unique = [...new Set(names)];
-  if (!unique.length) return new Map();
-  const { rows } = await client.query<{ n: string; k: string }>(
-    "SELECT n, memory_name_key(n) AS k FROM unnest($1::text[]) AS n",
+  if (!unique.length) return { keys: new Map(), tokens: new Map() };
+  const { rows } = await client.query<{ n: string; k: string; t: string[] }>(
+    "SELECT n, memory_name_key(n) AS k, memory_name_tokens(n) AS t FROM unnest($1::text[]) AS n",
     [unique],
   );
-  return new Map(rows.map((r) => [r.n, r.k]));
+  return { keys: new Map(rows.map((r) => [r.n, r.k])), tokens: new Map(rows.map((r) => [r.n, r.t])) };
 }
 
 function isPastDate(iso: string | null): boolean {
@@ -243,16 +259,96 @@ export async function applyProposal(
       ...allRefs.flatMap((r) => (r.kind === "name" ? [r.name] : [])),
       ...p.entities.flatMap((e) => e.aliases),
     ];
-    const keys = await nameKeys(client, names);
+    const { keys, tokens } = await nameKeys(client, names);
+    // Token locks: "Alex" and "Alex Rivera" share a token, so two proposals
+    // creating them concurrently serialize and the second SEES the first as
+    // a possible match instead of creating a parallel duplicate. (Typo-only
+    // near-matches share no token; that race is documented, not locked.)
     await lock(client, [
-      ...allRefs.flatMap((r) => (r.kind === "name" ? [`entity:${keys.get(r.name)}`] : [])),
-      ...p.entities.flatMap((e) => e.aliases.map((a) => `entity:${keys.get(a)}`)),
+      ...allRefs.flatMap((r) => (r.kind === "name" ? [`entity:${keys.get(r.name)}`, ...(tokens.get(r.name) ?? []).map((t) => `tok:${t}`)] : [])),
+      ...p.entities.flatMap((e) => e.aliases.flatMap((a) => [`entity:${keys.get(a)}`, ...(tokens.get(a) ?? []).map((t) => `tok:${t}`)])),
       ...(allRefs.some((r) => r.kind === "self") ? [`self:${ctx.userId ?? ""}`] : []),
     ]);
 
     const touched = new Map<string, string>(); // entityId -> outbox reason
     const resolved = new Map<string, EntityOutcome>(); // refKey -> outcome
     const sourceTable = p.source.table ?? p.source.type;
+
+    const createdHere = new Set<string>(); // entities created by THIS proposal
+
+    const createEntity = async (ref: { name: string; type: string }, description: string | null): Promise<string> => {
+      const ins = await client.query<{ id: string }>(
+        `INSERT INTO entities (type, name, description, source_table, source_id, metadata)
+         VALUES ($1, $2, $3, $4, $5, '{"createdBy":"memory-engine"}'::jsonb) RETURNING id`,
+        [ref.type, ref.name, description, sourceTable, p.source.ref],
+      );
+      const id = ins.rows[0].id;
+      touched.set(id, "entity_created");
+      createdHere.add(id);
+      return id;
+    };
+
+    const askToResolve = async (
+      ref: { name: string; type: string | null }, index: number | null, rk: string, key: string,
+      kind: "ambiguous" | "possible", candidates: Awaited<ReturnType<typeof findMatches>>["exact"], reason: string,
+    ): Promise<EntityOutcome> => {
+      const resolution = await recordResolutionRequest(client, {
+        caller: ctx.caller.name, userId: ctx.userId, name: ref.name, key, type: ref.type, kind, candidates,
+      });
+      return {
+        index, ref: rk, entityId: null, outcome: kind === "ambiguous" ? "ambiguous" : "needs_resolution",
+        reason, candidates: candidates.map((c) => c.id), resolution,
+      };
+    };
+
+    // Name resolution (WP3). Deterministic; a near-match is never an
+    // identity decision and never permits creating a parallel entity.
+    const resolveName = async (
+      ref: Extract<EntityRef, { kind: "name" }>, index: number | null, rk: string, description: string | null,
+    ): Promise<EntityOutcome> => {
+      const key = keys.get(ref.name)!;
+      const m = await findMatches(client, key, ref.type, ctx.userId);
+
+      if (ref.resolution) {
+        const sel = await checkSelection(client, ref.resolution, { caller: ctx.caller.name, userId: ctx.userId, key, type: ref.type });
+        if (!sel.ok) return { index, ref: rk, entityId: null, outcome: "rejected", reason: `resolution refused: ${sel.reason}` };
+        if (sel.choose !== "new") {
+          const hit = await followRedirect(client, sel.choose);
+          if (!hit) return { index, ref: rk, entityId: null, outcome: "rejected", reason: "chosen entity no longer exists" };
+          return {
+            index, ref: rk, entityId: hit.id, outcome: "resolved", matchedBy: "selected",
+            ...(hit.redirectedFrom ? { redirectedFrom: hit.redirectedFrom, warnings: [`entity ${hit.redirectedFrom} was merged into ${hit.id}`] } : {}),
+          };
+        }
+        // "new": only valid if the caller saw every candidate that exists
+        // NOW. Anything that appeared since gets a fresh request.
+        const now = [...m.exact, ...m.possible];
+        const unseen = now.filter((c) => !sel.offered.has(c.id));
+        if (unseen.length) {
+          return askToResolve(ref, index, rk, key, m.exact.length ? "ambiguous" : "possible", now,
+            `${unseen.length} new candidate(s) appeared since the resolution request; choose again`);
+        }
+        if (!ref.type) return { index, ref: rk, entityId: null, outcome: "rejected", reason: "choose \"new\" needs a type to create the entity" };
+        const id = await createEntity({ name: ref.name, type: ref.type }, description);
+        return { index, ref: rk, entityId: id, outcome: "created", matchedBy: "selected" };
+      }
+
+      if (m.exact.length === 1) {
+        return { index, ref: rk, entityId: m.exact[0].id, outcome: "resolved", matchedBy: m.exact[0].matchedBy };
+      }
+      if (m.exact.length > 1) {
+        // Never guess between existing entities: a wrong merge
+        // contaminates everything linked to it.
+        return askToResolve(ref, index, rk, key, "ambiguous", m.exact, `${m.exact.length} entities match exactly; choose one`);
+      }
+      if (m.possible.length) {
+        return askToResolve(ref, index, rk, key, "possible", m.possible,
+          `no exact match, but ${m.possible.length} possible match(es); choose one or "new"`);
+      }
+      if (!ref.type) return { index, ref: rk, entityId: null, outcome: "not_found", reason: "no match; include a type to create it" };
+      const id = await createEntity({ name: ref.name, type: ref.type }, description);
+      return { index, ref: rk, entityId: id, outcome: "created" };
+    };
 
     const resolveRef = async (ref: EntityRef, index: number | null, description: string | null): Promise<EntityOutcome> => {
       const rk = refKey(ref);
@@ -261,20 +357,24 @@ export async function applyProposal(
       let out: EntityOutcome;
 
       if (ref.kind === "id") {
-        const { rows } = await client.query<{ id: string }>("SELECT id FROM entities WHERE id = $1", [ref.id]);
-        out = rows[0]
-          ? { index, ref: rk, entityId: rows[0].id, outcome: "resolved" }
-          : { index, ref: rk, entityId: null, outcome: "not_found", reason: "no entity with that id" };
+        const hit = await followRedirect(client, ref.id);
+        out = !hit
+          ? { index, ref: rk, entityId: null, outcome: "not_found", reason: "no entity with that id" }
+          : hit.redirectedFrom
+            ? { index, ref: rk, entityId: hit.id, outcome: "resolved", matchedBy: "id", redirectedFrom: hit.redirectedFrom,
+                warnings: [`entity ${hit.redirectedFrom} was merged into ${hit.id}`] }
+            : { index, ref: rk, entityId: hit.id, outcome: "resolved", matchedBy: "id" };
       } else if (ref.kind === "self") {
         if (!ctx.userId) {
           out = { index, ref: rk, entityId: null, outcome: "rejected", reason: "no acting user (X-Amy-User-Id) to resolve 'me'" };
         } else {
           const { rows } = await client.query<{ id: string }>(
-            "SELECT id FROM entities WHERE type = 'person' AND metadata->>'selfUserId' = $1 ORDER BY created_at LIMIT 1",
+            `SELECT id FROM entities WHERE type = 'person' AND metadata->>'selfUserId' = $1 AND merged_into IS NULL
+              ORDER BY created_at LIMIT 1`,
             [ctx.userId],
           );
           if (rows[0]) {
-            out = { index, ref: rk, entityId: rows[0].id, outcome: "resolved" };
+            out = { index, ref: rk, entityId: rows[0].id, outcome: "resolved", matchedBy: "self" };
           } else {
             const ins = await client.query<{ id: string }>(
               `INSERT INTO entities (type, name, aliases, source_table, source_id, metadata)
@@ -282,44 +382,13 @@ export async function applyProposal(
                RETURNING id`,
               [sourceTable, p.source.ref, ctx.userId],
             );
-            out = { index, ref: rk, entityId: ins.rows[0].id, outcome: "created" };
+            out = { index, ref: rk, entityId: ins.rows[0].id, outcome: "created", matchedBy: "self" };
             touched.set(out.entityId!, "entity_created");
+            createdHere.add(out.entityId!);
           }
         }
       } else {
-        const key = keys.get(ref.name)!;
-        // Deterministic lookup only. Knowledge records and users' self
-        // entities never match by name.
-        const { rows } = await client.query<{ id: string }>(
-          `SELECT id FROM entities
-            WHERE (name_key = $1 OR aliases @> ARRAY[$1])
-              AND type <> ALL($2::text[])
-              AND NOT (metadata ? 'selfUserId')
-              AND ($3::text IS NULL OR type = $3)
-            ORDER BY created_at`,
-          [key, [...RECORD_TYPES], ref.type],
-        );
-        if (rows.length === 1) {
-          out = { index, ref: rk, entityId: rows[0].id, outcome: "resolved" };
-        } else if (rows.length > 1) {
-          // Never guess between existing entities: a wrong merge
-          // contaminates everything linked to it.
-          out = {
-            index, ref: rk, entityId: null, outcome: "ambiguous",
-            reason: `${rows.length} entities match; pass an id or a type`,
-            candidates: rows.map((r) => r.id),
-          };
-        } else if (!ref.type) {
-          out = { index, ref: rk, entityId: null, outcome: "not_found", reason: "no match; include a type to create it" };
-        } else {
-          const ins = await client.query<{ id: string }>(
-            `INSERT INTO entities (type, name, description, source_table, source_id, metadata)
-             VALUES ($1, $2, $3, $4, $5, '{"createdBy":"memory-engine"}'::jsonb) RETURNING id`,
-            [ref.type, ref.name, description, sourceTable, p.source.ref],
-          );
-          out = { index, ref: rk, entityId: ins.rows[0].id, outcome: "created" };
-          touched.set(out.entityId!, "entity_created");
-        }
+        out = await resolveName(ref, index, rk, description);
       }
       resolved.set(rk, { ...out, index: null });
       return out;
@@ -329,7 +398,10 @@ export async function applyProposal(
     for (const e of p.entities) {
       const out = await resolveRef(e.ref, e.index, e.description);
       if (out.entityId && e.aliases.length) {
-        out.warnings = await addAliases(client, out.entityId, e.aliases.map((a) => keys.get(a)!), touched);
+        const w = await addAliases(client, out.entityId, e.aliases.map((a) => keys.get(a)!), touched, {
+          createdHere: createdHere.has(out.entityId), authority: ctx.verdict.authority,
+        });
+        if (w.length) out.warnings = [...(out.warnings ?? []), ...w];
       }
       entityOutcomes.push(out);
     }
@@ -526,23 +598,39 @@ async function insertLog(
   );
 }
 
-async function addAliases(client: PoolClient, entityId: string, aliasKeys: string[], touched: Map<string, string>): Promise<string[]> {
+// Aliases are identity claims ("these names are the same thing"), so who
+// may add them is policy, not convenience:
+//   - the user's SELF entity: only verified human authority (the user's own
+//     words, or a logged-in human UI) - never inference, never a document;
+//   - an entity that existed before this proposal: not from inference;
+//   - an entity created by this same proposal: any authority.
+// An alias another visible entity of the same type already answers to is
+// skipped (it would make lookups ambiguous; that is a merge question).
+async function addAliases(
+  client: PoolClient, entityId: string, aliasKeys: string[], touched: Map<string, string>,
+  opts: { createdHere: boolean; authority: "human" | "attested" | "inference" },
+): Promise<string[]> {
   const warnings: string[] = [];
-  const { rows } = await client.query<{ type: string; name_key: string; aliases: string[] }>(
-    "SELECT type, name_key, aliases FROM entities WHERE id = $1 FOR UPDATE",
+  const { rows } = await client.query<{ type: string; name_key: string; aliases: string[]; is_self: boolean }>(
+    "SELECT type, name_key, aliases, (metadata ? 'selfUserId') AS is_self FROM entities WHERE id = $1 FOR UPDATE",
     [entityId],
   );
   const entity = rows[0];
+  if (entity.is_self && opts.authority !== "human") {
+    return ["aliases for the user's own entity need a verified user statement or a human UI action; none added"];
+  }
+  if (!entity.is_self && !opts.createdHere && opts.authority === "inference") {
+    return ["aliases for an existing entity can't come from inference or unverified sources; none added"];
+  }
   for (const key of new Set(aliasKeys)) {
     if (!key || key === entity.name_key || entity.aliases.includes(key)) continue;
-    // An alias another same-typed entity already answers to would make
-    // future lookups ambiguous - skip it rather than silently overlap.
-    const clash = await client.query(
-      `SELECT 1 FROM entities WHERE id <> $1 AND type = $2 AND (name_key = $3 OR aliases @> ARRAY[$3]) LIMIT 1`,
+    const clash = await client.query<{ id: string }>(
+      `SELECT id FROM entities WHERE id <> $1 AND type = $2 AND merged_into IS NULL
+          AND (name_key = $3 OR aliases @> ARRAY[$3]) LIMIT 1`,
       [entityId, entity.type, key],
     );
     if (clash.rows.length) {
-      warnings.push(`alias '${key}' skipped: another ${entity.type} already uses it`);
+      warnings.push(`alias '${key}' skipped: another ${entity.type} (${clash.rows[0].id}) already uses it - if they are the same, merge them`);
       continue;
     }
     await client.query("UPDATE entities SET aliases = array_append(aliases, $2), updated_at = now() WHERE id = $1", [entityId, key]);
@@ -741,20 +829,15 @@ async function applyRelation(
 
 // --- Reads (no writes; used for verification and, later, WP5) ------------
 
+// Read-only: the same classification the write path uses. `candidates`
+// are exact name/alias matches (a single one would resolve); `possible`
+// are near-matches that would block creation and require a choice.
 export async function resolveEntity(
-  pool: Pool, name: string, type: string | null,
-): Promise<Array<{ id: string; type: string; name: string; aliases: string[]; matchedBy: string }>> {
-  const { rows } = await pool.query(
-    `SELECT id, type, name, aliases,
-            CASE WHEN name_key = memory_name_key($1) THEN 'name' ELSE 'alias' END AS "matchedBy"
-       FROM entities
-      WHERE (name_key = memory_name_key($1) OR aliases @> ARRAY[memory_name_key($1)])
-        AND type <> ALL($2::text[]) AND NOT (metadata ? 'selfUserId')
-        AND ($3::text IS NULL OR type = $3)
-      ORDER BY created_at LIMIT 20`,
-    [name, [...RECORD_TYPES], type],
-  );
-  return rows;
+  pool: Pool, name: string, type: string | null, userId: string | null = null,
+): Promise<{ candidates: CandidateContext[]; possible: CandidateContext[] }> {
+  const { rows } = await pool.query<{ k: string }>("SELECT memory_name_key($1) AS k", [name]);
+  const m = await findMatches(pool, rows[0].k, type, userId);
+  return { candidates: m.exact, possible: m.possible };
 }
 
 // Three views, explicitly named (see "Time" in the API doc):
