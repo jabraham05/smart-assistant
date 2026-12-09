@@ -192,21 +192,28 @@ export async function retrieveMemory(
   ]);
 
   // The interpretation's contribution to a fact: question words it stands
-  // for. A bridge counts when the predicate matches and its endpoints fit
-  // in either orientation (the writer's orientation of e.g. married_to is
-  // arbitrary); a resolved name counts when the fact touches that entity.
+  // for. A bridge counts when the predicate matches and BOTH endpoints fit
+  // in the stated direction (either direction only for a symmetric
+  // predicate); a resolved name counts when the fact touches that entity.
   const fits = (slot: string | null, id: string, self: boolean) => slot === null || (slot === "self" ? self : slot === id);
-  const interpreted = (f: RelationFact): string[] => {
-    if (!interp) return [];
-    const out = new Set<string>();
-    for (const b of interp.bridges) {
-      if (b.predicate !== f.predicate) continue;
+  // Returns the words to ADD (bridges it fits, names it touches) and the
+  // words to WITHDRAW: a fact with a bridged predicate that fits none of
+  // that predicate's bridges contradicts the stated direction ("who reports
+  // to me?" vs "I report to Morgan"), so it may not keep matching on the
+  // very words the bridge stands for - not even lexically.
+  const interpreted = (f: RelationFact): { add: string[]; withdraw: string[] } => {
+    if (!interp) return { add: [], withdraw: [] };
+    const add = new Set<string>(), withdraw = new Set<string>();
+    const same = interp.bridges.filter((b) => b.predicate === f.predicate);
+    for (const b of same) {
       const forward = fits(b.subject, f.subjectId, f.subjectIsSelf) && fits(b.object, f.objectId, f.objectIsSelf);
-      const reverse = fits(b.subject, f.objectId, f.objectIsSelf) && fits(b.object, f.subjectId, f.subjectIsSelf);
-      if (forward || reverse) b.lexemes.forEach((l) => out.add(l));
+      const reverse = b.symmetric && fits(b.subject, f.objectId, f.objectIsSelf) && fits(b.object, f.subjectId, f.subjectIsSelf);
+      if (forward || reverse) b.lexemes.forEach((l) => add.add(l));
     }
-    for (const e of interp.entities) if (f.subjectId === e.id || f.objectId === e.id) e.lexemes.forEach((l) => out.add(l));
-    return [...out];
+    if (same.length && !add.size) same.forEach((b) => b.lexemes.forEach((l) => withdraw.add(l)));
+    for (const e of interp.entities) if (f.subjectId === e.id || f.objectId === e.id) e.lexemes.forEach((l) => add.add(l));
+    for (const l of add) withdraw.delete(l);
+    return { add: [...add], withdraw: [...withdraw] };
   };
   // Proposals only when the question asked about ideas under consideration,
   // only in the current view, and always rendered as proposed.
@@ -218,9 +225,9 @@ export async function retrieveMemory(
   for (const f of [...bridged, ...touched]) if (!pool.has(f.id)) pool.set(f.id, { fact: f, matched: [] });
   const extra = new Map<string, string[]>();
   for (const m of pool.values()) {
-    const add = interpreted(m.fact);
+    const { add, withdraw } = interpreted(m.fact);
     if (add.length) extra.set(m.fact.id, add);
-    m.matched = [...new Set([...m.matched, ...add])].sort();
+    m.matched = [...new Set([...m.matched, ...add])].filter((l) => !withdraw.includes(l)).sort();
   }
 
   // Facts: visible in the view; direct if they cover the query on their own.

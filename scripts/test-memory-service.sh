@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs memory-engine's write-path integration tests against a THROWAWAY
-# pgvector container with migrations 23, 37, 38, 39 and 40 applied. Never touches
+# pgvector container with migrations 13/15/22/31 (memory) and 23, 37, 38,
+# 39 and 40 applied. Never touches
 # the live database.
 #
 # Usage: bash scripts/test-memory-service.sh   (needs memory-engine/node_modules)
@@ -62,8 +63,15 @@ q "SELECT count(*) FROM pg_extension WHERE extname = 'fuzzystrmatch'" | grep -qx
 restored_37_38
 apply "$ROOT/postgres/init/39-memory-entity-resolution.sql"
 echo "migration 39: apply / re-apply / rollback (37 guard + 38 trigger restored, own extension dropped) / re-apply OK"
+# The memory database, from its own migrations (13 creates it; 31 also
+# alters growth, which isn't here: only its memory section).
+apply "$ROOT/postgres/init/13-create-memory-db.sql"
+apply "$ROOT/postgres/init/15-add-memory-metadata-columns.sql"
+apply "$ROOT/postgres/init/22-add-memory-grounding-column.sql"
+sed '/^\\connect growth/,$d' "$ROOT/postgres/init/31-add-user-id-columns.sql" > "/tmp/$NAME-31.sql"
+apply "/tmp/$NAME-31.sql"
+rm -f "/tmp/$NAME-31.sql"
 # 40 spans both databases (memory: session owners; research: relation owner).
-docker exec "$NAME" psql -q -U assistant -d postgres -c "CREATE DATABASE memory" >/dev/null
 apply "$ROOT/postgres/init/40-memory-retrieval-isolation.sql"
 apply "$ROOT/postgres/init/40-memory-retrieval-isolation.sql"
 apply "$ROOT/postgres/rollback/40-memory-retrieval-isolation.down.sql"
@@ -75,9 +83,10 @@ if [ "${MIGRATIONS_ONLY:-}" = "1" ]; then exit 0; fi
 
 # Each integration suite gets its own clone of the migrated database, so
 # suites can't see each other's rows.
-for db in research_service research_resolution research_correction research_merge; do
+for db in research_service research_resolution research_correction research_merge research_retrieval; do
   docker exec "$NAME" psql -q -U assistant -d postgres -c "CREATE DATABASE $db TEMPLATE research" >/dev/null
 done
+docker exec "$NAME" psql -q -U assistant -d postgres -c "CREATE DATABASE memory_retrieval TEMPLATE memory" >/dev/null
 
 PORT="$(docker port "$NAME" 5432/tcp | head -1 | sed 's/.*://')"
 cd "$ROOT/memory-engine"

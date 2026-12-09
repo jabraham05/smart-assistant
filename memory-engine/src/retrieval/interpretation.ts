@@ -110,7 +110,9 @@ export interface ResolvedInterpretation {
   includeProposed: boolean;
   // predicate -> lexemes of the question it stands for, with endpoint
   // constraints ("self" | entity id | null = unconstrained).
-  bridges: Array<{ predicate: string; lexemes: string[]; subject: string | null; object: string | null }>;
+  // subject/object: "self", an entity id, or null (the slot the question
+  // asks about). symmetric: either orientation of the stored fact fits.
+  bridges: Array<{ predicate: string; lexemes: string[]; subject: string | null; object: string | null; symmetric: boolean }>;
   // entity id -> lexemes of the question that named it
   entities: Array<{ id: string; mention: string; lexemes: string[] }>;
   ignored: string[];
@@ -128,6 +130,16 @@ export async function predicateVocabulary(db: Queryable, userId: string): Promis
 }
 
 const SELF = new Set(["user", "me", "i", "myself", "the user"]);
+
+// Predicates whose meaning is the same read in either direction, so the
+// writer's orientation is arbitrary ("Jamie married_to Chris" answers "who
+// is Chris married to?"). A reviewed code list by meaning, like
+// SINGLE_VALUED_PREDICATES - not model-editable, not derived from any test
+// question. Every other predicate is directional: "who reports to me?"
+// must never be answered with "I report to Morgan".
+export const SYMMETRIC_PREDICATES: ReadonlySet<string> = new Set(["married_to", "sibling_of", "neighbor_of", "met_with", "knows"]);
+
+const UNRESOLVED = Symbol("unresolved");
 
 export async function resolveInterpretation(
   memoryDb: Queryable, researchDb: Queryable, userId: string, interp: MemoryInterpretation, queryLexemes: string[],
@@ -166,11 +178,15 @@ export async function resolveInterpretation(
   }
 
   const vocabulary = new Set(await predicateVocabulary(researchDb, userId));
-  const endpoint = async (slot: string): Promise<string | null> => {
+  // The WHOLE tuple must ground: a named endpoint that doesn't resolve to
+  // exactly one of the user's entities drops the hint - it is never
+  // loosened to "any endpoint".
+  const endpoint = async (slot: string): Promise<string | null | typeof UNRESOLVED> => {
     if (!slot) return null;
     if (SELF.has(slot.toLowerCase())) return "self";
     const known = entities.find((e) => e.mention.toLowerCase() === slot.toLowerCase());
-    return known ? known.id : await resolveName(slot);
+    if (known) return known.id;
+    return (await resolveName(slot)) ?? UNRESOLVED;
   };
   const bridges: ResolvedInterpretation["bridges"] = [];
   for (const h of interp.relations) {
@@ -184,7 +200,16 @@ export async function resolveInterpretation(
       ignored.push(`predicate ${h.predicate}: concept ${JSON.stringify(h.concept)} is not words of the question`);
       continue;
     }
-    bridges.push({ predicate: h.predicate, lexemes, subject: await endpoint(h.subject), object: await endpoint(h.object) });
+    const subject = await endpoint(h.subject), object = await endpoint(h.object);
+    if (subject === UNRESOLVED || object === UNRESOLVED) {
+      ignored.push(`predicate ${h.predicate}: an endpoint does not resolve to one of the user's entities`);
+      continue;
+    }
+    if (subject !== null && subject === object) {
+      ignored.push(`predicate ${h.predicate}: subject and object are the same`);
+      continue;
+    }
+    bridges.push({ predicate: h.predicate, lexemes, subject, object, symmetric: SYMMETRIC_PREDICATES.has(h.predicate) });
   }
   return { view: viewOf(interp), includeProposed: interp.includeProposed, bridges, entities, ignored };
 }
