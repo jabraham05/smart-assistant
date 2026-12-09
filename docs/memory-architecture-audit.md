@@ -124,22 +124,20 @@ mechanical.
 | Context assembly | agent-service `context_builder` |
 | Human-readable graph | Obsidian exporter (WP6) |
 
-**Open decision for WP2: where the entity and relation tables live.**
-`entities` sits in the `research` DB, and foreign keys can't cross databases, so
-this PR puts the relation tables next to it. "Memory Engine is the authority"
-then means one of two things:
+**Decided (2026-12-08): the tables stay in `research`, and the Memory Engine owns them.**
 
-- **(A) Recommended for now.** memory-engine gets a second connection pool to
-  `research` and becomes the only writer of `entities` and `memory_relations`.
-  knowledge-engine's `POST /entities` becomes a thin proxy to it in WP7. This
-  needs no data move.
-- **(B)** Move `entities` and the relation tables into the `memory` DB. This is
-  cleaner ownership, and with only 7 rows the move is cheap today. But
-  knowledge-engine's `source_path` files, chat-ui's Entities view and the mastery
-  documents would all have to follow.
-
-This is a logical-authority question, not a storage one. Both options keep one
-write path.
+- **Ownership is a service boundary, not a database boundary.** memory-engine
+  gets a connection to `research` and becomes the only application-level writer
+  of `entities`, aliases, `memory_relations` and `memory_relation_sources`.
+  Other services call its API. In WP7, knowledge-engine's `POST /entities`
+  becomes a caller of that API.
+- **The Memory Engine owns the transaction.** A logically atomic memory
+  operation (resolve entities, then create, supersede or correct relations,
+  then attach provenance) runs on one connection in one transaction inside the
+  Memory Engine. It is never split across callers or connections.
+- **Physical placement is revisited only for a real reason.** Moving to the
+  `memory` DB would need an actual availability, access-control or operational
+  problem with `research`, not a wish to look tidier.
 
 ## 4. WP1: the relations schema
 
@@ -150,36 +148,74 @@ write path.
   `bash scripts/test-migration-37.sh`
 
 The test script uses a throwaway `pgvector/pgvector:pg16` container. It applies
-23, then 37 twice (to check idempotency), runs 27 assertions, rolls back, checks
+23, then 37 twice (to check idempotency), runs 46 assertions, rolls back, checks
 that the original `entities` shape and rows are intact, then rolls forward and
 re-tests.
 
-### What it adds
-- **`entities.name_key`**: a generated column (lowercased, trimmed,
-  whitespace-collapsed), so it can't drift from `name`. It is indexed with and
-  without `type`. It is **not unique**: two people can share a name, and the 7
-  existing rows were never deduped. Uniqueness is decided by the Memory Engine's
-  resolution logic, not by a storage constraint.
-- **`entities.aliases text[]`**: GIN-indexed. Lookups for "Alex", "Alex Rivera"
-  and "me" are deterministic.
-- **`memory_relations`**:
-  - Columns: subject, `predicate`, object, `properties jsonb`, `valid_from`,
-    `valid_until`, `confidence`, `status` (`proposed`/`active`/`superseded`/`rejected`),
-    `superseded_by`, `version`, `created_at`, `updated_at`.
-  - Predicates must be snake_case. The predicate vocabulary is left open.
-  - **At most one `active` copy of each (subject, predicate, object).** Inactive
-    copies are allowed, so you can represent "left, then came back".
-  - A relation can't point at itself. `valid_until` can't be before `valid_from`.
-    `superseded_by` is only allowed when status is `superseded`.
-  - You can't delete an entity that relations still reference, so history is
-    never lost silently.
-- **`memory_relation_sources`**:
-  - One relation can have many evidence rows: `source_type` (`conversation`,
-    `document`, `tool_observation`, `external`, `human_correction`,
-    `model_inference`), `source_table`, `source_ref`, `message_ref`, and
-    `excerpt` (at most 2000 chars).
-  - Attaching the same evidence twice is a unique violation, which makes retries
-    idempotent at the provenance level.
+### What it adds, and how each review point is answered
+
+**C. Name normalization**
+- One SQL function, `memory_name_key(text)`, used by the generated
+  `entities.name_key` column and by the alias check. The Memory Engine calls the
+  same function, so normalization is never implemented twice.
+- Normalization steps, in order:
+  1. Unicode NFKC (fullwidth forms, non-breaking spaces)
+  2. lowercase
+  3. curly quotes and dash variants unified
+  4. whitespace collapsed
+  5. only *surrounding* quotes, brackets and sentence punctuation trimmed
+- Inner punctuation and `+ # &` are kept, so "C++", "C#" and "Node.js" stay
+  distinct.
+- `name_key` is indexed with and without `type`. It is **not unique**: it is a
+  lookup aid, not an identity guarantee.
+- `entities.aliases text[]` is GIN-indexed. A CHECK rejects empty or
+  un-normalized aliases.
+
+**A. Uniqueness meaning**
+- A relation's identity is (subject, predicate, object). `properties` (role,
+  salary, ...) are **attributes of that one edge**, not part of its identity.
+- So "works_at Fabrikam as Engineer" to "...as Manager" is an explicit
+  *supersession* of the same triple, never two parallel active edges. That is
+  what the one-active-edge unique index encodes, and a test covers it.
+- If a genuinely parallel edge is ever needed, model the distinguishing thing as
+  its own entity rather than loosening the index.
+- Proposed copies are allowed alongside an active edge, so a proposal can wait
+  for review.
+
+**B. Supersession integrity**
+- A trigger, `memory_relations_guard`, enforces what a foreign key can't:
+  - the replacement must exist, share **subject and predicate**, and be an
+    accepted fact (active or superseded);
+  - the replacement can't start before the fact it replaces;
+  - **no cycles**: the trigger walks the chain forward from the replacement;
+  - `superseded_by` can be set **once**;
+  - **superseded and rejected are terminal**. Allowed transitions are
+    proposed → active or rejected, and active → superseded or rejected;
+  - subject, predicate and object are **immutable**. You supersede instead of
+    editing;
+  - a superseded row must have `valid_until`.
+- History and provenance are preserved because **only `proposed` relations can
+  be deleted**. Active, superseded and rejected rows, and their sources, can't
+  be. Entities referenced by relations can't be deleted either.
+- Supersession flow, done by the Memory Engine in one transaction:
+  1. close the old relation (status superseded, set `valid_until`);
+  2. insert the new relation (it can reuse the same triple);
+  3. set the old relation's `superseded_by` to the new one.
+
+**D. Source idempotency**
+- The `memory_relation_sources` unique key is
+  `(relation_id, source_type, source_ref, message_ref)`.
+- It stops the *same evidence* being attached to the *same relation* twice
+  (retries), and a test confirms that **one chat turn can still support several
+  different relations**.
+- Source types: `conversation`, `document`, `tool_observation`, `external`,
+  `human_correction`, `model_inference`. Excerpts are capped at 2000 chars.
+
+**Other constraints**
+- Predicates must be snake_case; the vocabulary is left open.
+- No self-edges, and `valid_until` can't be before `valid_from`.
+- Properties must be a JSON object, and confidence must be between 0 and 1.
+- `version` supports WP4's optimistic version checks.
 
 ### Deliberate differences from the plan's sketch
 | Plan sketch | This migration | Why |
@@ -187,7 +223,7 @@ re-tests.
 | `canonical_name`, `entity_type` | keep `name`, `type` | Renaming breaks knowledge-engine and chat-ui for no gain. `name` already is the canonical name |
 | `source_id` on the relation | separate `memory_relation_sources` table | The plan's own 2.3 asks for multiple sources per relation |
 | status default `active` | same | `proposed` is available for WP3's low-confidence or needs-approval path |
-| (none) | `superseded_by`, `version` | Turns history into a chain, and supports WP4's optimistic version checks |
+| (none) | `superseded_by` chain + guard trigger, `version` | History is an enforced, acyclic chain; `version` supports WP4 optimistic checks |
 | (none) | unique active edge, predicate format check, no self-edges | Constraints that are always true belong in the database |
 | idempotency keys, outbox, audit trail | **not yet** | These belong with the write path (WP2/WP4) and the exporter (WP6). This PR adds no writers |
 
