@@ -7,6 +7,10 @@ export interface Config {
     user: string;
     password: string;
   };
+  // The knowledge model (entities, memory_relations, ...) lives in this
+  // database - same server and credentials as `postgres` above. See
+  // src/memory/ for the write path that owns those tables.
+  researchDatabase: string;
   ollamaHost: string;
   embeddingModel: string;
 }
@@ -26,6 +30,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
       user: env.POSTGRES_USER || "assistant",
       password: postgresPassword,
     },
+    researchDatabase: env.RESEARCH_DB_NAME || "research",
     ollamaHost: env.OLLAMA_HOST || "http://ollama:11434",
     embeddingModel: env.MEMORY_EMBEDDING_MODEL || "nomic-embed-text",
   };

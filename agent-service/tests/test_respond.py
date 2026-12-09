@@ -3,6 +3,8 @@
 invariant-enforcement step). The LLM-calling path (generate_response) requires
 a live Ollama instance and is covered by the eval-harness parity run, not here."""
 
+import pytest
+
 from src.respond import (
     AmyResponseOutput,
     MemorableItemOutput,
@@ -349,3 +351,26 @@ def test_validate_acknowledgment_catches_contaminated_or_leaked_content_regardle
     leaked_from_elsewhere = "Your flight to Seattle departs at 6pm tomorrow."
     result = validate_acknowledgment(leaked_from_elsewhere, True, ["knowledge"])
     assert result == "I'll look that up in what I've saved."
+
+
+# Real, live-verified incident (2026-12-09, session amy-main, "What's the
+# current CEO of Tesla?" investigation, found while investigating the
+# has_unwarranted_checking_opener gap above): a SEPARATE repro of the same
+# query produced an ACK event (multi_turn=True, the respond.py-drafted
+# opener) whose own text was "I'll check that for you.\n\nElon Musk is
+# currently the CEO of Tesla.\n\n" - a complete, correct factual answer
+# baked directly into what's supposed to be a bare status message, before
+# any tool had run. This passes validate_acknowledgment cleanly: it has a
+# valid action lead-in ("I'll check that for you") and contains none of
+# _ACK_SPECULATIVE_CONTENT's hedge/outcome words ("won", "defeated",
+# "probably", etc.) - that function was built to catch a GUESSED,
+# speculative answer dressed up as an opener (the original incident this
+# session), not a CORRECT answer dressed up as one, which defeats the "the
+# response field is a short status message, never an answer" contract
+# just as thoroughly, just more quietly. xfail, not a passing assertion:
+# documents the bug as reproducible without implementing a fix yet.
+@pytest.mark.xfail(reason="validate_acknowledgment's speculative-content check doesn't catch a correct answer baked into an ack - only hedge/outcome phrasing - see respond.py's _ACK_SPECULATIVE_CONTENT")
+def test_validate_acknowledgment_rejects_a_correct_answer_baked_into_the_ack():
+    leaked = "I'll check that for you.\n\nElon Musk is currently the CEO of Tesla.\n\n"
+    result = validate_acknowledgment(leaked, True, ["web"])
+    assert result != leaked

@@ -9,6 +9,7 @@ import { getWorkLevel } from "./work-level.js";
 import { runOvernightDigest } from "./digest.js";
 import { stepTransitionNotification } from "./step-notifications.js";
 import { DIGEST_ALLOWLIST, summarizeEvent } from "./activity.js";
+import { registerDisplayRoutes } from "./display/routes.js";
 
 const config = loadConfig(process.env);
 
@@ -964,6 +965,9 @@ app.post("/learning-mode/tick", async (_req, res) => {
     res.status(500).json({ error: e instanceof Error ? e.message : String(e) });
   }
 });
+
+// Amy's Display - the ambient screen Amy controls (docs/amy-display.md).
+registerDisplayRoutes(app, config);
 
 app.listen(config.port, "0.0.0.0", () => {
   console.log(`event-bus listening on :${config.port}`);

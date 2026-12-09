@@ -22,6 +22,11 @@ ACTION_TOOLS = [
     "calendar_event",
     "spotify_control",
     "dashboard_control",
+    "display_show",
+    "display_update",
+    "display_clear",
+    "display_pin",
+    "display_notify",
     "code_task",
     "skill_propose",
     "research_task",
@@ -74,10 +79,36 @@ _CLAIMS_COMPLETED_ACTION_BARE = re.compile(
 _NEGATES_ACTION = re.compile(r"\b(no|not|n't|nothing|none|never|can['’]?t|couldn['’]?t)\b", re.IGNORECASE)
 
 
+# Display claims rarely use "I've ..." - live (2026-12-08): "The screen is
+# now pinned - it will stay exactly as-is while you work" with no display
+# tool called at all. Only consulted when a display_* action tool was bound,
+# so ordinary uses of "pinned"/"showing" elsewhere are unaffected.
+_CLAIMS_DISPLAY_CHANGE = re.compile(
+    r"\b(?:pinned|unpinned|cleared)\b"
+    r"|\b(?:I['’]?ve|I have|I['’]ll|I will)\s+(?:kept|keep|left|leave)\b"
+    r"|\b(?:will stay|stays|staying|keeping it|keep it)\s+(?:up|on|there|as-is|exactly|pinned|displayed|on (?:the|your) (?:screen|display))"
+    r"|\bback to the home screen\b",
+    re.IGNORECASE,
+)
+# "X is showing" is a fine description after display_status, so this half
+# only counts when no display tool was called at all.
+_CLAIMS_DISPLAY_SHOWING = re.compile(
+    r"\b(?:is|are|it's|it is|now)\s+(?:now )?(?:showing|displayed|on (?:the|your) (?:screen|display))\b"
+    r"|\b(?:now )?(?:showing|displaying|displayed) on (?:the|your) (?:screen|display|pi)\b",
+    re.IGNORECASE,
+)
+_DISPLAY_ACTION_TOOLS = {"display_show", "display_update", "display_clear", "display_pin", "display_notify"}
+
+
 def is_confabulated_action(reply_text: str, bound_tools: list[str], called_tools: list[str]) -> bool:
     """True when the reply claims to have performed a real action but no
     matching action tool was actually invoked this turn."""
     had_action_tool_bound = any(t in ACTION_TOOLS for t in bound_tools)
+    if any(t in _DISPLAY_ACTION_TOOLS for t in bound_tools) and not any(t in _DISPLAY_ACTION_TOOLS for t in called_tools):
+        if _CLAIMS_DISPLAY_CHANGE.search(reply_text):
+            return True
+        if not any(t.startswith("display_") for t in called_tools) and _CLAIMS_DISPLAY_SHOWING.search(reply_text):
+            return True
     stripped = reply_text.strip()
     claims_completed = (
         bool(_CLAIMS_COMPLETED_ACTION.search(stripped))
@@ -695,3 +726,31 @@ def teaching_intent_retry_nudge(chat_input: str) -> str:
         f"set to EXACTLY this text, word for word - not a summary, not something from earlier in the "
         f'conversation: "{chat_input}" - then answer normally.)'
     )
+
+
+# Live (2026-12-08): "Keep this up while I work." right after putting a view
+# on the display - routed to the display tools correctly three times in a
+# row, and three times the model replied "pinned" / "I've kept displaying
+# it" / "I'm displaying it continuously" without ever calling display_pin.
+# Each phrasing dodged the claim regexes above, so this checks the user's
+# side instead: an explicit keep-it-up/pin request (same narrow phrasing as
+# respond.py's DISPLAY_FOLLOWUP_INTENT) requires display_pin. One retry,
+# same shape as the teaching-intent retry.
+_PIN_REQUEST = re.compile(
+    r"\b(?:keep|leave)\s+(?:this|that|it)\s+(?:up|on|there|showing|displayed)\b"
+    r"|\bpin\s+(?:this|that|it)\b"
+    r"|\bdon'?t\s+change\s+(?:this|that|it|the (?:screen|display))\b",
+    re.IGNORECASE,
+)
+
+
+def has_unaddressed_pin_request(chat_input: str, bound_tools: list[str], called_tools: list[str]) -> bool:
+    if "display_pin" not in bound_tools or "display_pin" in called_tools:
+        return False
+    return bool(_PIN_REQUEST.search(chat_input))
+
+
+PIN_REQUEST_RETRY_NUDGE = (
+    " (The user asked to keep what's on the display up - that means pinning it. Call display_pin now, "
+    "then reply based on what it returns.)"
+)

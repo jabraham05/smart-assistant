@@ -83,7 +83,10 @@ GROUPS: dict[str, list[str]] = {
         "project_complete",
         "learning_mode_control",
     ],
-    "dashboard": ["dashboard_control"],
+    # Amy's Display (docs/amy-display.md) - superseded the old smart-mirror
+    # widget tool dashboard_control. Six small tools rather than one
+    # multi-action tool, so the model picks by name.
+    "dashboard": ["display_show", "display_update", "display_clear", "display_pin", "display_status", "display_notify"],
     "web": ["knowledge_lookup"],
     "knowledge": ["knowledge_lookup", "knowledge_ingest", "drive_search"],
     "research": ["research_task_status", "status_overview", "project_complete"],
@@ -217,6 +220,43 @@ LEARNING_MODE_INTENT = re.compile(
     re.IGNORECASE,
 )
 
+# Amy's Display (docs/amy-display.md). Real, live-verified gap
+# (2026-12-08): "Put the system monitoring view on the display for 10
+# minutes" classified 'dashboard' correctly but came back multiTurn=false,
+# so the tool-capable call never ran and the reply ("Displaying the system
+# monitoring view now") claimed an action that never happened; "show me
+# what you're working on right now on the screen" wasn't routed to
+# 'dashboard' at all. Same "prompt clause alone wasn't enough" fix as
+# LEARNING_MODE_INTENT: an explicit reference to the display/screen
+# alongside a show/put/clear-style verb (or a "what's on the screen"
+# question) always forces the group and multiTurn together.
+_DISPLAY_NOUN = r"(?:display|screen|mirror|dashboard|wall\s+screen)"
+DISPLAY_INTENT = re.compile(
+    r"\b(?:show|put|display|throw|pull\s+up|bring\s+up|switch|keep|leave|pin|clear|reset|wipe|"
+    r"take\s+down|remove|change|update|go\s+back|return)\b.{0,80}?\b(?:on|onto|up\s+on|to|off|from)\s+"
+    r"(?:the|my|your|that)\s+" + _DISPLAY_NOUN + r"\b"
+    r"|\b(?:clear|reset|wipe)\s+(?:the|my|your)\s+" + _DISPLAY_NOUN + r"\b"
+    r"|\bwhat(?:'s|\s+is)\s+(?:on|showing\s+on)\s+(?:the|my|your)\s+" + _DISPLAY_NOUN + r"\b",
+    re.IGNORECASE,
+)
+
+# Short follow-ups about what's already on the display ("keep this up while
+# I work", "leave it there", "pin it", "take it down") carry no display noun
+# at all, so DISPLAY_INTENT can't see them - live (2026-12-08), "Keep this up
+# while I work." right after putting the system view up classified with no
+# group and the reply claimed the screen was staying up when nothing had been
+# pinned. These only count when the recent conversation was about the
+# display, so "keep it up!" as encouragement elsewhere is untouched.
+DISPLAY_FOLLOWUP_INTENT = re.compile(
+    r"\b(?:keep|leave)\s+(?:this|that|it)\s+(?:up|on|there|showing|displayed)\b"
+    r"|\b(?:un)?pin\s+(?:this|that|it)\b"
+    r"|\b(?:take|bring)\s+(?:this|that|it)\s+down\b"
+    r"|\bdon'?t\s+change\s+(?:this|that|it)\b"
+    r"|\bclear\s+(?:this|that|it)\b",
+    re.IGNORECASE,
+)
+_RECENT_DISPLAY_CONTEXT = re.compile(_DISPLAY_NOUN + r"|\b(?:system|activity|agenda|projects)\s+view\b", re.IGNORECASE)
+
 # Real incident (2026-12-08, session amy-main): asked who won the most
 # recent Super Bowl, the model's own `response` field (its multiTurn=true
 # "opener") was "San Francisco defeated Philadelphia in what appears to be
@@ -327,9 +367,11 @@ RESPOND_INSTRUCTIONS = (
     "open-ended self-directed learning mode - e.g. 'start learning mode', 'go learn about stuff on "
     "your own for a while', 'stop learning mode' - NOT a one-off request to research a specific "
     "topic right now, that's 'research' below.), "
-    "'dashboard' (moving, "
-    "resizing, showing, or hiding widgets on the smart-mirror "
-    "dashboard), 'web' (requesting an immediate factual lookup - searching the live web for current "
+    "'dashboard' (anything about Amy's display - the ambient screen/smart mirror/Pi display in "
+    "the user's room: putting something on it, showing a view or a status/chart/comparison 'on "
+    "the screen', keeping it up for a while, clearing it, or asking what's on it - e.g. 'show the "
+    "GPU dashboard', 'put the research results on the screen', 'keep the architecture on the "
+    "display while I work', 'clear the screen'), 'web' (requesting an immediate factual lookup - searching the live web for current "
     "information, news, or facts that could have changed since training, explaining what something "
     "is or what it does, OR looking something up online in general such as finding "
     "products, links, or recommendations - e.g. 'find me a good pair of headphones', 'give me some "
@@ -623,6 +665,29 @@ def _normalize_output(
     # alone wasn't enough.
     if LEARNING_MODE_INTENT.search(chat_input) and "self-growth" not in relevant_groups:
         relevant_groups.append("self-growth")
+        multi_turn = True
+
+    # Explicit "put X on the display/screen" phrasing - see DISPLAY_INTENT's
+    # comment for the live incident behind this.
+    if DISPLAY_INTENT.search(chat_input):
+        if "dashboard" not in relevant_groups:
+            relevant_groups.append("dashboard")
+        multi_turn = True
+    if (
+        DISPLAY_FOLLOWUP_INTENT.search(chat_input)
+        and recent_context
+        and _RECENT_DISPLAY_CONTEXT.search(recent_context)
+        and "dashboard" not in relevant_groups
+    ):
+        relevant_groups.append("dashboard")
+    # And whenever the model itself picked 'dashboard', the turn needs a
+    # tool: nothing about the display can be done or checked without one,
+    # so a no-tool 'dashboard' turn is a confabulation by construction.
+    # Live incident (2026-12-08): the follow-up "Add GPU temperature and
+    # VRAM usage." (no display noun, so DISPLAY_INTENT can't see it) was
+    # classified 'dashboard' but multiTurn=false - the reply "I'll add GPU
+    # temperature and VRAM usage..." promised an update that never ran.
+    if "dashboard" in relevant_groups:
         multi_turn = True
 
     explicit_lookup = bool(EXPLICIT_LOOKUP_INTENT.search(chat_input))

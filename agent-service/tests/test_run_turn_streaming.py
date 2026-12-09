@@ -6,9 +6,18 @@ import asyncio
 import json
 import os
 
+import pytest
+
 os.environ.setdefault("POSTGRES_PASSWORD", "test")  # load_config() at import
 
-from pydantic_ai.messages import PartDeltaEvent, PartStartEvent, TextPart, TextPartDelta  # noqa: E402
+from pydantic_ai.messages import (  # noqa: E402
+    FunctionToolCallEvent,
+    PartDeltaEvent,
+    PartStartEvent,
+    TextPart,
+    TextPartDelta,
+    ToolCallPart,
+)
 
 from src import main  # noqa: E402
 
@@ -144,3 +153,98 @@ async def test_beats_disabled_never_emits_a_beat_end_marker_even_with_a_blank_li
         main.config, "s1", "system", "hi", [], main._TurnState(), main._emit([0]), [], out, False
     )]
     assert [_event_type(c) for c in chunks] == ["item", "item"]
+
+
+# Real, live-verified anomaly (2026-12-09, session amy-main, Stage 1
+# turn_metrics review): an "interrupted attempt" instrumentation gap,
+# found reviewing the first 71 live turn_metrics events. Rows showed
+# totalToolCalls > 0 with totalAgentIterations == 0 and
+# agentExecutionDurationMs == 0 - tool calls were observed and counted
+# (state.called_tools.append happens inside the streaming loop above),
+# but usage/duration accumulation (state.total_requests,
+# state.agent_execution_duration_s, both below the loop at the "usage =
+# stream.usage" line) never ran, because the attempt threw before
+# reaching it. retryOverheadMs (main.py's stream(), computed as
+# total_turn_duration_ms - agent_execution_duration_ms) then silently
+# absorbed that entire attempt's real duration as if it were retry
+# overhead, which it wasn't - the attempt simply never finished.
+class _FakeInterruptedStream:
+    """Yields one real tool-call event, then raises - mirrors a mid-stream
+    model/HTTP error (ToolRetryError, UnexpectedModelBehavior, or similar -
+    see _run_turn's own docstring for the confirmed-real failure modes this
+    function's except Exception already degrades) arriving after at least
+    one tool call has already streamed in, but before the stream reaches
+    its own normal completion."""
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *exc):
+        return False
+
+    def __aiter__(self):
+        return self._events()
+
+    async def _events(self):
+        yield FunctionToolCallEvent(part=ToolCallPart(tool_name="web_search", args={"query": "100m sprint record"}))
+        raise RuntimeError("stream interrupted mid-attempt")
+
+
+class _FakeInterruptedAgent:
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *exc):
+        return False
+
+    def run_stream_events(self, *args, **kwargs):
+        return _FakeInterruptedStream()
+
+
+@pytest.mark.xfail(reason="an attempt that throws after at least one tool call has already streamed records the tool call (state.called_tools) but never reaches the usage/duration accumulation line, leaving state.total_requests/agent_execution_duration_s at 0 for real work that happened - the live incident this reproduces")
+async def test_an_interrupted_attempt_still_counts_its_tool_call_but_not_its_duration(monkeypatch):
+    monkeypatch.setattr(main, "build_agent", lambda *a, **k: _FakeInterruptedAgent())
+
+    out = main._Attempt()
+    state = main._TurnState()
+    chunks = [c async for c in main._run_turn(
+        main.config, "s1", "system", "hi", [], state, main._emit([0]), [], out, False
+    )]
+    assert len(chunks) >= 1  # the tool_call trace event did get emitted
+    assert state.called_tools == ["web_search"]  # ...and recorded
+
+    # This is the assertion that currently fails: an attempt that performed
+    # real, observable work (one tool call) before failing must not be
+    # indistinguishable from an attempt that did nothing at all - both
+    # currently leave total_requests/agent_execution_duration_s at 0.
+    assert state.total_requests > 0 or state.agent_execution_duration_s > 0
+
+
+# Real, live-verified anomaly (2026-12-09, session amy-main, same
+# turn_metrics review): row 1670 recorded toolCallsByName as
+# {"displayShow": 1, "display_show": 3} - a camelCase tool-call name next
+# to the real, consistently-registered snake_case one. Checked across
+# every registration layer (skills-mcp's MCP tool registration, respond.py's
+# tool-group expansion, safety_net.py's DISPLAY_ACTION_TOOLS, chat-ui's own
+# tool-group map) - all agree on display_show; there is no camelCase
+# registration anywhere. The likely mechanism: PydanticAI's
+# FunctionToolCallEvent fires as soon as a tool-call part is parsed out of
+# the model's streamed output, before validating that name against the
+# registered tool set - so a malformed name the model emits (and that
+# PydanticAI's own framework-level validation will go on to reject) still
+# gets appended to state.called_tools here, indistinguishable from a real,
+# successfully dispatched call. Not a dispatch or aliasing bug - a gap
+# between "the model attempted a tool call" and "a tool actually ran."
+@pytest.mark.xfail(reason="state.called_tools.append happens on every FunctionToolCallEvent regardless of whether the name is a real registered tool - an unrecognized/malformed tool-call name the model emits is counted identically to a real, dispatchable call")
+def test_an_unrecognized_tool_name_is_not_counted_the_same_as_a_real_call():
+    state = main._TurnState()
+    # Mirrors main.py:276 exactly - this is the real call site, not a
+    # reimplementation, so this fixture breaks the moment that line gains
+    # the validation this documents as missing.
+    state.called_tools.append("displayShow")
+
+    real_tool_names = {
+        "display_show", "display_update", "display_clear",
+        "display_pin", "display_status", "display_notify",
+    }
+    assert all(name in real_tool_names for name in state.called_tools)

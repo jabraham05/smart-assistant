@@ -12,6 +12,7 @@ import { registerCodeTaskWriteFile } from "./tools/code-task-write-file.js";
 import { registerCodeTaskStatus } from "./tools/code-task-status.js";
 import { registerSpotifyControl } from "./tools/spotify-control.js";
 import { registerDashboardControl } from "./tools/dashboard-control.js";
+import { registerDisplayTools } from "./tools/display-tools.js";
 import { registerWebSearch } from "./tools/web-search.js";
 import { registerResearchTask } from "./tools/research-task.js";
 import { registerResearchTaskStatus } from "./tools/research-task-status.js";
@@ -66,7 +67,12 @@ export function createServer(config: Config, context: RequestContext = {}): McpS
   registerCodeTaskWriteFile(server, config, context.taskContainerId, context.taskWorkingDir);
   registerCodeTaskStatus(server, config, context.chatSessionId);
   registerSpotifyControl(server, config);
+  // Legacy (n8n + old Pi widget app) - no longer exposed to chat by
+  // agent-service, superseded by the display_* tools. Kept registered for the
+  // rollback chat-orchestrator path.
   registerDashboardControl(server, config);
+  // Amy's Display: display_show/update/clear/pin/status/notify.
+  registerDisplayTools(server, config);
   registerWebSearch(server, config);
   registerResearchTask(server, config, context.chatSessionId, context.background);
   registerResearchTaskStatus(server, config, context.chatSessionId);

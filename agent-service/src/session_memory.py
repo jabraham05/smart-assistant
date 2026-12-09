@@ -6,10 +6,21 @@ keeps the two running instances' session buffers from ever colliding.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+import logging
+from dataclasses import dataclass, replace
 
 import redis.asyncio as redis
-from pydantic_ai.messages import ModelMessage, ModelRequest, ModelResponse, TextPart, UserPromptPart
+from pydantic_ai.messages import (
+    ModelMessage,
+    ModelMessagesTypeAdapter,
+    ModelRequest,
+    ModelResponse,
+    RetryPromptPart,
+    TextPart,
+    ToolCallPart,
+    ToolReturnPart,
+    UserPromptPart,
+)
 
 from .config import Config
 
@@ -18,6 +29,24 @@ _MAX_TURNS = 15
 # conversation" window - matches n8n's Postgres Chat Memory table having no
 # TTL of its own in practice (sessions are long-lived) while staying bounded.
 _SESSION_TTL_SECONDS = 60 * 60 * 24 * 30
+
+# Real tool-call history (2026-12-09). Until now a stored turn was only
+# {user, amy} text, so the model saw its own past replies with every tool
+# call stripped out - "Here is your Agenda view" looked identical whether
+# display_show had actually run or not. Live (session amy-web): over 16
+# display turns Amy claimed a view was up ~9 times without calling any
+# tool, getting worse as her own unbacked claims filled the history and
+# taught her that saying it was the same as doing it. Each turn now also
+# stores its actual tool calls and results (PydanticAI's own ToolCallPart /
+# ToolReturnPart / RetryPromptPart, not a reconstruction from text) and
+# replays them as real tool messages. Bounded so history can't swamp the
+# prompt budget: results are truncated, calls per turn are capped, and
+# only the most recent turns carry them (older turns stay text-only).
+_TOOL_RESULT_HISTORY_CHARS = 600
+_MAX_TOOL_CALLS_PER_TURN = 8
+_TOOL_HISTORY_TURNS = 6
+
+logger = logging.getLogger(__name__)
 
 _client: redis.Redis | None = None
 
@@ -63,11 +92,70 @@ class StoredTurn:
 class HistoryMessage:
     role: str  # "user" | "assistant"
     content: str
+    # Assistant messages only: the turn's real tool calls and their results,
+    # in the order they happened, as PydanticAI messages (see
+    # _TOOL_RESULT_HISTORY_CHARS's comment).
+    tool_messages: tuple[ModelMessage, ...] = ()
 
 
-async def append_turn(config: Config, session_id: str, user_message: str, amy_message: str) -> None:
+ToolExchange = tuple[ToolCallPart, "ToolReturnPart | RetryPromptPart"]
+
+
+def _truncate_result(part: ToolReturnPart | RetryPromptPart) -> ToolReturnPart | RetryPromptPart:
+    text = part.content if isinstance(part.content, str) else json.dumps(part.content, default=str)
+    if len(text) > _TOOL_RESULT_HISTORY_CHARS:
+        text = text[:_TOOL_RESULT_HISTORY_CHARS] + "… [truncated]"
+    return replace(part, content=text)
+
+
+def build_tool_messages(exchanges: list[ToolExchange]) -> list[ModelMessage]:
+    """The turn's tool calls as a call/result message pair each - every
+    ToolCallPart immediately followed by its own result, so the history is
+    always valid to replay (a call with no matching result is rejected by
+    the model API). Keeps the LAST calls if there were too many: those are
+    the ones the final reply was based on."""
+    messages: list[ModelMessage] = []
+    for call, result in exchanges[-_MAX_TOOL_CALLS_PER_TURN:]:
+        messages.append(ModelResponse(parts=[call]))
+        messages.append(ModelRequest(parts=[_truncate_result(result)]))
+    return messages
+
+
+def _serialize_turn(user_message: str, amy_message: str, tool_messages: list[ModelMessage] | None) -> str:
+    turn: dict = {"user": user_message, "amy": amy_message}
+    if tool_messages:
+        turn["tools"] = ModelMessagesTypeAdapter.dump_python(tool_messages, mode="json")
+    return json.dumps(turn)
+
+
+def _parse_turn(item: str | bytes, include_tools: bool) -> list[HistoryMessage]:
+    try:
+        turn = json.loads(item)
+    except (json.JSONDecodeError, TypeError):
+        return []
+    tool_messages: tuple[ModelMessage, ...] = ()
+    if include_tools and turn.get("tools"):
+        try:
+            tool_messages = tuple(ModelMessagesTypeAdapter.validate_python(turn["tools"]))
+        except Exception:
+            # A stored shape from another PydanticAI version shouldn't take
+            # the whole history down - the turn just falls back to text.
+            logger.warning("could not parse stored tool history; using text only", exc_info=True)
+    return [
+        HistoryMessage(role="user", content=turn["user"]),
+        HistoryMessage(role="assistant", content=turn["amy"], tool_messages=tool_messages),
+    ]
+
+
+async def append_turn(
+    config: Config,
+    session_id: str,
+    user_message: str,
+    amy_message: str,
+    tool_messages: list[ModelMessage] | None = None,
+) -> None:
     client = _get_client(config)
-    turn = json.dumps({"user": user_message, "amy": amy_message})
+    turn = _serialize_turn(user_message, amy_message, tool_messages)
     key = _key(session_id)
     await client.rpush(key, turn)
     await client.ltrim(key, -_MAX_TURNS, -1)
@@ -79,14 +167,32 @@ async def get_recent_history(config: Config, session_id: str) -> list[HistoryMes
     raw = await client.lrange(_key(session_id), 0, -1)
 
     messages: list[HistoryMessage] = []
-    for item in raw:
-        try:
-            turn = json.loads(item)
-        except (json.JSONDecodeError, TypeError):
-            continue
-        messages.append(HistoryMessage(role="user", content=turn["user"]))
-        messages.append(HistoryMessage(role="assistant", content=turn["amy"]))
+    for i, item in enumerate(raw):
+        messages.extend(_parse_turn(item, include_tools=i >= len(raw) - _TOOL_HISTORY_TURNS))
     return messages
+
+
+def describe_tools(message: HistoryMessage) -> str:
+    """One-line account of a past turn's real tool calls for the respond
+    classifier's plain-text recent_context, e.g. "[tools: display_show
+    {"view": "agenda"} -> ok]" - or "[no tools called]" for an assistant
+    turn that had none, which is exactly what the classifier needs to see
+    after a reply that claimed an action."""
+    if message.role != "assistant":
+        return ""
+    calls: list[str] = []
+    for msg in message.tool_messages:
+        for part in msg.parts:
+            if isinstance(part, ToolCallPart):
+                args = json.dumps(part.args_as_dict(), ensure_ascii=False, default=str)
+                calls.append(f"{part.tool_name} {args[:80]}")
+            elif isinstance(part, (ToolReturnPart, RetryPromptPart)) and calls:
+                # PydanticAI 2.x reports a failed call as a ToolReturnPart
+                # with outcome "retried"/"failed" (RetryPromptPart is
+                # deprecated and loads back as one), so go by outcome.
+                ok = isinstance(part, ToolReturnPart) and getattr(part, "outcome", "success") == "success"
+                calls[-1] = f"{calls[-1]} -> {'ok' if ok else 'error'}"
+    return f"[tools: {'; '.join(calls)}]" if calls else "[no tools called]"
 
 
 def to_model_messages(history: list[HistoryMessage]) -> list[ModelMessage]:
@@ -109,5 +215,7 @@ def to_model_messages(history: list[HistoryMessage]) -> list[ModelMessage]:
         if m.role == "user":
             result.append(ModelRequest(parts=[UserPromptPart(m.content)]))
         else:
+            # The turn's real tool calls/results, then the reply built on them.
+            result.extend(m.tool_messages)
             result.append(ModelResponse(parts=[TextPart(m.content)]))
     return result

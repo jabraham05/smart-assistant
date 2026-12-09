@@ -5,6 +5,8 @@ import { matchEventToGoals } from "./goal-matching.js";
 import { notifySession } from "./notify.js";
 import { notifyOwnerDirect } from "./discord-notify.js";
 import { buildEventMessage } from "./message-templates.js";
+import { displayEvent } from "./display/contextual.js";
+import { getDisplayManager } from "./display/routes.js";
 
 // Extracted from POST /events so other in-process producers (calendar-watch.ts,
 // and eventually the idle-reflection routes) can run the exact same
@@ -16,6 +18,10 @@ export async function ingestEvent(config: Config, input: db.InsertEventInput): P
   await db.updateEventClassification(config, event.id, { priority, should_notify: notify });
 
   await matchEventToGoals(config, event);
+
+  // Amy's Display: contextual screen updates (research results, coding
+  // task alerts, ...). Fire-and-forget - see display/contextual.ts.
+  displayEvent(getDisplayManager(), config, event);
 
   if (notify && event.origin_session_id) {
     await notifySession(config, event.origin_session_id, buildEventMessage(event));

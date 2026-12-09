@@ -1,5 +1,12 @@
 # Smart-mirror dashboard (Raspberry Pi)
 
+> **Superseded (2026-12-08) for the display itself** by
+> [`docs/amy-display.md`](amy-display.md): the Pi now runs a kiosk browser on
+> chat-ui's `/display`, driven by event-bus's display manager and the
+> `display_control` tool. The widget catalog / `dashboard_state` /
+> `dashboard_control` design below is kept as history; the voice section
+> still applies.
+
 Part of the [Smart Assistant](../README.md) project. See
 [`docs/chat-workflow.md`](chat-workflow.md) for the Chat webhook the Pi's
 voice path reuses.

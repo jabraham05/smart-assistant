@@ -83,8 +83,11 @@ eventually tested) on its own.
   self-reflection (`skill_gap_scanner`), human-gated
 - [`docs/coding-agent-pipeline.md`](docs/coding-agent-pipeline.md) — plans,
   writes, and tests real code changes in an isolated sandbox
+- [`docs/amy-display.md`](docs/amy-display.md) — Amy's Display: the
+  ambient screen (Pi kiosk) Amy controls - live views, composed content,
+  contextual updates
 - [`docs/smart-mirror-dashboard.md`](docs/smart-mirror-dashboard.md) —
-  Raspberry Pi dashboard + voice
+  Raspberry Pi voice path (its widget layout is superseded by Amy's Display)
 - [`docs/native-ios-app-plan.md`](docs/native-ios-app-plan.md) — the real
   SwiftUI app (`ios/`), pivoted away from the installable-PWA path; chat,
   Home dashboard, and Amy Lab/Growth/Memory milestones are live, voice

@@ -32,6 +32,7 @@ from pydantic_ai.messages import (
     PartStartEvent,
     TextPart,
     TextPartDelta,
+    ToolCallPart,
 )
 
 from . import (
@@ -77,6 +78,8 @@ from .safety_net import (
     is_confabulated_action,
     strip_emoji,
     strip_known_stock_closers,
+    has_unaddressed_pin_request,
+    PIN_REQUEST_RETRY_NUDGE,
     teaching_intent_retry_nudge,
 )
 
@@ -155,6 +158,11 @@ class _TurnState:
     # and agent_execution_duration_ms in the metrics record below.
     total_requests: int = 0
     agent_execution_duration_s: float = 0.0
+    # Every tool call this turn paired with its real result, across every
+    # attempt (a retried attempt's calls still really ran) - stored with the
+    # turn so later turns replay them as real tool messages, see
+    # session_memory's _TOOL_RESULT_HISTORY_CHARS comment.
+    tool_exchanges: list[session_memory.ToolExchange] = field(default_factory=list)
 
 
 def _emit(item_index: list[int], retry_reasons: list[str] | None = None):
@@ -236,6 +244,7 @@ async def _run_turn(
     state.attempt += 1
     text_parts: list[str] = []
     open_tool_calls: dict[str, tuple[str, int]] = {}  # tool_call_id -> (tool_name, iteration)
+    tool_call_parts: dict[str, ToolCallPart] = {}  # tool_call_id -> the call, until its result arrives
     iteration = 0
     _turn_started = time.monotonic()
     beat_emitter = response_blocks.BeatEmitter(emit) if beats_enabled else None
@@ -274,6 +283,7 @@ async def _run_turn(
                         tool_name = event.part.tool_name
                         iteration += 1
                         open_tool_calls[event.part.tool_call_id] = (tool_name, iteration)
+                        tool_call_parts[event.part.tool_call_id] = event.part
                         state.called_tools.append(tool_name)
                         tool_args = event.part.args_as_dict() if hasattr(event.part, "args_as_dict") else {}
                         state.called_tool_args.append(
@@ -322,6 +332,9 @@ async def _run_turn(
                             _, result_iteration = open_tool_calls.get(event.part.tool_call_id, (tool_name, 0))
                         is_error = type(event.part).__name__ == "RetryPromptPart"
                         result_text = str(event.part.content)
+                        call_part = tool_call_parts.pop(event.part.tool_call_id, None)
+                        if call_part is not None:
+                            state.tool_exchanges.append((call_part, event.part))
                         logger.info(
                             "tool result session=%s attempt=%d iteration=%d name=%s status=%s chars=%d",
                             session_id, state.attempt, result_iteration, tool_name,
@@ -411,7 +424,14 @@ async def webhook(request: Request):
                 # balloon this block the same way the context-budget work
                 # elsewhere this session had to guard against.
                 last_messages = full_history[-10:]
-                recent_context = "\n".join(f"{m.role}: {_preview(m.content, 400)}" for m in last_messages)
+                # Assistant lines carry what tools that turn really called
+                # (or "[no tools called]") - the classifier sees the same
+                # truth the reply model now does.
+                recent_context = "\n".join(
+                    f"{m.role}: {_preview(m.content, 400)}"
+                    + (f" {session_memory.describe_tools(m)}" if m.role == "assistant" else "")
+                    for m in last_messages
+                )
 
             # Growth engine Phase 8: the parallel gather + Honcho card fetch
             # + skill discovery + system-prompt assembly that used to be
@@ -1105,6 +1125,24 @@ async def webhook(request: Request):
                     # nothing for the rest of the turn.
                     yield emit("item", final_text)
 
+            # Amy's Display: an explicit "keep this up" needs display_pin -
+            # see has_unaddressed_pin_request for the live incident.
+            if has_unaddressed_pin_request(chat_input, bound_tools, state.called_tools):
+                yield emit("trace", trace={"kind": "retry", "attempt": state.attempt + 1, "reason": "unaddressed_pin_request"})
+                _attempt = _Attempt()
+                async for c in _run_turn(
+                    config, session_id, system_prompt, chat_input + PIN_REQUEST_RETRY_NUDGE,
+                    bound_tools, state, emit, message_history,
+                    _attempt,
+                    beats_enabled,
+                ):
+                    yield c
+                if _attempt.text.strip():
+                    final_text = _attempt.text
+                else:
+                    # The retry trace reset the client's text - re-send it.
+                    yield emit("item", final_text)
+
             if has_trailing_confirmation_question(final_text, tool_required):
                 asyncio.create_task(
                     growth_db.record_observation(
@@ -1230,7 +1268,10 @@ async def webhook(request: Request):
                     config, session_id, user_id, chat_input, final_text,
                     response_blocks.history_metadata(turn_output.relevant_groups, final_text, beats_enabled),
                 ),
-                session_memory.append_turn(config, session_id, chat_input, final_text),
+                session_memory.append_turn(
+                    config, session_id, chat_input, final_text,
+                    session_memory.build_tool_messages(state.tool_exchanges),
+                ),
                 memory_client.ingest_memory(
                     config,
                     session_id,

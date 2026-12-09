@@ -79,6 +79,34 @@ export interface Config {
   // POST /goals fires a fire-and-forget episode write here on a real new
   // goal, same pattern as its existing research-queue auto-seed call.
   graphitiServiceUrl: string;
+  // Amy's Display (see docs/amy-display.md). IANA zone for the times the
+  // display renders server-side - containers run in UTC, the screen is in
+  // the user's home.
+  displayTimeZone: string;
+  // Optional override of the services the system view / offline alert
+  // watch: comma-separated "Name=url" pairs. Empty = built-in defaults
+  // (display/views.ts's healthTargets).
+  displayHealthTargets: Array<{ name: string; url: string }>;
+  // Master switch for contextual (unrequested) display changes - research
+  // results, coding-task alerts, service-down alerts. Explicit requests
+  // through the display_* tools always work regardless.
+  displayAutoEnabled: boolean;
+  // gpu-metrics sidecar (nvidia-smi wrapper) - live GPU readings for the
+  // display. Optional: unreachable just means GPU components show "–".
+  gpuMetricsUrl: string;
+}
+
+function parseHealthTargets(raw: string | undefined): Array<{ name: string; url: string }> {
+  if (!raw) return [];
+  return raw
+    .split(",")
+    .map((pair) => pair.trim())
+    .filter(Boolean)
+    .map((pair) => {
+      const idx = pair.indexOf("=");
+      return idx > 0 ? { name: pair.slice(0, idx).trim(), url: pair.slice(idx + 1).trim() } : undefined;
+    })
+    .filter((t): t is { name: string; url: string } => Boolean(t?.name && t.url));
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv): Config {
@@ -131,5 +159,9 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     tavilyApiKey: env.TAVILY_API_KEY || undefined,
     knowledgeEngineUrl: env.KNOWLEDGE_ENGINE_URL || "http://knowledge-engine:3005",
     graphitiServiceUrl: env.GRAPHITI_SERVICE_URL || "http://graphiti-service:3012",
+    displayTimeZone: env.DISPLAY_TIMEZONE || env.TZ || "America/Los_Angeles",
+    displayHealthTargets: parseHealthTargets(env.DISPLAY_HEALTH_TARGETS),
+    displayAutoEnabled: env.DISPLAY_AUTO_ENABLED !== "false",
+    gpuMetricsUrl: env.GPU_METRICS_URL || "http://gpu-metrics:3020/gpu",
   };
 }
