@@ -389,14 +389,48 @@ not one:
 - **Authorization policy** - what Amy is actually allowed to do, set
   independently of any single capability's say-so.
 
-**The controller applies whichever of these three is most restrictive.**
-A capability that declares low risk but runs in an environment enforcing
-higher-risk permissions, or whose observed behavior has ever exceeded its
-declaration, is treated at the higher risk level going forward - declared
-metadata is a floor on caution, never a ceiling on it. This is also why
-generated capabilities need to run inside enforceable permission
-boundaries at the execution-environment level, not rely on their own
-contracts to self-report honestly.
+**"Most restrictive" isn't a single ordered scale across these three, and
+treating it as one is itself a gap worth closing precisely rather than
+leaving as an intuition.** A capability can hold runtime permission to
+execute shell commands but have no permission to touch email - those are
+different dimensions, not two points on one risk axis, and asking "which
+is more restrictive" doesn't resolve cleanly when the inputs don't share
+an axis. A deterministic combination rule instead of a vague ordering:
+
+- **Effective permissions are the intersection of runtime-granted
+  permissions and authorization policy** - never their union, and never
+  a lookup of whichever one is more permissive.
+- **Declared requirements can only narrow that intersection, never expand
+  it.** A capability declaring it needs `calendar_write` doesn't grant
+  `calendar_write` by declaring it - it can only request operation inside
+  whatever the intersection above already allows.
+- **Any detected contract violation (observed behavior exceeding
+  declaration) causes rejection or quarantine**, not a quiet escalation
+  to a higher-but-still-permitted risk tier. A capability that lied about
+  its own risk doesn't get to keep running at a stricter setting - it
+  stops.
+- **Uncertainty about effects or reversibility takes the conservative
+  path** - `unknown` is handled the same way a confirmed high-risk
+  declaration would be, not averaged toward something milder.
+
+This also needs behavioral trust, runtime enforcement, and authorization
+kept as three genuinely independent dimensions, not stages of one
+pipeline:
+
+- **Behavioral trust** - has this capability demonstrated it behaves
+  according to its contract, accumulated from real outcomes?
+- **Runtime enforcement** - what can the execution environment physically
+  allow it to do, regardless of trust?
+- **Authorization** - what is Amy permitted to do on the user's behalf,
+  regardless of either of the above?
+
+A capability can have high behavioral trust and still be unable to reach
+a privileged operation the runtime sandbox never grants it. A sandbox can
+restrict an untrusted capability even before it has had the chance to
+earn any behavioral trust at all. Neither trust nor enforcement implies
+the other, and authorization is independent of both - a highly trusted,
+unsandboxed capability still can't do something the user never
+authorized Amy to do in the first place.
 
 ### Declared metadata vs. verified trust vs. granted permission
 
@@ -483,6 +517,130 @@ Three distinct fields, never collapsed into each other:
    the new contract or fails the step safely - contracts are not assumed
    immutable once referenced, and a version bump is a signal to re-check,
    not a background update to apply silently.
+
+## Execution lifecycle and evidence model
+
+Status: **design/investigation only, same as the rest of this document -
+nothing here is implemented.** `evidence_registry.py` stays frozen; no
+interface is being built around it by this section. `safety_net.py`,
+existing retry behavior, and PydanticAI's `usage_limits` configuration
+are unchanged. The controller itself is not being implemented here
+either - this section defines the lifecycle and evidence model
+independently of any controller implementation, per instruction.
+
+The central question this section exists to answer: **how does Amy know
+what actually happened, including after a crash, before deciding what to
+do next?** A lifecycle that only works while the process stays alive
+isn't sufficient for an autonomy architecture that's meant to work
+proactively, across restarts, not just within one live request.
+
+### The five states
+
+| State | Meaning |
+|---|---|
+| **Required** | A planned operation exists, with its requirement, the contract version it was planned against, and its permission requirements - but nothing has been dispatched yet. |
+| **Attempted** | Amy has prepared an invocation. The capability runtime has not necessarily received it yet - this state can exist entirely locally, with nothing external having happened. |
+| **Dispatched** | The runtime has received the invocation. Its actual outcome may still be unknown - dispatch is not completion. |
+| **Completed** | Execution returned, or otherwise reached a terminal execution result. **This does not establish that the intended outcome occurred** - a `run_command` call reaching exit code 0 is `completed`; whether it achieved what it was run for is a separate, later question. |
+| **Verified** | Evidence has been evaluated against the original requirement. The result is `success`, `failure`, or `unknown` (the three-valued outcome from Capability Contract v1). |
+
+**`completed` must never be read as `verified`.** This is the same
+distinction Capability Contract v1 draws between execution and goal
+achievement, now given its own place in the lifecycle rather than left
+implicit in the verification-responsibility model alone. A state machine
+that let `completed` stand in for `verified` would quietly reintroduce
+exactly the confusion the contract work was done to prevent.
+
+### Who can transition what
+
+- **Required → Attempted**: the planner/controller, when it decides to
+  act on a requirement.
+- **Attempted → Dispatched**: the capability runtime, and only once it has
+  actually received the invocation - never claimed in advance by the
+  component preparing the call.
+- **Dispatched → Completed**: the capability runtime, when execution
+  reaches a terminal result (including a terminal *failure* - a crash or
+  timeout the runtime can observe directly is still a completion, just an
+  unsuccessful one; it's not stuck at `dispatched` forever).
+- **Completed → Verified**: whichever layer owns verification for that
+  operation, per the responsibility split above - self-verified means the
+  capability itself makes this transition; result-verified means the
+  controller does, using its own independently-gathered evidence;
+  deferred means the calling capability/workflow does, using whatever it
+  separately checks.
+
+No other component transitions state directly. In particular, the
+component that *prepared* an invocation (moved it to `Attempted`) is never
+the same component trusted to decide it reached `Completed` - that
+would let a component mark its own work done without the runtime having
+confirmed receipt at all.
+
+### What gets persisted, and when
+
+Durability has to bracket the side effect, not just follow it:
+
+- Before dispatch: the `Required` record (requirement, contract version,
+  permissions) and the `Attempted` record (what's about to be sent) are
+  both persisted *before* the capability runtime is invoked - not
+  constructed after the fact from whatever happened to survive.
+- After dispatch, before completion: the fact that dispatch happened -
+  specifically including, for any operation with a `stable_idempotency_key`
+  per Capability Contract v1's idempotency model, that key itself - must
+  be durable before waiting for the result. This is exactly what makes
+  the key checkable later; a key generated only in memory and lost in a
+  crash is useless for reconciliation.
+- After completion: the terminal execution result (`Completed`, with
+  whatever the runtime returned) is persisted before verification is
+  attempted - verification can be deferred, retried, or re-run against
+  already-durable completion evidence, without needing to re-dispatch.
+
+### Worked example: a crash mid-workflow
+
+A five-step workflow: read the calendar, create an event, **send a
+notification**, update a project, prepare a briefing. The service
+crashes right after step 3's notification is sent, but before Amy records
+that it completed.
+
+On restart, Amy must not blindly re-send that notification. The durable
+record from the previous subsection matters here specifically: if step 3
+was persisted as `Dispatched` (with its idempotency key, if the
+notification capability has one) before the crash, recovery means
+checking the *actual external state* - did the notification provider
+confirm delivery, independent of whether Amy's own process survived to
+record it - not replaying from the last fully-`Completed` step and
+assuming nothing in between happened.
+
+Three outcomes recovery has to distinguish, not collapse into one:
+
+1. **Confirmed sent** (reconciliation finds external evidence the
+   notification went out) → mark step 3 `Completed`/`Verified` after the
+   fact, resume at step 4. Never re-dispatch.
+2. **Confirmed not sent** (reconciliation finds no evidence, or an
+   explicit failure from the provider) → safe to retry step 3 - this is
+   exactly the case a `stable_idempotency_key` protects even if the retry
+   races with a delayed real delivery.
+3. **Genuinely unknown** (the notification provider itself can't say,
+   or the check times out) → this is not the same as either of the
+   above, and the lifecycle must carry `unknown` forward rather than
+   guessing - Amy should escalate (ask, or flag for review) rather than
+   either silently re-sending or silently treating it as done.
+
+The workflow-level state (which of the 5 steps are `Completed`/`Verified`
+versus still `Required`) has to be durable too, independent of any single
+step's own state - otherwise recovery doesn't know it's mid-workflow at
+all, only that one isolated operation was interrupted.
+
+### Linking evidence to requirement and contract version
+
+Every `Verified` record needs to carry, not just its outcome, but what
+requirement it was verified against and which version of the capability's
+contract was in force when it was dispatched. This matters directly for
+case 6 of Capability Contract v1's validation (version mismatches): if
+`calendar_event` bumps from version 1 to version 2 between a step's
+`Attempted` and `Completed` states, the verification step needs to know
+it's judging a version-1 dispatch, not silently apply version 2's
+(possibly different) verification evidence requirements to a call that
+was made under the older contract.
 
 ## Capabilities are composable and creatable
 
