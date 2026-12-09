@@ -87,12 +87,46 @@ boundary" is explicitly disqualified as an answer.
 ### 4. Verify actual behavior against declared permissions
 
 Complementing #2's static check: while running in the sandbox, what the
-generated capability *actually does* (network calls attempted,
-filesystem paths touched, other capabilities invoked) must be observed
-and compared against its declared contract at runtime, not only
-pre-execution. A mismatch here - even one that passed the static check
-in #2 (e.g. dynamically constructed calls a static scan can miss) - must
-be treated as a contract violation, not a runtime error to retry past.
+generated capability *actually does* must be observed and compared
+against its declared contract at runtime, not only pre-execution. **This
+needs to be reconciled against the sandbox design above, not left as
+originally framed.** With `--network=none` and a read-only filesystem as
+defaults, there is usually no network call or filesystem write *to
+observe* - the sandbox already prevents the action outright rather than
+permitting it and detecting the mismatch after the fact. So what #4
+actually verifies, given that design, is narrower and more specific than
+"network/filesystem calls attempted":
+
+- **The one channel that still exists by design - the IPC
+  protocol itself** (per "The IPC channel is not itself a permission
+  grant"): every message the sandboxed process sends is a candidate for
+  this check, not only the ones that match the pre-bound grant. A
+  request for a different capability, a different operation, or
+  arguments outside the bound scope is exactly the "dynamically
+  constructed, undeclared operation a static scan can miss" case #4 is
+  for - caught here precisely because the controller evaluates every
+  message against the fixed grant, not because anything was detected
+  "in the sandbox."
+- **Sandbox-boundary signals that indicate an attempted escape** -
+  e.g. a seccomp-killed syscall, an attempted connection where
+  `--network=none` means there's nothing to connect to, a write
+  rejected by the read-only filesystem. These are not "observed and
+  compared to the contract" in the original sense (nothing succeeded to
+  compare); they are evidence an attempt happened, and must be recorded
+  as a contract violation on their own, not silently absorbed as "the
+  sandbox did its job, nothing to report."
+- If a future, narrower invocation's contract ever grants a *specific*
+  network destination or filesystem path (per the egress-allowance note
+  above), THEN there is a real permit-and-observe case: the allowed
+  destination/path was used, but was it used in the way and for the
+  scope the contract declared, not merely "didn't hit anything blocked."
+  This is the one case closest to the original framing, and it only
+  applies to invocations with a narrower grant than the all-blocked
+  default.
+
+A mismatch in any of these - even one that passed the static check in #2
+- must be treated as a contract violation, not a runtime error to retry
+past.
 
 ### 5. Test provenance, versioning, rollback, and human-controlled promotion
 
@@ -229,9 +263,19 @@ of the following applied, not a subset:
 - No environment variables beyond exactly what one invocation's
   validated, declared inputs require - never agent-service's own `.env`
   or any ambient credential.
-- Resource limits (`--memory`, `--pids-limit`, `--cpus`) to bound a
-  runaway or resource-exhaustion attempt, distinct from the
-  access-control properties above but still part of "restricted."
+- Resource limits (`--memory`, `--pids-limit`, `--cpus`) **and a
+  wall-clock timeout** to bound a runaway or resource-exhaustion attempt
+  - the former three were specified without the latter, which left a
+  hung (not resource-heavy) process as an unbounded-duration gap; the
+  controller must kill and reap a sandboxed invocation that exceeds a
+  fixed deadline, treating the result as an unresolved/unknown outcome,
+  never as success.
+- The container image itself must be pinned by digest, not tag, and
+  built from a minimal, specific base this project controls - not
+  resolved freshly per invocation from a mutable upstream tag. A
+  "sandboxed" execution is only as trustworthy as the image it runs
+  in; an unpinned or unreviewed base image is its own escape path,
+  independent of every runtime flag above.
 - Communication with the controller strictly over the container's
   stdin/stdout as a defined JSON protocol - **no shared process memory,
   no direct access to the controller's own `CapabilityRuntime` objects.**
