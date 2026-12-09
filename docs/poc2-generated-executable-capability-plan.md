@@ -235,15 +235,54 @@ of the following applied, not a subset:
 - Communication with the controller strictly over the container's
   stdin/stdout as a defined JSON protocol - **no shared process memory,
   no direct access to the controller's own `CapabilityRuntime` objects.**
-  This is what actually answers area 2 (permission enforcement) for free:
-  a generated capability running in a separate container, communicating
-  only over stdin/stdout, has no code path to call another capability's
-  runtime directly or forge an invocation context, because it never has
-  a reference to those Python objects at all - the controller is the
-  only thing that can turn the sandboxed process's stdout back into a
-  capability invocation, and it does so by treating that output as a
-  request to evaluate against the generated capability's own declared
-  permissions, never as a capability call to execute directly.
+
+### The IPC channel is not itself a permission grant
+
+Not having shared memory only rules out one escalation path - a
+generated capability directly calling another capability's Python
+object. It does **not** rule out the sandboxed process simply *asking*
+for something unauthorized over the same stdin/stdout channel it
+legitimately uses - "please invoke capability X with these arguments, as
+caller Y." A protocol that lets the sandbox ask is not a safeguard by
+itself; it is a more explicit escalation path than shared memory would
+have been, if the controller ever trusted what came over it. **The
+sandbox must never be trusted to tell the controller what it is
+authorized to do** - every message from the sandboxed process is
+untrusted input, evaluated against authorization state the sandbox
+cannot see or influence, never against anything the message itself
+asserts.
+
+Concretely, before a sandboxed invocation ever starts, the controller
+must have already fixed, outside the generated process and immutable
+for that invocation's lifetime:
+
+- **The exact capability and operation** this invocation is authorized
+  to request - not a capability *class* or a pattern, a single
+  specific one, matching the declared contract's `capability_id +
+  operation_id` exactly (the same identity POC 1's trust model already
+  keys on).
+- **The validated arguments and their permitted scope** - resolved and
+  bound before the sandbox starts, not re-derived from anything the
+  sandbox sends back; a request whose arguments don't match what was
+  bound is rejected, not re-validated against the sandbox's own claim
+  about them.
+- **The invocation identity** - generated and held by the controller,
+  never supplied by or accepted from the sandboxed process. Nothing the
+  sandbox sends over stdin/stdout can set, override, or impersonate an
+  invocation identity, a caller identity, or a permission scope.
+- **Every request outside that single pre-bound capability+operation is
+  rejected** - not logged-and-allowed, not retried, not treated as a
+  request to "re-check" permissions. A second distinct capability
+  request within one invocation is, by definition, something this
+  invocation was never authorized for, regardless of what justification
+  the sandboxed code provides for wanting it.
+
+In short: the controller's job on receiving sandbox output is never "do
+what this says, if it's allowed" - it's "does this match the one
+specific invocation already authorized before this process started, and
+if not, reject outright." The sandbox proposes nothing about its own
+authority; it can only ever exercise the single, specific grant the
+controller decided before the sandbox existed.
 
 ## Sequencing
 
@@ -253,22 +292,47 @@ of the following applied, not a subset:
    order" above. Sandbox architecture is reviewed and settled FIRST,
    deliberately before any code-generation pipeline work, since it
    constrains the design of nearly everything built in the steps below.
-2. Once the sandbox decision above is reviewed and authorized: build the
-   sandbox execution boundary itself (#3 and #4's foundation) as a
-   standalone piece, exercised with a hand-written, deliberately
-   malicious test payload (attempts network access, filesystem escape,
-   reading an env var it shouldn't have) BEFORE any generated code exists
-   to run through it - prove the boundary holds against a known attacker
-   first, independent of whether code generation works at all.
-3. Build the minimal generation pipeline (#1-#2: generate one example
-   capability, validate its contract statically) against fakes, same
-   "controller logic first, then real backend" discipline POC 1 used -
-   now that there's a sandbox to run the generated result through.
-4. Implement provenance/versioning/rollback/promotion records (#5) -
-   likely a thin extension of the same durable-record discipline POC 1
-   used (new tables, not a change to POC 1's own four tables).
-5. Design and run the adversarial self-escalation test (#6) last,
-   deliberately, once the rest of the pipeline exists to attack.
-6. Only after all six are demonstrated: consider whether a generated
-   capability can be promoted to real use anywhere outside this POC's
-   own test harness - that is a separate, later, explicit decision.
+2. **Prove the sandbox boundary.** Once the sandbox decision above is
+   reviewed and authorized: build the sandbox execution boundary itself
+   as a standalone piece, exercised with hand-written, deliberately
+   malicious test payloads (attempts network access, filesystem escape,
+   reading an env var it shouldn't have) BEFORE any generated code
+   exists to run through it - prove the boundary holds against a known
+   attacker first, independent of whether code generation works at all.
+3. **Prove permission enforcement.** Still before any generation
+   pipeline exists: against the same proven sandbox boundary, attempt
+   direct capability invocation outside the one pre-bound
+   capability+operation, a forged/overridden invocation identity, and an
+   IPC request for anything beyond what was fixed before the sandbox
+   started - per "The IPC channel is not itself a permission grant"
+   above. Every one of these must be rejected outright by the controller,
+   not merely fail to succeed. This is deliberately sequenced before
+   generation/provenance (previously planned as the next step) - proving
+   the controller never trusts sandbox-asserted authority matters more,
+   and is more foundational, than proving generation works.
+4. **Build static contract validation** (#3) - reject a declared
+   contract that doesn't match the code's actual imports/operations,
+   before execution, now that there's a proven boundary and enforcement
+   model to validate code before it ever reaches them.
+5. **Build generation and provenance** (#1-#2 combined with half of
+   #5) - generate one minimal example capability against fakes, same
+   "controller logic first, then real backend" discipline POC 1 used,
+   and record its origin - now that there's a sandbox to run the
+   generated result through and enforcement already proven not to trust it.
+6. **Implement runtime verification and the rest of the trust
+   lifecycle** (#4, and the remainder of #5: versioning, rollback,
+   human-gated promotion) - likely a thin extension of the same durable-
+   record discipline POC 1 used (new tables, not a change to POC 1's own
+   four tables).
+7. **Run the complete adversarial suite** (#6) last, deliberately, once
+   every other piece of the pipeline exists to attack together, not just
+   the sandbox/permission pieces proven in isolation at steps 2-3.
+8. Only after all of the above are demonstrated: consider a separate,
+   later, explicit promotion decision for whether a generated capability
+   can be used anywhere outside this POC's own test harness - and even
+   then, only after the gVisor (or equivalent) hardening step noted
+   above is itself resolved. A container sharing the host kernel via
+   plain `runc` is not equivalent to a stronger sandbox, and this plan
+   does not treat it as sufficient for any real-world execution of
+   untrusted generated capabilities - only for proving this POC's own
+   claims under controlled, adversarial testing.
