@@ -93,6 +93,7 @@ export type RelationOutcomeKind =
   | "replaced"
   | "ended"
   | "retracted"
+  | "corrected"
   | "proposed"
   | "unresolved"
   | "rejected";
@@ -107,6 +108,8 @@ export interface RelationOutcome {
   reason?: string;
   warnings?: string[];
   supersededIds?: string[];
+  correctedId?: string; // mode "correct": the wrong row, now rejected with corrected_by -> relationId
+  version?: number; // the row's version after this proposal (pass as expectedVersion next time)
 }
 
 export interface ProposalResponse {
@@ -116,12 +119,14 @@ export interface ProposalResponse {
   rolledBack: boolean;
   sourceVerification: SourceVerdict["verification"];
   sourceNote?: string;
+  // Set on rolled-back responses: why the whole proposal was undone.
+  errorCode?: "constraint" | "version_conflict";
   entities: EntityOutcome[];
   relations: RelationOutcome[];
 }
 
 const STORED_OUTCOMES = new Set<RelationOutcomeKind>([
-  "created", "recorded_historical", "confirmed", "enriched", "replaced", "ended", "retracted", "proposed",
+  "created", "recorded_historical", "confirmed", "enriched", "replaced", "ended", "retracted", "corrected", "proposed",
 ]);
 
 interface RelationRow {
@@ -135,6 +140,7 @@ interface RelationRow {
   confidence: number;
   status: RelationStatus;
   version: number;
+  superseded_by: string | null;
 }
 
 function sha256(s: string): string {
@@ -172,6 +178,33 @@ function isPastDate(iso: string | null): boolean {
 class DateConflict extends Error {
   constructor(message: string, readonly index: number) {
     super(message);
+  }
+}
+
+// expectedVersion didn't match: the caller's view of the row is stale.
+class VersionConflict extends Error {
+  constructor(message: string, readonly index: number) {
+    super(message);
+  }
+}
+
+// A stale expectedVersion (item 6): the WHOLE proposal was rolled back and
+// audited; `response` carries the reason. HTTP 409.
+export class VersionConflictError extends Error {
+  constructor(message: string, readonly response: ProposalResponse) {
+    super(message);
+    this.name = "VersionConflictError";
+  }
+}
+
+function checkVersion(row: { id: string; version: number } | undefined, r: NormalizedRelation): void {
+  if (r.expectedVersion === null) return;
+  if (!row) {
+    throw new VersionConflict(`relation ${r.index}: expectedVersion ${r.expectedVersion} given, but there is no existing row to update`, r.index);
+  }
+  if (row.version !== r.expectedVersion) {
+    throw new VersionConflict(
+      `relation ${r.index}: stale expectedVersion ${r.expectedVersion} for ${row.id} (current version ${row.version})`, r.index);
   }
 }
 
@@ -238,7 +271,13 @@ export async function applyProposal(
       if (prior.rows[0]) {
         await client.query("ROLLBACK");
         if (prior.rows[0].request_hash !== requestHash) throw new IdempotencyConflictError();
-        return { ...prior.rows[0].response, replayed: true };
+        const replay = { ...prior.rows[0].response, replayed: true };
+        // A recorded rollback replays as the same error, not as a 200.
+        if (replay.rolledBack && replay.errorCode === "version_conflict") {
+          throw new VersionConflictError(replay.relations[0]?.reason ?? "version conflict", replay);
+        }
+        if (replay.rolledBack) throw new ProposalRejectedError(replay.relations[0]?.reason ?? "rejected", replay);
+        return replay;
       }
     }
     // Everything after this point is the proposal's knowledge write. If a
@@ -253,7 +292,7 @@ export async function applyProposal(
     // --- Normalize every name once, then lock (phase 1: entities) ----------
     const allRefs: EntityRef[] = [
       ...p.entities.map((e) => e.ref),
-      ...p.relations.flatMap((r) => [r.subject, r.object]),
+      ...p.relations.flatMap((r) => [r.subject, r.object, ...(r.correction?.object ? [r.correction.object] : [])]),
     ];
     const names = [
       ...allRefs.flatMap((r) => (r.kind === "name" ? [r.name] : [])),
@@ -405,9 +444,13 @@ export async function applyProposal(
       }
       entityOutcomes.push(out);
     }
-    const relationRefs: Array<{ subject: EntityOutcome; object: EntityOutcome }> = [];
+    const relationRefs: Array<{ subject: EntityOutcome; object: EntityOutcome; corrected: EntityOutcome | null }> = [];
     for (const r of p.relations) {
-      relationRefs.push({ subject: await resolveRef(r.subject, null, null), object: await resolveRef(r.object, null, null) });
+      relationRefs.push({
+        subject: await resolveRef(r.subject, null, null),
+        object: await resolveRef(r.object, null, null),
+        corrected: r.correction?.object ? await resolveRef(r.correction.object, null, null) : null,
+      });
     }
     for (const [rk, out] of resolved) {
       if (!entityOutcomes.some((e) => e.ref === rk)) entityOutcomes.push(out);
@@ -433,12 +476,13 @@ export async function applyProposal(
 
     for (let i = 0; i < p.relations.length; i++) {
       const r = p.relations[i];
-      const { subject, object } = relationRefs[i];
-      if (!subject.entityId || !object.entityId) {
-        const bad = !subject.entityId ? subject : object;
+      const { subject, object, corrected } = relationRefs[i];
+      if (!subject.entityId || !object.entityId || (corrected && !corrected.entityId)) {
+        const bad = !subject.entityId ? subject : !object.entityId ? object : corrected!;
+        const which = bad === subject ? "subject" : bad === object ? "object" : "correction.object";
         relationOutcomes.push({
           index: r.index, relationId: null, outcome: "unresolved", status: null,
-          reason: `${bad === subject ? "subject" : "object"} ${bad.outcome}: ${bad.reason ?? ""}`.trim(),
+          reason: `${which} ${bad.outcome}: ${bad.reason ?? ""}`.trim(),
         });
         continue;
       }
@@ -446,11 +490,16 @@ export async function applyProposal(
         relationOutcomes.push({ index: r.index, relationId: null, outcome: "rejected", status: null, reason: "subject and object resolve to the same entity" });
         continue;
       }
-      const out = await applyRelation(client, p, ctx, r, subject.entityId, object.entityId);
+      const out = await applyRelation(client, p, ctx, r, subject.entityId, object.entityId, corrected?.entityId ?? null);
+      if (out.relationId) {
+        const v = await client.query<{ version: number }>("SELECT version FROM memory_relations WHERE id = $1", [out.relationId]);
+        out.version = v.rows[0]?.version;
+      }
       relationOutcomes.push(out);
       if (STORED_OUTCOMES.has(out.outcome)) {
         touched.set(subject.entityId, out.outcome);
         touched.set(object.entityId, out.outcome);
+        if (corrected?.entityId) touched.set(corrected.entityId, out.outcome);
       }
     }
     relationOutcomes.sort((a, b) => a.index - b.index);
@@ -484,16 +533,21 @@ export async function applyProposal(
     return response;
   } catch (e) {
     const code = (e as { code?: string }).code;
-    if (!(e instanceof DateConflict || (code && code.startsWith("23")))) {
+    const versionConflict = e instanceof VersionConflict;
+    if (!(versionConflict || e instanceof DateConflict || (code && code.startsWith("23")))) {
       await client.query("ROLLBACK").catch(() => undefined);
       throw e;
     }
+    const index = e instanceof DateConflict || e instanceof VersionConflict ? e.index : -1;
     const response: ProposalResponse = {
       proposalId, status: "rejected", replayed: false, rolledBack: true,
-      sourceVerification: ctx.verdict.verification, entities: [],
-      relations: [{ index: e instanceof DateConflict ? e.index : -1, relationId: null, outcome: "rejected", status: null, reason: (e as Error).message }],
+      sourceVerification: ctx.verdict.verification,
+      errorCode: versionConflict ? "version_conflict" : "constraint",
+      entities: [],
+      relations: [{ index, relationId: null, outcome: "rejected", status: null, reason: (e as Error).message }],
     };
     await auditRollback(pool, client, savepoint, { proposalId, ctx, p, requestHash, rawBody, response });
+    if (versionConflict) throw new VersionConflictError((e as Error).message, response);
     throw new ProposalRejectedError((e as Error).message, response);
   } finally {
     client.release();
@@ -653,13 +707,16 @@ async function attachSource(client: PoolClient, relationId: string, p: Normalize
 
 async function insertRelation(
   client: PoolClient, subjectId: string, r: NormalizedRelation, objectId: string,
-  status: RelationStatus, validFrom: string | null, validUntil: string | null,
+  status: RelationStatus, validFrom: string | null, validUntil: string | null, version = 1,
 ): Promise<string> {
+  // A successor row (replace/correct) continues its predecessor's version
+  // lineage, so an expectedVersion read before the change can't match the
+  // new row either.
   const { rows } = await client.query<{ id: string }>(
     `INSERT INTO memory_relations
-       (subject_entity_id, predicate, object_entity_id, properties, valid_from, valid_until, confidence, status)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
-    [subjectId, r.predicate, objectId, JSON.stringify(r.properties), validFrom, validUntil, r.confidence, status],
+       (subject_entity_id, predicate, object_entity_id, properties, valid_from, valid_until, confidence, status, version)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+    [subjectId, r.predicate, objectId, JSON.stringify(r.properties), validFrom, validUntil, r.confidence, status, version],
   );
   return rows[0].id;
 }
@@ -676,7 +733,7 @@ function closeAtFor(row: RelationRow, at: string, index: number): string {
 
 async function applyRelation(
   client: PoolClient, p: NormalizedProposal, ctx: ProposalContext, r: NormalizedRelation,
-  subjectId: string, objectId: string,
+  subjectId: string, objectId: string, correctedObjectId: string | null,
 ): Promise<RelationOutcome> {
   const status = decideStatus(ctx.verdict.authority, r.confidence);
   const base = { index: r.index };
@@ -688,7 +745,19 @@ async function applyRelation(
       FOR UPDATE`,
     [subjectId, r.predicate, objectId],
   );
-  const active = sameTriple.rows[0];
+  // An explicit relationId targets that exact row (it must be this triple).
+  let targeted: RelationRow | undefined;
+  if (r.relationId) {
+    targeted = (await client.query<RelationRow>("SELECT * FROM memory_relations WHERE id = $1 FOR UPDATE", [r.relationId])).rows[0];
+    if (!targeted || targeted.subject_entity_id !== subjectId || targeted.predicate !== r.predicate || targeted.object_entity_id !== objectId) {
+      return { ...base, relationId: null, outcome: "rejected", status: null, reason: "relationId does not match this subject/predicate/object" };
+    }
+  }
+  const active = targeted ? (targeted.status === "active" ? targeted : undefined) : sameTriple.rows[0];
+
+  if (r.mode === "correct") {
+    return applyCorrection(client, p, ctx, r, subjectId, targeted ?? active, correctedObjectId, attach);
+  }
 
   if (r.mode === "retract") {
     // Only verified human authority (a user-authored message, or a
@@ -706,6 +775,7 @@ async function applyRelation(
           )
         ).rows[0];
     if (!target) return { ...base, relationId: null, outcome: "rejected", status: null, reason: "no active or proposed relation to retract" };
+    checkVersion(target, r);
     await client.query("UPDATE memory_relations SET status = 'rejected', version = version + 1 WHERE id = $1", [target.id]);
     await attach(target.id);
     return { ...base, relationId: target.id, outcome: "retracted", status: "rejected" };
@@ -714,6 +784,7 @@ async function applyRelation(
   if (r.mode === "end") {
     if (!active) return { ...base, relationId: null, outcome: "rejected", status: null, reason: "no active relation to end" };
     if (status !== "active") return { ...base, relationId: null, outcome: "rejected", status: "active", reason: "source is not trusted enough to end an active fact" };
+    checkVersion(active, r);
     const at = closeAtFor(active, r.validUntil ?? new Date().toISOString(), r.index);
     await client.query(
       "UPDATE memory_relations SET status = 'superseded', valid_until = $2, version = version + 1 WHERE id = $1",
@@ -736,6 +807,13 @@ async function applyRelation(
         ORDER BY created_at FOR UPDATE`,
       [subjectId, r.predicate],
     );
+    if (r.expectedVersion !== null) {
+      // The caller expects to replace ONE specific current value.
+      if (others.rows.length > 1) {
+        throw new VersionConflict(`relation ${r.index}: expectedVersion given but ${others.rows.length} current values exist`, r.index);
+      }
+      checkVersion(others.rows[0], r);
+    }
     if (active && others.rows.length === 1 && compareProperties(active.properties, r.properties).kind === "same") {
       await attach(active.id);
       return { ...base, relationId: active.id, outcome: "confirmed", status: "active" };
@@ -751,7 +829,8 @@ async function applyRelation(
         [o.id, at],
       );
     }
-    const id = await insertRelation(client, subjectId, r, objectId, "active", at, r.validUntil);
+    const lineage = Math.max(0, ...others.rows.map((o) => o.version)) + 1;
+    const id = await insertRelation(client, subjectId, r, objectId, "active", at, r.validUntil, lineage);
     for (const o of others.rows) {
       await client.query("UPDATE memory_relations SET superseded_by = $2 WHERE id = $1", [o.id, id]);
     }
@@ -760,6 +839,7 @@ async function applyRelation(
   }
 
   // mode === "add"
+  checkVersion(active, r);
   if (active) {
     const cmp = compareProperties(active.properties, r.properties);
     if (cmp.kind === "same") {
@@ -827,6 +907,84 @@ async function applyRelation(
   };
 }
 
+// mode "correct" (item 5): the target was WRONG, not changed. The wrong row
+// is kept as 'rejected' with corrected_by -> a new row holding what was
+// actually true; valid time reads show the corrected fact for the whole
+// period, knownAt still shows what Amy believed before. Contrast "replace"
+// (a real-world change: superseded + valid_until + superseded_by).
+// Correctable: the current fact, or a standalone historical record (not
+// part of a supersession chain - correcting inside a chain would rewrite
+// other facts' history; use retract + replace there).
+async function applyCorrection(
+  client: PoolClient, p: NormalizedProposal, ctx: ProposalContext, r: NormalizedRelation,
+  subjectId: string, target: RelationRow | undefined, correctedObjectId: string | null,
+  attach: (id: string) => Promise<void>,
+): Promise<RelationOutcome> {
+  const base = { index: r.index };
+  const reject = (reason: string): RelationOutcome => ({ ...base, relationId: null, outcome: "rejected", status: null, reason });
+  if (ctx.verdict.authority !== "human") return reject("correct requires a verified human correction");
+  if (!target) return reject("no current relation to correct (pass relationId to correct a historical record)");
+  checkVersion(target, r);
+  if (target.status !== "active" && target.status !== "superseded") return reject(`a ${target.status} relation can't be corrected`);
+  if (target.status === "superseded") {
+    const pred = await client.query("SELECT 1 FROM memory_relations WHERE superseded_by = $1 LIMIT 1", [target.id]);
+    if (target.superseded_by || pred.rows.length) {
+      return reject("this record is part of a supersession chain; correct it with retract + replace");
+    }
+  }
+  const c = r.correction!;
+  const objectId = correctedObjectId ?? target.object_entity_id;
+  if (objectId === subjectId) return reject("corrected object is the subject");
+  const properties: Record<string, unknown> = { ...target.properties };
+  for (const [k, v] of Object.entries(c.properties ?? {})) {
+    if (v === null) delete properties[k];
+    else properties[k] = v;
+  }
+  const iso = (d: Date | null) => (d ? d.toISOString() : null);
+  const validFrom = c.validFrom !== undefined ? c.validFrom : iso(target.valid_from);
+  const validUntil = c.validUntil !== undefined ? c.validUntil : iso(target.valid_until);
+  if (validFrom && validUntil && validUntil < validFrom) return reject("corrected validUntil is before validFrom");
+  if (target.status === "superseded" && !validUntil) return reject("a historical record needs a validUntil");
+  if (
+    objectId === target.object_entity_id && compareProperties(properties, target.properties).kind === "same" &&
+    Object.keys(properties).length === Object.keys(target.properties).length &&
+    validFrom === iso(target.valid_from) && validUntil === iso(target.valid_until)
+  ) {
+    return reject("correction is identical to the current record");
+  }
+  const newStatus: RelationStatus = target.status === "superseded" || isPastDate(validUntil) ? "superseded" : "active";
+  const confidence = Math.max(target.confidence, r.confidence);
+  const insert = async () =>
+    (await client.query<{ id: string }>(
+      `INSERT INTO memory_relations
+         (subject_entity_id, predicate, object_entity_id, properties, valid_from, valid_until, confidence, status, version)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
+      [subjectId, r.predicate, objectId, JSON.stringify(properties), validFrom, validUntil, confidence, newStatus, target.version + 1],
+    )).rows[0].id;
+
+  let newId: string;
+  if (target.status === "active") {
+    // Retire the wrong belief first (frees the one-active-edge slot), then
+    // record the corrected one and link them.
+    await client.query("UPDATE memory_relations SET status = 'rejected', version = version + 1 WHERE id = $1", [target.id]);
+    newId = await insert();
+    await client.query("UPDATE memory_relations SET corrected_by = $2 WHERE id = $1", [target.id, newId]);
+  } else {
+    // Historical record: insert the corrected history, then reject the
+    // wrong one in the SAME update that links it (guard v2 exception).
+    newId = await insert();
+    await client.query(
+      "UPDATE memory_relations SET status = 'rejected', corrected_by = $2, version = version + 1 WHERE id = $1",
+      [target.id, newId],
+    );
+  }
+  // The correction is evidence for the new row AND the record of why the
+  // old one was rejected.
+  await attach(newId);
+  await attach(target.id);
+  return { ...base, relationId: newId, outcome: "corrected", status: newStatus, correctedId: target.id };
+}
+
 // --- Reads (no writes; used for verification and, later, WP5) ------------
 
 // Read-only: the same classification the write path uses. `candidates`
@@ -880,7 +1038,8 @@ export async function getEntityContext(
   const { rows } = await pool.query(
     `SELECT r.id, r.predicate, r.properties, r.status, r.confidence,
             r.valid_from AS "validFrom", r.valid_until AS "validUntil",
-            r.accepted_at AS "acceptedAt", r.closed_at AS "closedAt",
+            r.accepted_at AS "acceptedAt", r.closed_at AS "closedAt", r.version,
+            r.superseded_by AS "supersededBy", r.corrected_by AS "correctedBy",
             CASE WHEN r.subject_entity_id = $1 THEN 'out' ELSE 'in' END AS direction,
             other.id AS "otherId", other.name AS "otherName", other.type AS "otherType",
             (SELECT count(*) FROM memory_relation_sources s WHERE s.relation_id = r.id)::int AS "sourceCount"

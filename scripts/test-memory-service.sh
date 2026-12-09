@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs memory-engine's write-path integration tests against a THROWAWAY
-# pgvector container with migrations 23, 37 and 38 applied. Never touches
+# pgvector container with migrations 23, 37, 38 and 39 applied. Never touches
 # the live database.
 #
 # Usage: bash scripts/test-memory-service.sh   (needs memory-engine/node_modules)
@@ -42,6 +42,12 @@ docker exec "$NAME" psql -At -U assistant -d research -c "SELECT position('merge
 apply "$ROOT/postgres/init/39-memory-entity-resolution.sql"
 echo "migration 39: apply / re-apply / rollback (37 guard restored) / re-apply OK"
 if [ "${MIGRATIONS_ONLY:-}" = "1" ]; then exit 0; fi
+
+# Each integration suite gets its own clone of the migrated database, so
+# suites can't see each other's rows.
+for db in research_service research_resolution research_correction research_merge; do
+  docker exec "$NAME" psql -q -U assistant -d postgres -c "CREATE DATABASE $db TEMPLATE research" >/dev/null
+done
 
 PORT="$(docker port "$NAME" 5432/tcp | head -1 | sed 's/.*://')"
 cd "$ROOT/memory-engine"

@@ -10,6 +10,7 @@ import {
   ProposalRejectedError,
   ProvenanceRefusedError,
   SourceNotAllowedError,
+  VersionConflictError,
   auditFailureCount,
   getEntityContext,
   submitProposal,
@@ -86,7 +87,8 @@ export function memoryRouter(deps: MemoryRouterDeps): Router {
   //   400 malformed envelope            (not logged)
   //   403 source type not allowed for this caller (not logged), or a
   //       human_correction claim that failed verification (LOGGED)
-  //   409 idempotency key reused by this caller with a different request
+  //   409 idempotency key reused by this caller with a different request,
+  //       or a stale expectedVersion (whole proposal rolled back, LOGGED)
   //   422 rolled back by a constraint   (LOGGED in a separate transaction)
   router.post("/proposals", async (req: AuthedRequest, res: Response) => {
     try {
@@ -97,6 +99,7 @@ export function memoryRouter(deps: MemoryRouterDeps): Router {
       if (e instanceof SourceNotAllowedError) return res.status(403).json({ error: e.message });
       if (e instanceof ProvenanceRefusedError) return res.status(403).json(e.response);
       if (e instanceof IdempotencyConflictError) return res.status(409).json({ error: e.message });
+      if (e instanceof VersionConflictError) return res.status(409).json(e.response);
       if (e instanceof ProposalRejectedError) return res.status(422).json(e.response);
       console.error("memory proposal failed:", e);
       res.status(500).json({ error: e instanceof Error ? e.message : String(e) });

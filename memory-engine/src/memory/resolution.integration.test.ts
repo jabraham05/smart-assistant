@@ -18,7 +18,7 @@ const ui: Caller = { name: "chat-ui", policy: CALLER_POLICIES["chat-ui"] };
 describe("WP3 entity resolution (integration)", { skip }, () => {
   let pool: Pool;
   before(() => {
-    pool = new Pool({ host: "127.0.0.1", port: Number(port), database: "research", user: "assistant", password: "test", max: 20 });
+    pool = new Pool({ host: "127.0.0.1", port: Number(port), database: "research_resolution", user: "assistant", password: "test", max: 20 });
   });
   after(async () => {
     await pool?.end();
