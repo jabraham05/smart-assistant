@@ -13,6 +13,10 @@ import { submitProposal } from "./service.js";
 import type { MemoryInterpretation, RelationHint } from "../retrieval/interpretation.js";
 import { predicateVocabulary } from "../retrieval/interpretation.js";
 import { retrieveMemory, type ContextItem } from "../retrieval/retrieve.js";
+import express from "express";
+import type { AddressInfo } from "node:net";
+import { hybridSearchMemory } from "../db.js";
+import { searchRouter } from "../search-route.js";
 
 const port = process.env.MEMORY_TEST_PG_PORT;
 const skip = !port && "MEMORY_TEST_PG_PORT not set (run scripts/test-memory-service.sh)";
@@ -162,6 +166,55 @@ describe("Planner interpretation, grounded (integration)", { skip }, () => {
     assert.deepEqual(facts(past.items), [], "a temporal view never admits proposals");
     const home = await ask("u1", "Where do I live?", interp({ includeProposed: true }));
     assert.ok(!facts(home.items).some((t) => t.includes("Oakdale")), "proposals never admit superseded facts");
+  });
+
+  test("over HTTP, flag on vs off, against these databases", async () => {
+    const config = {
+      port: 0, postgres: { host: "127.0.0.1", port: Number(port), database: "memory_retrieval", user: "assistant", password: "test" },
+      researchDatabase: "research_retrieval", ollamaHost: "", embeddingModel: "",
+    };
+    const serve = async (mode: "legacy" | "v2") => {
+      const app = express();
+      app.use(express.json());
+      app.use(searchRouter({
+        mode, embed: async () => EMBEDDING,
+        legacySearch: (e, q, o) => hybridSearchMemory(config, e, q, o),
+        memoryDb: () => memory, researchDb: () => research,
+      }));
+      const server = app.listen(0);
+      const root = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+      const post = async (body: unknown) => {
+        const r = await fetch(`${root}/search`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+        return { status: r.status, json: (await r.json()) as Record<string, any> };
+      };
+      return { server, post, root };
+    };
+    const question = { query: "Who is my manager?", userId: "u1", interpretation: interp({ relations: [rel("reports_to", "manager", "user")] }) };
+
+    const on = await serve("v2");
+    try {
+      const r = await on.post(question);
+      assert.equal(r.status, 200);
+      assert.deepEqual(r.json.results.map((x: { content: string }) => x.content), ["the user reports to Morgan Lee"]);
+      assert.ok(r.json.results.every((x: { engineDecided: boolean }) => x.engineDecided));
+      assert.ok(r.json.items.every((x: ContextItem) => x.kind !== "fact" || x.provenance.userId === "u1"));
+      assert.equal((await on.post({ ...question, interpretation: { ...question.interpretation, extra: 1 } })).status, 400);
+      const u2 = await on.post({ ...question, userId: "u2" });
+      assert.deepEqual(u2.json.results.map((x: { content: string }) => x.content), ["the user reports to Dana Cruz"], "u2 gets only u2's fact");
+      assert.deepEqual(await (await fetch(`${on.root}/predicates?userId=u2`)).json(), { mode: "v2", predicates: ["reports_to", "sponsors"] });
+    } finally {
+      on.server.close();
+    }
+
+    const off = await serve("legacy");
+    try {
+      const r = await off.post(question);
+      assert.equal(r.status, 200);
+      assert.deepEqual(Object.keys(r.json), ["results"], "legacy response shape");
+      assert.deepEqual(r.json.results, [], "legacy searches turns only, and this user has none");
+    } finally {
+      off.server.close();
+    }
   });
 
   test("asOf (true in the world) and knownAt (believed at the time) give different, correct answers", async () => {

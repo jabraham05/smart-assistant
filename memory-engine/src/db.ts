@@ -17,6 +17,10 @@ function getPool(config: Config): Pool {
   return pool;
 }
 
+// The same shared pool, for retrieval v2 (src/retrieval/), which takes a
+// pool rather than a Config.
+export const memoryPool = (config: Config): Pool => getPool(config);
+
 export interface MemoryEntryRow {
   id: number;
   session_id: string;

@@ -4,6 +4,8 @@ import * as db from "./db.js";
 import { embedText } from "./lib/ollama-embeddings.js";
 import { getResearchPool, memoryRouter } from "./memory/routes.js";
 import { parseActingUsers, parseTokens } from "./memory/auth.js";
+import { retrievalMode } from "./retrieval/retrieve.js";
+import { searchRouter } from "./search-route.js";
 
 const config = loadConfig(process.env);
 
@@ -74,48 +76,19 @@ app.post("/ingest", async (req, res) => {
 // shape for consistency across the two "search something we've stored"
 // endpoints in this project, even though the underlying tables are
 // deliberately separate (user memory vs. world knowledge).
-app.post("/search", async (req, res) => {
-  const body = req.body as {
-    query?: string;
-    topK?: number;
-    domain?: string;
-    taskContextId?: number;
-    userId?: string;
-  };
-  if (!body.query || typeof body.query !== "string") {
-    return res.status(400).json({ error: "query is required" });
-  }
-  // Retrieval is scoped to one user (WP5); there is no unscoped search.
-  const userId = typeof body.userId === "string" ? body.userId.trim() : "";
-  if (!userId) return res.status(400).json({ error: "userId is required" });
-  const topK = Number.isInteger(body.topK) && (body.topK as number) > 0 ? Math.min(body.topK as number, 20) : 5;
-
-  try {
-    const embedding = await embedText(config, body.query);
-    const rows = await db.hybridSearchMemory(config, embedding, body.query, {
-      topK,
-      userId,
-      domain: body.domain,
-      taskContextId: body.taskContextId,
-    });
-    const results = rows.map((r) => ({
-      content: r.content,
-      role: r.role,
-      sessionId: r.session_id,
-      domain: r.domain,
-      taskContextId: r.task_context_id,
-      createdAt: r.created_at,
-      score: r.rrf_score,
-      keywordOverlapCount: r.keyword_overlap_count,
-      queryLexemeCount: r.query_lexeme_count,
-      grounding: r.grounding,
-    }));
-    res.json({ results });
-  } catch (e) {
-    console.error("failed to search memory:", e);
-    res.status(500).json({ error: e instanceof Error ? e.message : String(e) });
-  }
-});
+// Retrieval mode is fixed at startup: an invalid MEMORY_RETRIEVAL_MODE
+// stops the service rather than silently picking one.
+const retrievalModeSetting = retrievalMode(process.env.MEMORY_RETRIEVAL_MODE);
+console.log(`memory retrieval mode: ${retrievalModeSetting}`);
+app.use(
+  searchRouter({
+    mode: retrievalModeSetting,
+    embed: (text) => embedText(config, text),
+    legacySearch: (embedding, query, o) => db.hybridSearchMemory(config, embedding, query, o),
+    memoryDb: () => db.memoryPool(config),
+    researchDb: () => getResearchPool(config),
+  }),
+);
 
 // POST /entries/forget - skills-mcp's memory_forget tool calls this when
 // the user explicitly says something Amy previously claimed is wrong.
