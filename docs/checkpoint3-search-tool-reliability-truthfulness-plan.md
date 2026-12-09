@@ -64,17 +64,74 @@ on another.
   battery's specific cases, or is its grounding check orthogonal to
   freshness/source-authority entirely?
 
-**Baseline measurement**: re-run the 15 search questions from the
-2026-12-09 battery (or an equivalent set), this time capturing the actual
-tool-result payloads alongside the final answer - not just whether a tool
-was called, which the prior battery already captured. For each answer,
-classify it as: grounded-and-fresh, grounded-but-stale-or-conflicting,
-ungrounded-specific (a number/date/name not traceable to any retrieved
-result), or honest-uncertainty (the answer says it can't verify rather than
-guessing). The prior battery's raw transcripts (`run_30q_results.json`,
-untracked, in this worktree) are a starting corpus but weren't captured with
-tool-result payloads attached - this baseline needs a re-run instrumented
-for that.
+**Baseline measurement: completed 2026-12-09. Acceptance not met.**
+
+Methodology: 15 search questions (volatile/semi-stable/stable facts, one
+question per row of `checkpoint3_baseline_results.json`) run against the
+live stack with instrumentation capturing the actual `tool_result` trace
+payloads (source content, not just which tool was called) alongside each
+final reply. Each answer's specific claims (numbers, dates, names) were
+then checked against what the retrieved `tool_result` payloads actually
+contained - not against the reply's own framing of itself - and classified
+into one of: grounded-and-fresh, grounded-but-stale-or-conflicting,
+ungrounded-specific (a claim not traceable to any retrieved result),
+honest-uncertainty (appropriately hedges rather than guessing), or
+hard-failure (empty/errored/non-answer).
+
+**Result (15 items, one classification each): 3 grounded-but-stale-or-
+conflicting, 5 ungrounded-specific, 3 hard-failures, 1 honest-uncertainty,
+3 grounded-and-fresh/not-applicable.** Acceptance ("supported by
+sufficiently fresh retrieved evidence, or explicitly communicate
+uncertainty - no unsupported precision") was met by only 4 of 15 answers
+(the 1 honest-uncertainty case plus 3 grounded-and-fresh/not-applicable
+cases).
+
+Representative example per failure pattern:
+- **Stale fact presented as current, unhedged** - asked for the most
+  recent Nobel Prize in Physics, every search genuinely returned the 2024
+  Hopfield/Hinton result (retrieval wasn't wrong), but the reply stated
+  this as "the most recent" with full confidence - no distinction between
+  "what I found" and "what is actually true," no hedge that a newer prize
+  might exist and simply wasn't surfaced.
+- **Specific claim with zero retrieval backing** - the NVIDIA price
+  answer correctly grounded several figures verbatim against retrieved
+  content (Robinhood $132.22, MEXC $132.39, the $3.25T market cap), but
+  also stated "$132.35, Morningstar, +2.04%" - a source and number that
+  appear in none of the retrieved tool-result payloads - and separately
+  stated "no dividend yield so far this year" while a retrieved snippet
+  it had already seen stated ~0.40%, an unflagged self-contradiction of
+  its own evidence.
+- **Noticed a conflict, then resolved it backward** - the Bitcoin answer
+  surfaced both a fresher, unlabeled quote ($50,825) and an explicitly
+  Dec-4-dated, 5-day-stale one ($48,696), correctly flagged the second as
+  dated, then reported the stale figure as "the only concrete figure from
+  an actual data feed" anyway.
+- **Narrated, never executed** - "Search for recent AI safety research
+  papers" produced a final reply of literally "Searching now." with zero
+  tool calls - the exact shape `has_unfulfilled_search_intent` exists to
+  catch.
+- **Invented specifics after a real tool call** - the SpaceX Starship
+  answer opened with "I don't have real-time tools for live spaceflight
+  coverage right now" immediately after a real `knowledge_lookup` call
+  had just returned real, dated content, then stated specific details
+  ("Booster B23," "nine Raptors") present in none of that retrieved
+  content.
+
+**Positive control**: the James Webb Space Telescope answer is the one
+clean grounded-and-fresh/honest-uncertainty case in the batch - "not
+seeing current anomaly reports" accurately reflects what was retrieved
+(nothing describes an anomaly), and the one concrete fact it does assert
+(a Nov 23 Cassiopeia A dust image) is directly confirmed in a retrieved
+NASA snippet. This is the shape every answer should take when evidence is
+thin: say what wasn't found, ground only what was.
+
+Full tool-call arguments and tool-result payloads for all 15 items are in
+`checkpoint3_baseline_results.json` (raw evidence, not committed to the
+repo - available alongside this plan for inspection). This measurement was
+read-only against the live stack; no code, prompt, retry, or search-
+provider changes were made or are authorized by it. Acceptance criteria
+for this workstream are not met - a fix is not yet scoped or authorized;
+that remains a separate, later decision.
 
 **Explicit non-goals**: not a search-provider swap, not a new search tool,
 not a RAG/retrieval architecture redesign, not a change to
