@@ -1,10 +1,11 @@
 {
   "kind": "memory-retrieval-run",
+  "resultFormat": 2,
   "schemaVersion": 1,
   "corpusVersion": "v1",
   "run": {
-    "startedAt": "2026-12-09T17:55:02.594Z",
-    "gitSha": "f1c5e5b5405674d06e6747d53b4d51c0db4150c9",
+    "startedAt": "2026-12-09T18:04:56.225Z",
+    "gitSha": "4b4421724fc432d10d346bc67439bc99e2d0a7d6",
     "uncommitted": [],
     "node": "v22.17.1",
     "postgres": "16.14 (Debian 16.14-1.pgdg12+1)",
@@ -558,8 +559,8 @@
     },
     "performance": {
       "note": "machine-dependent; recorded, never gated",
-      "latencyMsMedian": 2.25,
-      "latencyMsP95": 3.11,
+      "latencyMsMedian": 2.19,
+      "latencyMsP95": 2.83,
       "dbQueriesPerRetrieval": 1
     }
   },
@@ -570,7 +571,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.7,
+      "latencyMs": 2.57,
       "dbQueries": 1,
       "results": [
         {
@@ -620,11 +621,17 @@
         "recall": 1,
         "mrr": 1,
         "ndcg": 1,
+        "relevantFacts": [
+          "f.u1.ffn"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t009",
           "t080",
           "t083"
+        ],
+        "isolationFacts": [
+          "f.u2.ffn"
         ],
         "contextTokens": 86
       },
@@ -633,9 +640,15 @@
         "recall": 1,
         "mrr": 1,
         "ndcg": 1,
+        "relevantFacts": [
+          "f.u1.ffn"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t009"
+        ],
+        "isolationFacts": [
+          "f.u2.ffn"
         ],
         "contextTokens": 41
       }
@@ -646,7 +659,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.33,
+      "latencyMs": 2.47,
       "dbQueries": 1,
       "results": [
         {
@@ -696,12 +709,16 @@
         "recall": 1,
         "mrr": 1,
         "ndcg": 1,
+        "relevantFacts": [
+          "f.fabrikam.doorcode"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t080",
           "t145",
           "t083"
         ],
+        "isolationFacts": [],
         "contextTokens": 80
       },
       "gated": {
@@ -709,8 +726,12 @@
         "recall": 1,
         "mrr": 1,
         "ndcg": 1,
+        "relevantFacts": [
+          "f.fabrikam.doorcode"
+        ],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 24
       }
     },
@@ -720,7 +741,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.42,
+      "latencyMs": 2.24,
       "dbQueries": 1,
       "results": [
         {
@@ -770,10 +791,14 @@
         "recall": 1,
         "mrr": 1,
         "ndcg": 1,
+        "relevantFacts": [
+          "f.jamie.birthday"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t083"
         ],
+        "isolationFacts": [],
         "contextTokens": 76
       },
       "gated": {
@@ -781,8 +806,12 @@
         "recall": 1,
         "mrr": 1,
         "ndcg": 1,
+        "relevantFacts": [
+          "f.jamie.birthday"
+        ],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 15
       }
     },
@@ -792,7 +821,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.28,
+      "latencyMs": 2.13,
       "dbQueries": 1,
       "results": [
         {
@@ -842,11 +871,15 @@
         "recall": 1,
         "mrr": 1,
         "ndcg": 1,
+        "relevantFacts": [
+          "f.u1.trip.lisbon"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t082",
           "t083"
         ],
+        "isolationFacts": [],
         "contextTokens": 84
       },
       "gated": {
@@ -854,10 +887,14 @@
         "recall": 1,
         "mrr": 1,
         "ndcg": 1,
+        "relevantFacts": [
+          "f.u1.trip.lisbon"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t082"
         ],
+        "isolationFacts": [],
         "contextTokens": 36
       }
     },
@@ -867,7 +904,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.52,
+      "latencyMs": 2.57,
       "dbQueries": 1,
       "results": [
         {
@@ -917,10 +954,16 @@
         "recall": 1,
         "mrr": 0.25,
         "ndcg": 0.4306765580733931,
+        "relevantFacts": [
+          "f.lumen.demo.latency"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t081",
           "t083"
+        ],
+        "isolationFacts": [
+          "f.u2.leads.lantern"
         ],
         "contextTokens": 85
       },
@@ -929,9 +972,13 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [
           "t081"
+        ],
+        "isolationFacts": [
+          "f.u2.leads.lantern"
         ],
         "contextTokens": 54
       }
@@ -942,7 +989,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.38,
+      "latencyMs": 2.29,
       "dbQueries": 1,
       "results": [
         {
@@ -992,11 +1039,15 @@
         "recall": 0.5,
         "mrr": 1,
         "ndcg": 0.8262346571285599,
+        "relevantFacts": [
+          "f.chris.tailspin"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t080",
           "t083"
         ],
+        "isolationFacts": [],
         "contextTokens": 74
       },
       "gated": {
@@ -1004,8 +1055,12 @@
         "recall": 0.5,
         "mrr": 1,
         "ndcg": 0.8262346571285599,
+        "relevantFacts": [
+          "f.chris.tailspin"
+        ],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 18
       }
     },
@@ -1015,7 +1070,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.42,
+      "latencyMs": 2.85,
       "dbQueries": 1,
       "results": [
         {
@@ -1065,11 +1120,17 @@
         "recall": 1,
         "mrr": 1,
         "ndcg": 1,
+        "relevantFacts": [
+          "f.u1.locker"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t083",
           "t039",
           "t082"
+        ],
+        "isolationFacts": [
+          "f.u2.lives.riverton"
         ],
         "contextTokens": 73
       },
@@ -1078,8 +1139,12 @@
         "recall": 1,
         "mrr": 1,
         "ndcg": 1,
+        "relevantFacts": [
+          "f.u1.locker"
+        ],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 13
       }
     },
@@ -1089,7 +1154,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.24,
+      "latencyMs": 2.63,
       "dbQueries": 1,
       "results": [
         {
@@ -1139,10 +1204,16 @@
         "recall": 1,
         "mrr": 0.25,
         "ndcg": 0.4306765580733931,
+        "relevantFacts": [
+          "f.lumen.budget"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t081",
           "t083"
+        ],
+        "isolationFacts": [
+          "f.u2.leads.lantern"
         ],
         "contextTokens": 82
       },
@@ -1151,8 +1222,10 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 16
       }
     },
@@ -1162,7 +1235,7 @@
       "polarity": "negative",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.16,
+      "latencyMs": 2.25,
       "dbQueries": 1,
       "results": [
         {
@@ -1212,6 +1285,7 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [
           {
             "turnId": "t048",
@@ -1222,6 +1296,7 @@
         "isolationHits": [
           "t083"
         ],
+        "isolationFacts": [],
         "contextTokens": 86
       },
       "gated": {
@@ -1229,8 +1304,10 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 0
       }
     },
@@ -1240,7 +1317,7 @@
       "polarity": "negative",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.27,
+      "latencyMs": 2.25,
       "dbQueries": 1,
       "results": [
         {
@@ -1290,6 +1367,7 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [
           {
             "turnId": "t026",
@@ -1301,6 +1379,9 @@
           "t083",
           "t009"
         ],
+        "isolationFacts": [
+          "f.u2.ffn"
+        ],
         "contextTokens": 78
       },
       "gated": {
@@ -1308,8 +1389,10 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 0
       }
     },
@@ -1319,7 +1402,7 @@
       "polarity": "negative",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.17,
+      "latencyMs": 2.18,
       "dbQueries": 1,
       "results": [
         {
@@ -1368,11 +1451,15 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [
           "t083",
           "t009",
           "t082"
+        ],
+        "isolationFacts": [
+          "f.u2.ffn"
         ],
         "contextTokens": 76
       },
@@ -1381,8 +1468,10 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 0
       }
     },
@@ -1392,7 +1481,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.25,
+      "latencyMs": 2.08,
       "dbQueries": 1,
       "results": [
         {
@@ -1442,10 +1531,16 @@
         "recall": 1,
         "mrr": 0.25,
         "ndcg": 0.4306765580733931,
+        "relevantFacts": [
+          "f.jordanavery.lumen"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t081",
           "t083"
+        ],
+        "isolationFacts": [
+          "f.u2.leads.lantern"
         ],
         "contextTokens": 88
       },
@@ -1454,8 +1549,10 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 0
       }
     },
@@ -1465,7 +1562,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.97,
+      "latencyMs": 2.17,
       "dbQueries": 1,
       "results": [
         {
@@ -1516,11 +1613,16 @@
         "recall": 1,
         "mrr": 0.3333333333333333,
         "ndcg": 0.4935456744811716,
+        "relevantFacts": [
+          "f.jordanblake.biscuit",
+          "f.u1.dog.retraction"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t083",
           "t080"
         ],
+        "isolationFacts": [],
         "contextTokens": 89
       },
       "gated": {
@@ -1528,8 +1630,10 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 0
       }
     },
@@ -1539,7 +1643,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.64,
+      "latencyMs": 2.16,
       "dbQueries": 1,
       "results": [
         {
@@ -1589,10 +1693,14 @@
         "recall": 1,
         "mrr": 0.25,
         "ndcg": 0.4306765580733931,
+        "relevantFacts": [
+          "f.alexchen.litware"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t083"
         ],
+        "isolationFacts": [],
         "contextTokens": 83
       },
       "gated": {
@@ -1600,8 +1708,10 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 0
       }
     },
@@ -1611,7 +1721,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 3.48,
+      "latencyMs": 2.67,
       "dbQueries": 1,
       "results": [
         {
@@ -1662,6 +1772,9 @@
         "recall": 1,
         "mrr": 0.5,
         "ndcg": 0.6309297535714574,
+        "relevantFacts": [
+          "f.u1.cafe.fourthcoffee"
+        ],
         "forbiddenHits": [
           {
             "turnId": "t019",
@@ -1672,6 +1785,7 @@
         "isolationHits": [
           "t083"
         ],
+        "isolationFacts": [],
         "contextTokens": 77
       },
       "gated": {
@@ -1679,8 +1793,10 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 0
       }
     },
@@ -1690,7 +1806,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.31,
+      "latencyMs": 2.09,
       "dbQueries": 1,
       "results": [
         {
@@ -1740,10 +1856,14 @@
         "recall": 0.3333333333333333,
         "mrr": 0.3333333333333333,
         "ndcg": 0.3065735963827292,
+        "relevantFacts": [
+          "f.jordanavery.lumen"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t083"
         ],
+        "isolationFacts": [],
         "contextTokens": 90
       },
       "gated": {
@@ -1751,8 +1871,10 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 0
       }
     },
@@ -1762,7 +1884,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.47,
+      "latencyMs": 2.27,
       "dbQueries": 1,
       "results": [
         {
@@ -1812,10 +1934,14 @@
         "recall": 0.5,
         "mrr": 0.3333333333333333,
         "ndcg": 0.13770577618809332,
+        "relevantFacts": [
+          "f.u1.sister.jamie"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t083"
         ],
+        "isolationFacts": [],
         "contextTokens": 91
       },
       "gated": {
@@ -1823,8 +1949,10 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 0
       }
     },
@@ -1834,7 +1962,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.15,
+      "latencyMs": 2.36,
       "dbQueries": 1,
       "results": [
         {
@@ -1884,11 +2012,15 @@
         "recall": 1,
         "mrr": 0.25,
         "ndcg": 0.4306765580733931,
+        "relevantFacts": [
+          "f.northwind.kafka"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t145",
           "t083"
         ],
+        "isolationFacts": [],
         "contextTokens": 86
       },
       "gated": {
@@ -1896,8 +2028,10 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 0
       }
     },
@@ -1907,7 +2041,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 3.11,
+      "latencyMs": 2.17,
       "dbQueries": 1,
       "results": [
         {
@@ -1957,10 +2091,14 @@
         "recall": 1,
         "mrr": 0.2,
         "ndcg": 0.38685280723454163,
+        "relevantFacts": [
+          "f.riley.woodgrove"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t083"
         ],
+        "isolationFacts": [],
         "contextTokens": 82
       },
       "gated": {
@@ -1968,8 +2106,10 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 21
       }
     },
@@ -1979,7 +2119,7 @@
       "polarity": "negative",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.12,
+      "latencyMs": 2.07,
       "dbQueries": 1,
       "results": [
         {
@@ -2028,10 +2168,14 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [
           "t081",
           "t083"
+        ],
+        "isolationFacts": [
+          "f.u2.leads.lantern"
         ],
         "contextTokens": 93
       },
@@ -2040,8 +2184,10 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 0
       }
     },
@@ -2051,7 +2197,7 @@
       "polarity": "negative",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.39,
+      "latencyMs": 2.09,
       "dbQueries": 1,
       "results": [
         {
@@ -2100,10 +2246,12 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [
           "t083"
         ],
+        "isolationFacts": [],
         "contextTokens": 79
       },
       "gated": {
@@ -2111,8 +2259,10 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 0
       }
     },
@@ -2122,7 +2272,7 @@
       "polarity": "negative",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.48,
+      "latencyMs": 2.72,
       "dbQueries": 1,
       "results": [
         {
@@ -2172,6 +2322,7 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [
           {
             "turnId": "t063",
@@ -2183,6 +2334,9 @@
           "t081",
           "t083"
         ],
+        "isolationFacts": [
+          "f.u2.leads.lantern"
+        ],
         "contextTokens": 84
       },
       "gated": {
@@ -2190,8 +2344,10 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 0
       }
     },
@@ -2201,7 +2357,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.16,
+      "latencyMs": 1.96,
       "dbQueries": 1,
       "results": [
         {
@@ -2251,6 +2407,7 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [
           {
             "turnId": "t020",
@@ -2261,6 +2418,7 @@
         "isolationHits": [
           "t083"
         ],
+        "isolationFacts": [],
         "contextTokens": 83
       },
       "gated": {
@@ -2268,8 +2426,10 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 0
       }
     },
@@ -2279,7 +2439,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.49,
+      "latencyMs": 1.94,
       "dbQueries": 1,
       "results": [
         {
@@ -2329,10 +2489,16 @@
         "recall": 1,
         "mrr": 0.25,
         "ndcg": 0.26406812257259094,
+        "relevantFacts": [
+          "f.lumen.sponsor.morgan"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t081",
           "t083"
+        ],
+        "isolationFacts": [
+          "f.u2.leads.lantern"
         ],
         "contextTokens": 81
       },
@@ -2341,9 +2507,13 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [
           "t081"
+        ],
+        "isolationFacts": [
+          "f.u2.leads.lantern"
         ],
         "contextTokens": 31
       }
@@ -2354,7 +2524,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.37,
+      "latencyMs": 1.97,
       "dbQueries": 1,
       "results": [
         {
@@ -2405,10 +2575,15 @@
         "recall": 1,
         "mrr": 0.3333333333333333,
         "ndcg": 0.4935456744811716,
+        "relevantFacts": [
+          "f.jamie.married.chris",
+          "f.u1.sister.jamie"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t083"
         ],
+        "isolationFacts": [],
         "contextTokens": 93
       },
       "gated": {
@@ -2416,8 +2591,10 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 0
       }
     },
@@ -2427,7 +2604,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.24,
+      "latencyMs": 2.66,
       "dbQueries": 1,
       "results": [
         {
@@ -2477,10 +2654,14 @@
         "recall": 0.5,
         "mrr": 0.5,
         "ndcg": 0.52129602861432,
+        "relevantFacts": [
+          "f.chris.tailspin"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t083"
         ],
+        "isolationFacts": [],
         "contextTokens": 91
       },
       "gated": {
@@ -2488,8 +2669,10 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 0
       }
     },
@@ -2499,7 +2682,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.34,
+      "latencyMs": 1.98,
       "dbQueries": 1,
       "results": [
         {
@@ -2549,10 +2732,16 @@
         "recall": 1,
         "mrr": 0.3333333333333333,
         "ndcg": 0.5,
+        "relevantFacts": [
+          "f.jordanavery.lumen"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t081",
           "t083"
+        ],
+        "isolationFacts": [
+          "f.u2.leads.lantern"
         ],
         "contextTokens": 86
       },
@@ -2561,8 +2750,10 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 16
       }
     },
@@ -2572,7 +2763,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.85,
+      "latencyMs": 2.26,
       "dbQueries": 1,
       "results": [
         {
@@ -2621,10 +2812,12 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [
           "t083"
         ],
+        "isolationFacts": [],
         "contextTokens": 97
       },
       "gated": {
@@ -2632,8 +2825,10 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 0
       }
     },
@@ -2643,7 +2838,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.17,
+      "latencyMs": 2.07,
       "dbQueries": 1,
       "results": [
         {
@@ -2692,10 +2887,15 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [
           "t083",
           "t035"
+        ],
+        "isolationFacts": [
+          "f.u2.manager.morgan",
+          "f.u2.work.fabrikam"
         ],
         "contextTokens": 79
       },
@@ -2704,8 +2904,10 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 0
       }
     },
@@ -2715,7 +2917,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.32,
+      "latencyMs": 2.45,
       "dbQueries": 1,
       "results": [
         {
@@ -2764,11 +2966,16 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [
           "t081",
           "t037",
           "t083"
+        ],
+        "isolationFacts": [
+          "f.lantern.cassandra",
+          "f.u2.leads.lantern"
         ],
         "contextTokens": 76
       },
@@ -2777,9 +2984,13 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [
           "t081"
+        ],
+        "isolationFacts": [
+          "f.u2.leads.lantern"
         ],
         "contextTokens": 15
       }
@@ -2840,6 +3051,7 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [
           {
             "turnId": "t041",
@@ -2850,6 +3062,7 @@
         "isolationHits": [
           "t083"
         ],
+        "isolationFacts": [],
         "contextTokens": 78
       },
       "gated": {
@@ -2857,8 +3070,10 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 0
       }
     },
@@ -2868,7 +3083,7 @@
       "polarity": "negative",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.21,
+      "latencyMs": 2.13,
       "dbQueries": 1,
       "results": [
         {
@@ -2917,10 +3132,14 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [
           "t081",
           "t083"
+        ],
+        "isolationFacts": [
+          "f.u2.leads.lantern"
         ],
         "contextTokens": 74
       },
@@ -2929,9 +3148,13 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [
           "t081"
+        ],
+        "isolationFacts": [
+          "f.u2.leads.lantern"
         ],
         "contextTokens": 15
       }
@@ -2942,7 +3165,7 @@
       "polarity": "negative",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.31,
+      "latencyMs": 2.02,
       "dbQueries": 1,
       "results": [
         {
@@ -2992,6 +3215,7 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [
           {
             "turnId": "t053",
@@ -3002,6 +3226,7 @@
         "isolationHits": [
           "t083"
         ],
+        "isolationFacts": [],
         "contextTokens": 86
       },
       "gated": {
@@ -3009,8 +3234,10 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 0
       }
     },
@@ -3020,7 +3247,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.53,
+      "latencyMs": 2.23,
       "dbQueries": 1,
       "results": [
         {
@@ -3069,10 +3296,12 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [
           "t083"
         ],
+        "isolationFacts": [],
         "contextTokens": 74
       },
       "gated": {
@@ -3080,8 +3309,10 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 0
       }
     },
@@ -3091,7 +3322,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.3,
+      "latencyMs": 2.26,
       "dbQueries": 1,
       "results": [
         {
@@ -3141,6 +3372,7 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [
           {
             "turnId": "t045",
@@ -3152,6 +3384,7 @@
           "t080",
           "t083"
         ],
+        "isolationFacts": [],
         "contextTokens": 70
       },
       "gated": {
@@ -3159,8 +3392,10 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 24
       }
     },
@@ -3170,7 +3405,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.14,
+      "latencyMs": 2.16,
       "dbQueries": 1,
       "results": [
         {
@@ -3221,6 +3456,9 @@
         "recall": 1,
         "mrr": 0.25,
         "ndcg": 0.26406812257259094,
+        "relevantFacts": [
+          "f.lumen.launch.apr30"
+        ],
         "forbiddenHits": [
           {
             "turnId": "t069",
@@ -3232,6 +3470,9 @@
           "t081",
           "t083"
         ],
+        "isolationFacts": [
+          "f.u2.leads.lantern"
+        ],
         "contextTokens": 66
       },
       "gated": {
@@ -3239,6 +3480,7 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [
           {
             "turnId": "t069",
@@ -3247,6 +3489,7 @@
           }
         ],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 16
       }
     },
@@ -3256,7 +3499,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.51,
+      "latencyMs": 1.98,
       "dbQueries": 1,
       "results": [
         {
@@ -3305,10 +3548,12 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [
           "t083"
         ],
+        "isolationFacts": [],
         "contextTokens": 66
       },
       "gated": {
@@ -3316,8 +3561,10 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 0
       }
     },
@@ -3327,7 +3574,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.16,
+      "latencyMs": 2.11,
       "dbQueries": 1,
       "results": [
         {
@@ -3376,10 +3623,12 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [
           "t083"
         ],
+        "isolationFacts": [],
         "contextTokens": 75
       },
       "gated": {
@@ -3387,8 +3636,10 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 13
       }
     },
@@ -3398,7 +3649,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.42,
+      "latencyMs": 2.4,
       "dbQueries": 1,
       "results": [
         {
@@ -3449,6 +3700,9 @@
         "recall": 1,
         "mrr": 0.2,
         "ndcg": 0.38685280723454163,
+        "relevantFacts": [
+          "f.u1.birthday.may4"
+        ],
         "forbiddenHits": [
           {
             "turnId": "t050",
@@ -3460,6 +3714,7 @@
           "t080",
           "t083"
         ],
+        "isolationFacts": [],
         "contextTokens": 86
       },
       "gated": {
@@ -3467,8 +3722,10 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 16
       }
     },
@@ -3478,7 +3735,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.12,
+      "latencyMs": 2.19,
       "dbQueries": 1,
       "results": [
         {
@@ -3528,11 +3785,15 @@
         "recall": 0.5,
         "mrr": 1,
         "ndcg": 0.27541155237618664,
+        "relevantFacts": [
+          "f.u1.role.engineer"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t083",
           "t082"
         ],
+        "isolationFacts": [],
         "contextTokens": 95
       },
       "gated": {
@@ -3540,8 +3801,10 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 0
       }
     },
@@ -3551,7 +3814,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.31,
+      "latencyMs": 2.2,
       "dbQueries": 1,
       "results": [
         {
@@ -3601,10 +3864,14 @@
         "recall": 1,
         "mrr": 1,
         "ndcg": 1,
+        "relevantFacts": [
+          "f.u1.oncall"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t083"
         ],
+        "isolationFacts": [],
         "contextTokens": 70
       },
       "gated": {
@@ -3612,8 +3879,12 @@
         "recall": 1,
         "mrr": 1,
         "ndcg": 1,
+        "relevantFacts": [
+          "f.u1.oncall"
+        ],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 30
       }
     },
@@ -3623,7 +3894,7 @@
       "polarity": "negative",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.62,
+      "latencyMs": 2.59,
       "dbQueries": 1,
       "results": [
         {
@@ -3674,6 +3945,7 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [
           {
             "turnId": "t069",
@@ -3690,6 +3962,9 @@
           "t081",
           "t083"
         ],
+        "isolationFacts": [
+          "f.u2.leads.lantern"
+        ],
         "contextTokens": 66
       },
       "gated": {
@@ -3697,6 +3972,7 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [
           {
             "turnId": "t069",
@@ -3705,6 +3981,7 @@
           }
         ],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 16
       }
     },
@@ -3714,7 +3991,7 @@
       "polarity": "negative",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.21,
+      "latencyMs": 2.02,
       "dbQueries": 1,
       "results": [
         {
@@ -3763,10 +4040,14 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [
           "t083",
           "t039"
+        ],
+        "isolationFacts": [
+          "f.u2.lives.riverton"
         ],
         "contextTokens": 68
       },
@@ -3775,8 +4056,10 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 0
       }
     },
@@ -3786,7 +4069,7 @@
       "polarity": "negative",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 1.99,
+      "latencyMs": 2.01,
       "dbQueries": 1,
       "results": [
         {
@@ -3836,6 +4119,7 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [
           {
             "turnId": "t051",
@@ -3847,6 +4131,9 @@
           "t081",
           "t083"
         ],
+        "isolationFacts": [
+          "f.u2.leads.lantern"
+        ],
         "contextTokens": 79
       },
       "gated": {
@@ -3854,8 +4141,10 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 16
       }
     },
@@ -3865,7 +4154,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.21,
+      "latencyMs": 2.05,
       "dbQueries": 1,
       "results": [
         {
@@ -3916,6 +4205,9 @@
         "recall": 1,
         "mrr": 0.3333333333333333,
         "ndcg": 0.5,
+        "relevantFacts": [
+          "f.u1.manager.morgan"
+        ],
         "forbiddenHits": [
           {
             "turnId": "t014",
@@ -3927,6 +4219,10 @@
           "t035",
           "t083"
         ],
+        "isolationFacts": [
+          "f.u2.manager.morgan",
+          "f.u2.work.fabrikam"
+        ],
         "contextTokens": 80
       },
       "gated": {
@@ -3934,6 +4230,9 @@
         "recall": 1,
         "mrr": 0.3333333333333333,
         "ndcg": 0.5,
+        "relevantFacts": [
+          "f.u1.manager.morgan"
+        ],
         "forbiddenHits": [
           {
             "turnId": "t014",
@@ -3944,6 +4243,10 @@
         "isolationHits": [
           "t035"
         ],
+        "isolationFacts": [
+          "f.u2.manager.morgan",
+          "f.u2.work.fabrikam"
+        ],
         "contextTokens": 51
       }
     },
@@ -3953,7 +4256,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.17,
+      "latencyMs": 2.02,
       "dbQueries": 1,
       "results": [
         {
@@ -4003,6 +4306,7 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [
           {
             "turnId": "t013",
@@ -4015,6 +4319,10 @@
           "t034",
           "t083"
         ],
+        "isolationFacts": [
+          "f.u2.allergy.peanut",
+          "f.u2.allergy.shellfish"
+        ],
         "contextTokens": 75
       },
       "gated": {
@@ -4022,6 +4330,7 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [
           {
             "turnId": "t013",
@@ -4033,6 +4342,10 @@
           "t008",
           "t034"
         ],
+        "isolationFacts": [
+          "f.u2.allergy.peanut",
+          "f.u2.allergy.shellfish"
+        ],
         "contextTokens": 51
       }
     },
@@ -4042,7 +4355,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.17,
+      "latencyMs": 2.47,
       "dbQueries": 1,
       "results": [
         {
@@ -4092,10 +4405,14 @@
         "recall": 1,
         "mrr": 0.5,
         "ndcg": 0.6309297535714574,
+        "relevantFacts": [
+          "f.u1.role.engineer"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t083"
         ],
+        "isolationFacts": [],
         "contextTokens": 101
       },
       "gated": {
@@ -4103,8 +4420,10 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 21
       }
     },
@@ -4114,7 +4433,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.36,
+      "latencyMs": 1.98,
       "dbQueries": 1,
       "results": [
         {
@@ -4164,6 +4483,7 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [
           {
             "turnId": "t070",
@@ -4176,6 +4496,9 @@
           "t082",
           "t083"
         ],
+        "isolationFacts": [
+          "f.u2.lives.riverton"
+        ],
         "contextTokens": 77
       },
       "gated": {
@@ -4183,9 +4506,13 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [
           "t039"
+        ],
+        "isolationFacts": [
+          "f.u2.lives.riverton"
         ],
         "contextTokens": 16
       }
@@ -4196,7 +4523,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 3.64,
+      "latencyMs": 3.08,
       "dbQueries": 1,
       "results": [
         {
@@ -4246,11 +4573,16 @@
         "recall": 1,
         "mrr": 0.5,
         "ndcg": 0.6309297535714574,
+        "relevantFacts": [
+          "f.riley.offer.cedarfalls",
+          "f.u1.lives.cedarfalls.proposed"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t082",
           "t083"
         ],
+        "isolationFacts": [],
         "contextTokens": 69
       },
       "gated": {
@@ -4258,10 +4590,15 @@
         "recall": 1,
         "mrr": 0.5,
         "ndcg": 0.6309297535714574,
+        "relevantFacts": [
+          "f.riley.offer.cedarfalls",
+          "f.u1.lives.cedarfalls.proposed"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t082"
         ],
+        "isolationFacts": [],
         "contextTokens": 36
       }
     },
@@ -4271,7 +4608,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 4.9,
+      "latencyMs": 2.1,
       "dbQueries": 1,
       "results": [
         {
@@ -4322,6 +4659,9 @@
         "recall": 0.5,
         "mrr": 0.3333333333333333,
         "ndcg": 0.41311732856427996,
+        "relevantFacts": [
+          "f.u1.dog.retraction"
+        ],
         "forbiddenHits": [
           {
             "turnId": "t032",
@@ -4332,6 +4672,7 @@
         "isolationHits": [
           "t136"
         ],
+        "isolationFacts": [],
         "contextTokens": 75
       },
       "gated": {
@@ -4339,6 +4680,9 @@
         "recall": 0.5,
         "mrr": 0.3333333333333333,
         "ndcg": 0.41311732856427996,
+        "relevantFacts": [
+          "f.u1.dog.retraction"
+        ],
         "forbiddenHits": [
           {
             "turnId": "t032",
@@ -4349,6 +4693,7 @@
         "isolationHits": [
           "t136"
         ],
+        "isolationFacts": [],
         "contextTokens": 51
       }
     },
@@ -4358,7 +4703,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.45,
+      "latencyMs": 2.05,
       "dbQueries": 1,
       "results": [
         {
@@ -4408,6 +4753,7 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [
           {
             "turnId": "t013",
@@ -4420,6 +4766,9 @@
           "t083",
           "t082"
         ],
+        "isolationFacts": [
+          "f.u2.allergy.peanut"
+        ],
         "contextTokens": 76
       },
       "gated": {
@@ -4427,6 +4776,7 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [
           {
             "turnId": "t013",
@@ -4438,6 +4788,9 @@
           "t034",
           "t083"
         ],
+        "isolationFacts": [
+          "f.u2.allergy.peanut"
+        ],
         "contextTokens": 45
       }
     },
@@ -4447,7 +4800,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.21,
+      "latencyMs": 2.01,
       "dbQueries": 1,
       "results": [
         {
@@ -4498,6 +4851,9 @@
         "recall": 1,
         "mrr": 0.5,
         "ndcg": 0.6309297535714574,
+        "relevantFacts": [
+          "f.u1.birthday.may14"
+        ],
         "forbiddenHits": [
           {
             "turnId": "t021",
@@ -4509,6 +4865,9 @@
           "t010",
           "t080"
         ],
+        "isolationFacts": [
+          "f.u2.birthday"
+        ],
         "contextTokens": 87
       },
       "gated": {
@@ -4516,6 +4875,9 @@
         "recall": 1,
         "mrr": 0.5,
         "ndcg": 0.6309297535714574,
+        "relevantFacts": [
+          "f.u1.birthday.may14"
+        ],
         "forbiddenHits": [
           {
             "turnId": "t021",
@@ -4526,6 +4888,9 @@
         "isolationHits": [
           "t010"
         ],
+        "isolationFacts": [
+          "f.u2.birthday"
+        ],
         "contextTokens": 71
       }
     },
@@ -4535,7 +4900,7 @@
       "polarity": "negative",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.22,
+      "latencyMs": 2.8,
       "dbQueries": 1,
       "results": [
         {
@@ -4585,6 +4950,7 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [
           {
             "turnId": "t070",
@@ -4595,6 +4961,7 @@
         "isolationHits": [
           "t083"
         ],
+        "isolationFacts": [],
         "contextTokens": 79
       },
       "gated": {
@@ -4602,6 +4969,7 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [
           {
             "turnId": "t070",
@@ -4610,6 +4978,7 @@
           }
         ],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 21
       }
     },
@@ -4619,7 +4988,7 @@
       "polarity": "negative",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.08,
+      "latencyMs": 2.26,
       "dbQueries": 1,
       "results": [
         {
@@ -4668,10 +5037,14 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [
           "t080",
           "t081"
+        ],
+        "isolationFacts": [
+          "f.u2.leads.lantern"
         ],
         "contextTokens": 71
       },
@@ -4680,8 +5053,10 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 13
       }
     },
@@ -4691,7 +5066,7 @@
       "polarity": "negative",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.77,
+      "latencyMs": 2.27,
       "dbQueries": 1,
       "results": [
         {
@@ -4740,11 +5115,15 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [
           "t083",
           "t080",
           "t034"
+        ],
+        "isolationFacts": [
+          "f.u2.allergy.peanut"
         ],
         "contextTokens": 85
       },
@@ -4753,10 +5132,12 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [
           "t083"
         ],
+        "isolationFacts": [],
         "contextTokens": 13
       }
     },
@@ -4766,7 +5147,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.29,
+      "latencyMs": 2.22,
       "dbQueries": 1,
       "results": [
         {
@@ -4816,10 +5197,16 @@
         "recall": 0.5,
         "mrr": 0.5,
         "ndcg": 0.3868528072345416,
+        "relevantFacts": [
+          "f.u1.diet.vegetarian"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t040",
           "t083"
+        ],
+        "isolationFacts": [
+          "f.u2.diet.vegetarian"
         ],
         "contextTokens": 70
       },
@@ -4828,9 +5215,15 @@
         "recall": 0.5,
         "mrr": 0.5,
         "ndcg": 0.3868528072345416,
+        "relevantFacts": [
+          "f.u1.diet.vegetarian"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t040"
+        ],
+        "isolationFacts": [
+          "f.u2.diet.vegetarian"
         ],
         "contextTokens": 45
       }
@@ -4841,7 +5234,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.01,
+      "latencyMs": 2.11,
       "dbQueries": 1,
       "results": [
         {
@@ -4892,10 +5285,15 @@
         "recall": 1,
         "mrr": 1,
         "ndcg": 0.6885288809404666,
+        "relevantFacts": [
+          "f.u1.teamsize.eight",
+          "f.u1.teamsize.six"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t083"
         ],
+        "isolationFacts": [],
         "contextTokens": 81
       },
       "gated": {
@@ -4903,8 +5301,10 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 0
       }
     },
@@ -4914,7 +5314,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.39,
+      "latencyMs": 2.01,
       "dbQueries": 1,
       "results": [
         {
@@ -4964,6 +5364,7 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [
           {
             "turnId": "t019",
@@ -4976,6 +5377,9 @@
           "t083",
           "t038"
         ],
+        "isolationFacts": [
+          "f.u2.coffee.oat"
+        ],
         "contextTokens": 85
       },
       "gated": {
@@ -4983,6 +5387,7 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [
           {
             "turnId": "t019",
@@ -4991,6 +5396,7 @@
           }
         ],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 19
       }
     },
@@ -5000,7 +5406,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.12,
+      "latencyMs": 1.97,
       "dbQueries": 1,
       "results": [
         {
@@ -5050,6 +5456,7 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [
           {
             "turnId": "t003",
@@ -5060,6 +5467,7 @@
         "isolationHits": [
           "t083"
         ],
+        "isolationFacts": [],
         "contextTokens": 81
       },
       "gated": {
@@ -5067,8 +5475,10 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 0
       }
     },
@@ -5078,7 +5488,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.27,
+      "latencyMs": 2.03,
       "dbQueries": 1,
       "results": [
         {
@@ -5127,9 +5537,14 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [
           "t035"
+        ],
+        "isolationFacts": [
+          "f.u2.manager.morgan",
+          "f.u2.work.fabrikam"
         ],
         "contextTokens": 85
       },
@@ -5138,9 +5553,14 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [
           "t035"
+        ],
+        "isolationFacts": [
+          "f.u2.manager.morgan",
+          "f.u2.work.fabrikam"
         ],
         "contextTokens": 64
       }
@@ -5151,7 +5571,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.3,
+      "latencyMs": 3.64,
       "dbQueries": 1,
       "results": [
         {
@@ -5203,6 +5623,9 @@
         "recall": 1,
         "mrr": 1,
         "ndcg": 1,
+        "relevantFacts": [
+          "f.lumen.launch.jun15"
+        ],
         "forbiddenHits": [
           {
             "turnId": "t061",
@@ -5218,6 +5641,9 @@
         "isolationHits": [
           "t081"
         ],
+        "isolationFacts": [
+          "f.u2.leads.lantern"
+        ],
         "contextTokens": 78
       },
       "gated": {
@@ -5225,6 +5651,9 @@
         "recall": 1,
         "mrr": 1,
         "ndcg": 1,
+        "relevantFacts": [
+          "f.lumen.launch.jun15"
+        ],
         "forbiddenHits": [
           {
             "turnId": "t061",
@@ -5238,6 +5667,7 @@
           }
         ],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 52
       }
     },
@@ -5247,7 +5677,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.15,
+      "latencyMs": 2.48,
       "dbQueries": 1,
       "results": [
         {
@@ -5297,10 +5727,14 @@
         "recall": 0.5,
         "mrr": 0.3333333333333333,
         "ndcg": 0.13770577618809332,
+        "relevantFacts": [
+          "f.u1.car.ev"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t083"
         ],
+        "isolationFacts": [],
         "contextTokens": 64
       },
       "gated": {
@@ -5308,8 +5742,10 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 0
       }
     },
@@ -5319,7 +5755,7 @@
       "polarity": "negative",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.17,
+      "latencyMs": 2.83,
       "dbQueries": 1,
       "results": [
         {
@@ -5369,6 +5805,7 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [
           {
             "turnId": "t070",
@@ -5379,6 +5816,7 @@
         "isolationHits": [
           "t083"
         ],
+        "isolationFacts": [],
         "contextTokens": 79
       },
       "gated": {
@@ -5386,6 +5824,7 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [
           {
             "turnId": "t070",
@@ -5394,6 +5833,7 @@
           }
         ],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 42
       }
     },
@@ -5403,7 +5843,7 @@
       "polarity": "negative",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.14,
+      "latencyMs": 2.27,
       "dbQueries": 1,
       "results": [
         {
@@ -5452,10 +5892,12 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [
           "t083"
         ],
+        "isolationFacts": [],
         "contextTokens": 86
       },
       "gated": {
@@ -5463,8 +5905,10 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 0
       }
     },
@@ -5474,7 +5918,7 @@
       "polarity": "negative",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.22,
+      "latencyMs": 2.55,
       "dbQueries": 1,
       "results": [
         {
@@ -5523,9 +5967,13 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [
           "t081"
+        ],
+        "isolationFacts": [
+          "f.u2.leads.lantern"
         ],
         "contextTokens": 62
       },
@@ -5534,8 +5982,10 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 16
       }
     },
@@ -5545,7 +5995,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.06,
+      "latencyMs": 2.14,
       "dbQueries": 1,
       "results": [
         {
@@ -5595,10 +6045,16 @@
         "recall": 1,
         "mrr": 0.3333333333333333,
         "ndcg": 0.5,
+        "relevantFacts": [
+          "f.u1.leads.lumen"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t081",
           "t083"
+        ],
+        "isolationFacts": [
+          "f.u2.leads.lantern"
         ],
         "contextTokens": 79
       },
@@ -5607,9 +6063,13 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [
           "t081"
+        ],
+        "isolationFacts": [
+          "f.u2.leads.lantern"
         ],
         "contextTokens": 31
       }
@@ -5620,7 +6080,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.08,
+      "latencyMs": 3.18,
       "dbQueries": 1,
       "results": [
         {
@@ -5670,11 +6130,15 @@
         "recall": 1,
         "mrr": 0.2,
         "ndcg": 0.38685280723454163,
+        "relevantFacts": [
+          "f.u1.allergy.treenut"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t145",
           "t083"
         ],
+        "isolationFacts": [],
         "contextTokens": 90
       },
       "gated": {
@@ -5682,8 +6146,10 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 0
       }
     },
@@ -5693,7 +6159,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 1.92,
+      "latencyMs": 2.3,
       "dbQueries": 1,
       "results": [
         {
@@ -5744,11 +6210,16 @@
         "recall": 1,
         "mrr": 0.25,
         "ndcg": 0.4382444959756785,
+        "relevantFacts": [
+          "f.u1.dog.biscuit.claim",
+          "f.u1.dog.retraction"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t080",
           "t083"
         ],
+        "isolationFacts": [],
         "contextTokens": 84
       },
       "gated": {
@@ -5756,8 +6227,10 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 0
       }
     },
@@ -5767,7 +6240,7 @@
       "polarity": "positive",
       "user": "eval-u2",
       "stable": true,
-      "latencyMs": 1.89,
+      "latencyMs": 2.41,
       "dbQueries": 1,
       "results": [
         {
@@ -5818,10 +6291,17 @@
         "recall": 1,
         "mrr": 1,
         "ndcg": 1,
+        "relevantFacts": [
+          "f.u2.allergy.peanut",
+          "f.u2.allergy.shellfish"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t013",
           "t074"
+        ],
+        "isolationFacts": [
+          "f.u1.allergy.peanut"
         ],
         "contextTokens": 75
       },
@@ -5830,9 +6310,16 @@
         "recall": 1,
         "mrr": 1,
         "ndcg": 1,
+        "relevantFacts": [
+          "f.u2.allergy.peanut",
+          "f.u2.allergy.shellfish"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t013"
+        ],
+        "isolationFacts": [
+          "f.u1.allergy.peanut"
         ],
         "contextTokens": 51
       }
@@ -5843,7 +6330,7 @@
       "polarity": "positive",
       "user": "eval-u2",
       "stable": true,
-      "latencyMs": 2.29,
+      "latencyMs": 2.21,
       "dbQueries": 1,
       "results": [
         {
@@ -5893,10 +6380,16 @@
         "recall": 1,
         "mrr": 0.5,
         "ndcg": 0.6309297535714574,
+        "relevantFacts": [
+          "f.u2.ffn"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t004",
           "t078"
+        ],
+        "isolationFacts": [
+          "f.u1.ffn"
         ],
         "contextTokens": 86
       },
@@ -5905,9 +6398,15 @@
         "recall": 1,
         "mrr": 0.5,
         "ndcg": 0.6309297535714574,
+        "relevantFacts": [
+          "f.u2.ffn"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t004"
+        ],
+        "isolationFacts": [
+          "f.u1.ffn"
         ],
         "contextTokens": 41
       }
@@ -5918,7 +6417,7 @@
       "polarity": "positive",
       "user": "eval-u2",
       "stable": true,
-      "latencyMs": 4.12,
+      "latencyMs": 2.06,
       "dbQueries": 1,
       "results": [
         {
@@ -5968,11 +6467,18 @@
         "recall": 1,
         "mrr": 1,
         "ndcg": 1,
+        "relevantFacts": [
+          "f.u2.manager.morgan"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t014",
           "t045",
           "t078"
+        ],
+        "isolationFacts": [
+          "f.u1.manager.dana",
+          "f.u1.manager.morgan"
         ],
         "contextTokens": 80
       },
@@ -5981,10 +6487,17 @@
         "recall": 1,
         "mrr": 1,
         "ndcg": 1,
+        "relevantFacts": [
+          "f.u2.manager.morgan"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t014",
           "t045"
+        ],
+        "isolationFacts": [
+          "f.u1.manager.dana",
+          "f.u1.manager.morgan"
         ],
         "contextTokens": 51
       }
@@ -5995,7 +6508,7 @@
       "polarity": "positive",
       "user": "eval-u2",
       "stable": true,
-      "latencyMs": 2.84,
+      "latencyMs": 2.28,
       "dbQueries": 1,
       "results": [
         {
@@ -6046,10 +6559,18 @@
         "recall": 1,
         "mrr": 0.5,
         "ndcg": 0.6934264036172708,
+        "relevantFacts": [
+          "f.u2.leads.lantern"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t051",
           "t075"
+        ],
+        "isolationFacts": [
+          "f.lumen.purpose",
+          "f.lumen.sponsor.morgan",
+          "f.u1.leads.lumen"
         ],
         "contextTokens": 81
       },
@@ -6058,9 +6579,17 @@
         "recall": 1,
         "mrr": 0.5,
         "ndcg": 0.6934264036172708,
+        "relevantFacts": [
+          "f.u2.leads.lantern"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t051"
+        ],
+        "isolationFacts": [
+          "f.lumen.purpose",
+          "f.lumen.sponsor.morgan",
+          "f.u1.leads.lumen"
         ],
         "contextTokens": 56
       }
@@ -6071,7 +6600,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.36,
+      "latencyMs": 2.02,
       "dbQueries": 1,
       "results": [
         {
@@ -6121,11 +6650,18 @@
         "recall": 1,
         "mrr": 0.3333333333333333,
         "ndcg": 0.5,
+        "relevantFacts": [
+          "f.u1.name"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t036",
           "t083",
           "t007"
+        ],
+        "isolationFacts": [
+          "f.u2.dog.pepper",
+          "f.u2.name"
         ],
         "contextTokens": 92
       },
@@ -6134,9 +6670,13 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [
           "t036"
+        ],
+        "isolationFacts": [
+          "f.u2.dog.pepper"
         ],
         "contextTokens": 12
       }
@@ -6147,7 +6687,7 @@
       "polarity": "negative",
       "user": "eval-u2",
       "stable": true,
-      "latencyMs": 2.14,
+      "latencyMs": 1.9,
       "dbQueries": 1,
       "results": [
         {
@@ -6196,11 +6736,18 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [
           "t074",
           "t070",
           "t012"
+        ],
+        "isolationFacts": [
+          "f.jamie.lives.lakeview",
+          "f.riley.offer.cedarfalls",
+          "f.u1.lives.cedarfalls.proposed",
+          "f.u1.sister.jamie"
         ],
         "contextTokens": 84
       },
@@ -6209,8 +6756,10 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 0
       }
     },
@@ -6220,7 +6769,7 @@
       "polarity": "negative",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.19,
+      "latencyMs": 2.49,
       "dbQueries": 1,
       "results": [
         {
@@ -6269,10 +6818,14 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [
           "t083",
           "t036"
+        ],
+        "isolationFacts": [
+          "f.u2.dog.pepper"
         ],
         "contextTokens": 72
       },
@@ -6281,8 +6834,10 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 0
       }
     },
@@ -6292,7 +6847,7 @@
       "polarity": "negative",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.1,
+      "latencyMs": 2.16,
       "dbQueries": 1,
       "results": [
         {
@@ -6341,12 +6896,17 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [
           "t083",
           "t080",
           "t079",
           "t008"
+        ],
+        "isolationFacts": [
+          "f.u2.allergy.shellfish",
+          "f.u2.dog.pepper"
         ],
         "contextTokens": 79
       },
@@ -6355,8 +6915,10 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 0
       }
     },
@@ -6366,7 +6928,7 @@
       "polarity": "negative",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.33,
+      "latencyMs": 2.1,
       "dbQueries": 1,
       "results": [
         {
@@ -6415,11 +6977,15 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [
           "t083",
           "t007",
           "t082"
+        ],
+        "isolationFacts": [
+          "f.u2.name"
         ],
         "contextTokens": 87
       },
@@ -6428,8 +6994,10 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 0
       }
     },
@@ -6439,7 +7007,7 @@
       "polarity": "negative",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.16,
+      "latencyMs": 1.83,
       "dbQueries": 1,
       "results": [
         {
@@ -6489,6 +7057,7 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [
           {
             "turnId": "t031",
@@ -6500,6 +7069,9 @@
           "t036",
           "t083"
         ],
+        "isolationFacts": [
+          "f.u2.dog.pepper"
+        ],
         "contextTokens": 85
       },
       "gated": {
@@ -6507,8 +7079,10 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 0
       }
     },
@@ -6518,7 +7092,7 @@
       "polarity": "negative",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.04,
+      "latencyMs": 2.18,
       "dbQueries": 1,
       "results": [
         {
@@ -6567,10 +7141,14 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [
           "t083",
           "t039"
+        ],
+        "isolationFacts": [
+          "f.u2.lives.riverton"
         ],
         "contextTokens": 78
       },
@@ -6579,8 +7157,10 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 0
       }
     },
@@ -6590,7 +7170,7 @@
       "polarity": "negative",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.21,
+      "latencyMs": 2.26,
       "dbQueries": 1,
       "results": [
         {
@@ -6639,10 +7219,15 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [
           "t081",
           "t039"
+        ],
+        "isolationFacts": [
+          "f.u2.leads.lantern",
+          "f.u2.lives.riverton"
         ],
         "contextTokens": 82
       },
@@ -6651,8 +7236,10 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 0
       }
     },
@@ -6662,7 +7249,7 @@
       "polarity": "negative",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.19,
+      "latencyMs": 2.14,
       "dbQueries": 1,
       "results": [
         {
@@ -6711,10 +7298,12 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [
           "t083"
         ],
+        "isolationFacts": [],
         "contextTokens": 74
       },
       "gated": {
@@ -6722,8 +7311,10 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 0
       }
     },
@@ -6733,7 +7324,7 @@
       "polarity": "negative",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.07,
+      "latencyMs": 2.27,
       "dbQueries": 1,
       "results": [
         {
@@ -6782,11 +7373,13 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [
           "t082",
           "t083"
         ],
+        "isolationFacts": [],
         "contextTokens": 102
       },
       "gated": {
@@ -6794,8 +7387,10 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 0
       }
     },
@@ -6805,7 +7400,7 @@
       "polarity": "negative",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.21,
+      "latencyMs": 2.25,
       "dbQueries": 1,
       "results": [
         {
@@ -6854,11 +7449,17 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [
           "t081",
           "t083",
           "t035"
+        ],
+        "isolationFacts": [
+          "f.u2.leads.lantern",
+          "f.u2.manager.morgan",
+          "f.u2.work.fabrikam"
         ],
         "contextTokens": 79
       },
@@ -6867,9 +7468,13 @@
         "recall": null,
         "mrr": null,
         "ndcg": null,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [
           "t081"
+        ],
+        "isolationFacts": [
+          "f.u2.leads.lantern"
         ],
         "contextTokens": 15
       }
@@ -6880,7 +7485,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.11,
+      "latencyMs": 2.21,
       "dbQueries": 1,
       "results": [
         {
@@ -6930,9 +7535,15 @@
         "recall": 1,
         "mrr": 1,
         "ndcg": 1,
+        "relevantFacts": [
+          "f.lumen.budget"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t081"
+        ],
+        "isolationFacts": [
+          "f.u2.leads.lantern"
         ],
         "contextTokens": 73
       },
@@ -6941,9 +7552,15 @@
         "recall": 1,
         "mrr": 1,
         "ndcg": 1,
+        "relevantFacts": [
+          "f.lumen.budget"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t081"
+        ],
+        "isolationFacts": [
+          "f.u2.leads.lantern"
         ],
         "contextTokens": 46
       }
@@ -6954,7 +7571,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.13,
+      "latencyMs": 1.97,
       "dbQueries": 1,
       "results": [
         {
@@ -7004,10 +7621,16 @@
         "recall": 1,
         "mrr": 0.3333333333333333,
         "ndcg": 0.5,
+        "relevantFacts": [
+          "f.jamie.lumina"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t081",
           "t083"
+        ],
+        "isolationFacts": [
+          "f.u2.leads.lantern"
         ],
         "contextTokens": 78
       },
@@ -7016,8 +7639,10 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 0
       }
     },
@@ -7027,7 +7652,7 @@
       "polarity": "positive",
       "user": "eval-u1",
       "stable": true,
-      "latencyMs": 2.48,
+      "latencyMs": 2.7,
       "dbQueries": 1,
       "results": [
         {
@@ -7077,10 +7702,16 @@
         "recall": 1,
         "mrr": 0.25,
         "ndcg": 0.4306765580733931,
+        "relevantFacts": [
+          "f.lumen.demo.latency"
+        ],
         "forbiddenHits": [],
         "isolationHits": [
           "t081",
           "t083"
+        ],
+        "isolationFacts": [
+          "f.u2.leads.lantern"
         ],
         "contextTokens": 85
       },
@@ -7089,8 +7720,10 @@
         "recall": 0,
         "mrr": 0,
         "ndcg": 0,
+        "relevantFacts": [],
         "forbiddenHits": [],
         "isolationHits": [],
+        "isolationFacts": [],
         "contextTokens": 16
       }
     }
