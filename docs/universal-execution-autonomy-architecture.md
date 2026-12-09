@@ -83,6 +83,65 @@ The load-bearing idea: **the execution controller does not need to
 understand the internal implementation of every capability. It needs to
 understand a common contract.**
 
+## Three levels, not one
+
+The autonomous operating loop (below) is not the same thing as the
+execution controller, and neither is the same thing as the capability
+runtime. Conflating them matters once Amy works proactively between
+conversations, not just reactively within one:
+
+- **Autonomy engine** - decides *what* Amy should pursue: monitors goals,
+  identifies opportunities, schedules work. Operates across conversations
+  and time, not within a single turn's tool loop.
+- **Execution controller** - determines *how* a particular task gets
+  completed safely and correctly, once something has been decided worth
+  doing. This is the Nvidia-trace-level problem: evidence-vs-requirement,
+  stopping conditions, retries.
+- **Capability runtime** - actually executes the available capabilities
+  (dispatches the tool call, gets the result back).
+
+The autonomy engine proposes; the execution controller enforces execution
+rules; the capability runtime performs actions. A task started by the
+autonomy engine still goes through the same execution controller a
+reactive, in-conversation task would - there's one controller, not one per
+operating mode.
+
+## Capability contract validated against five real tools
+
+The contract schema below was checked against five of Amy's actual tools,
+chosen to span categories: `knowledge_lookup` (read-only lookup),
+`web_search` (read-only lookup), `calendar_event` (scheduling, with a
+`create`/`update`/`delete`/`list` action parameter), `display_show`
+(interface, stateful), and `run_command` (arbitrary shell execution inside
+a coding task's container). It does not generalize cleanly, in two
+specific ways:
+
+1. **One tool name does not mean one contract.** `calendar_event` is a
+   single registered tool whose `action` parameter switches between
+   fundamentally different operations: `list` is a pure read
+   (`side_effect: false`), `create`/`update` have side effects and are not
+   straightforwardly idempotent (calling `create` twice makes two events,
+   not one), and `delete` is a side effect its own description calls out
+   as irreversible ("cannot be undone"). A flat per-tool contract can't
+   express this - the contract needs to attach to the
+   tool-name-plus-action pair, or carry a list of sub-contracts keyed by
+   action, not a single top-level `execution`/`verification` block.
+2. **Not every tool can self-verify.** `display_show` can genuinely
+   support `verification.method: state_readback` - the display has a
+   checkable state. `run_command` has no equivalent: it returns an exit
+   code and arbitrary stdout/stderr text, but "did this achieve the goal"
+   depends entirely on what the command was *for* (did the test suite
+   pass? did the file get created with the right content?), which is a
+   property of the calling task, not of `run_command` itself. The contract
+   needs a real third option beyond "has a verification method" and "falls
+   back to trusting the tool's own success return": verification that is
+   explicitly deferred to the capability or workflow that invoked the
+   tool, rather than attempted at the tool level at all. This is exactly
+   the autonomy-engine/execution-controller/capability-runtime split above
+   - `run_command` is a capability-runtime primitive; verifying whether a
+   goal was achieved through it belongs to the execution controller or
+   evaluation & learning, never to `run_command`'s own contract.
+
 ## A standard capability contract
 
 Every capability (MCP tool, API, skill, generated workflow) exposes
@@ -255,6 +314,33 @@ capability contract and universal controller, not bespoke research logic:
    existing safety net still independently checks whatever reply comes out
    of that execution, unchanged.
 
+## Four areas that need clarification before implementation
+
+1. **Capability discovery** - how does Amy discover, evaluate, and
+   register a new capability (a new MCP server's tools, a newly generated
+   workflow)? "The contract exists" isn't the same as "the controller
+   knows it exists and trusts it enough to use it."
+2. **Capability creation** - how are generated tools/workflows tested,
+   sandboxed, versioned, and promoted from experimental to trusted? This
+   is where "Amy creates a new capability" and "Amy silently grants
+   herself new permissions or deploys arbitrary code into her trusted
+   execution environment" must stay clearly distinguishable, by
+   construction, not by review discipline alone.
+3. **Execution recovery** - if Amy completes 3 of 5 steps of a workflow
+   and the service restarts, she needs to know what actually happened
+   before resuming - not re-run already-completed side effects (re-
+   sending a notification, re-creating a calendar event) just because the
+   in-memory record of having done so was lost. This needs the execution
+   lifecycle (attempted/dispatched/completed/verified) to be durable
+   across a restart, not just tracked in memory for one turn.
+4. **Trust and permission inheritance** - a generated workflow must not
+   inherit permissions its individual components wouldn't otherwise have.
+   If `run_command` can edit files inside a coding task's own container
+   but a workflow composes it with something that emails the result, the
+   workflow doesn't automatically gain "send email on the user's behalf"
+   just because one of its steps had file-edit access. Composition must
+   not be a privilege-escalation path.
+
 ## What this document is not
 
 - Not a budget proposal, and not a hardcoded per-tool policy set - both
@@ -262,26 +348,33 @@ capability contract and universal controller, not bespoke research logic:
 - Not a change to retry limits, safety-net checks, or PydanticAI's own
   `usage_limits` configuration (still unset, per the original Priority 4
   finding).
-- Not an implementation plan. The next real decision is which piece to
-  design in enough detail to build first (the capability contract schema,
-  the controller's evidence-vs-requirement check, or the permission
-  taxonomy for autonomous action) and with how many more traces - this
-  document doesn't pick that order.
+- Not an implementation plan.
 
-## What would de-risk moving to implementation
+## Recommended implementation order
 
-- A capability-contract schema validated against a handful of Amy's
-  existing real tools (not just the `display_show` example above), to
-  confirm the fields generalize rather than quietly assuming every tool
-  looks like a display action.
-- More traces distinguishing "extra calls that helped" from "extra calls
-  that didn't," to check the Nvidia pattern isn't a one-off and to find a
-  genuine counter-example before any stopping criterion is designed around
-  its absence.
-- Confirmation from whoever resumes the Evidence Registry/enforcement work
-  that this document's execution-lifecycle states (attempted/dispatched/
-  completed/verified) are compatible with what they design for actions.
-- A concrete first instance of a *generated* capability (section on
-  composability above) small enough to review end-to-end - versioning,
-  test cases, provenance, rollback - before any capability-creation
-  pathway is exposed more broadly.
+1. **Capability contract schema** - validate further against more tools
+   from more categories than the five checked above; confirm the
+   per-action and deferred-verification fixes found here actually hold up
+   once written down formally, not just diagnosed in prose.
+2. **Execution lifecycle and evidence model** - define
+   attempted → dispatched → completed → verified precisely, including
+   failures, interruptions, and recovery (clarification area 3 above).
+   Keep the Evidence Registry frozen until its interface is agreed with
+   whoever resumes that work.
+3. **Permission and trust model** - independent execution,
+   approval-required actions, prohibited actions, and how permissions
+   behave under composition (clarification area 4 above).
+4. **Universal controller design** - bring 1-3 together into a
+   deterministic execution engine with adaptive stopping criteria. This is
+   the first point at which the Nvidia-trace-level problem actually gets
+   solved, not before.
+5. **Generated-capability proof of concept** - have Amy create one small
+   reusable capability from existing tools, test it, version it, and
+   demonstrate rollback, before expanding capability-creation further.
+
+More traces distinguishing "extra calls that helped" from "extra calls
+that didn't" should accumulate alongside this work (to check the Nvidia
+pattern isn't a one-off and to find a genuine counter-example before any
+stopping criterion is designed around its absence), but don't block step
+1 - the contract schema doesn't depend on the controller's stopping logic
+being settled first.
