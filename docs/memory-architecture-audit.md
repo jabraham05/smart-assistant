@@ -72,7 +72,7 @@ All of these skip the test user (`is_test_user`).
     ingested before the wipe.
   - The `nomic-embed-text` embedding model is installed and responding, and
     schema columns match the INSERT statements.
-  - The 2026-12-01 disconnect fix (`detached_stream.py`, 10-11) is live.
+  - The client-disconnect fix (`detached_stream.py`, from 10-11) is live in the running agent-service.
   - **One small open check:** an `amy-main` conversation on 2026-12-01 created
     7 entities after the wipe but left no `memory_entries` or `review_turns`
     rows. Those files haven't been modified since 11-28. That is expected if
