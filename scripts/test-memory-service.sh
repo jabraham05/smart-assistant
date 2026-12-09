@@ -29,6 +29,11 @@ docker exec "$NAME" psql -q -U assistant -d postgres -c "CREATE DATABASE researc
 apply "$ROOT/postgres/init/23-create-entities-table.sql"
 apply "$ROOT/postgres/init/37-create-memory-relations.sql"
 apply "$ROOT/postgres/init/38-create-memory-write-log-and-outbox.sql"
+# 38 must be re-runnable and cleanly reversible.
+apply "$ROOT/postgres/init/38-create-memory-write-log-and-outbox.sql"
+apply "$ROOT/postgres/rollback/38-create-memory-write-log-and-outbox.down.sql"
+apply "$ROOT/postgres/init/38-create-memory-write-log-and-outbox.sql"
+echo "migration 38: apply / re-apply / rollback / re-apply OK"
 
 PORT="$(docker port "$NAME" 5432/tcp | head -1 | sed 's/.*://')"
 cd "$ROOT/memory-engine"

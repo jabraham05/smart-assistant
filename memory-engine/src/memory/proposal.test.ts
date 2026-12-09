@@ -52,10 +52,10 @@ test("parseEntityRef: ids, names, and knowledge records", () => {
 });
 
 test("decideStatus: inference and low confidence are held as proposed", () => {
-  assert.equal(decideStatus("conversation", 0.9), "active");
-  assert.equal(decideStatus("conversation", 0.59), "proposed");
-  assert.equal(decideStatus("model_inference", 1), "proposed");
-  assert.equal(decideStatus("human_correction", 0.6), "active");
+  assert.equal(decideStatus("human", 0.9), "active");
+  assert.equal(decideStatus("human", 0.59), "proposed");
+  assert.equal(decideStatus("inference", 1), "proposed");
+  assert.equal(decideStatus("attested", 0.6), "active");
 });
 
 test("compareProperties distinguishes same / enrich / conflict", () => {
@@ -110,9 +110,10 @@ test("normalizeProposal: bad items are rejected individually, good ones pass", (
   assert.match(p.rejections[1].reason, /same entity/);
 });
 
-test("normalizeProposal: retract needs a correction or conversation source", () => {
+test("normalizeProposal: retract needs a human_correction source (conversation is not enough)", () => {
   const rel = { subject: "me", predicate: "works_at", object: "Fabrikam", mode: "retract" };
-  assert.equal(normalizeProposal({ source, relations: [rel] }).relations.length, 1);
+  assert.equal(normalizeProposal({ source: { ...source, type: "human_correction" }, relations: [rel] }).relations.length, 1);
+  assert.equal(normalizeProposal({ source, relations: [rel] }).relations.length, 0);
   const inferred = normalizeProposal({ source: { type: "model_inference", ref: "x" }, relations: [rel] });
   assert.equal(inferred.relations.length, 0);
   assert.match(inferred.rejections[0].reason, /retract requires/);
@@ -125,4 +126,10 @@ test("normalizeProposal: excerpt is capped, dates normalized to ISO", () => {
   });
   assert.equal(p.source.excerpt!.length, 2000);
   assert.equal(p.relations[0].validFrom, "2026-12-01T00:00:00.000Z");
+});
+
+test("normalizeProposal: identity can't be asserted in the body", () => {
+  const rel = { subject: "me", predicate: "uses", object: "Postgres" };
+  assert.throws(() => normalizeProposal({ userId: "admin", source, relations: [rel] }), /X-Amy-User-Id/);
+  assert.throws(() => normalizeProposal({ caller: "chat-ui", source, relations: [rel] }), /API token/);
 });

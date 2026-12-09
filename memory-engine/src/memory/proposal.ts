@@ -88,8 +88,6 @@ export interface Rejection {
 
 export interface NormalizedProposal {
   source: NormalizedSource;
-  userId: string | null;
-  caller: string | null;
   idempotencyKey: string | null;
   entities: NormalizedEntity[];
   relations: NormalizedRelation[];
@@ -182,9 +180,11 @@ export function parseSource(raw: unknown): NormalizedSource {
 }
 
 // Decides the stored status for a NEW relation - trust policy, not storage.
-// Inferred facts and low-confidence ones are kept but not treated as true.
-export function decideStatus(source: SourceType, confidence: number): "active" | "proposed" {
-  if (source === "model_inference") return "proposed";
+// `authority` comes from SERVER-SIDE verification (provenance.ts), never
+// from the source type the caller declared: inference, unverifiable
+// conversation claims and Amy's own words are kept but not treated as true.
+export function decideStatus(authority: "human" | "attested" | "inference", confidence: number): "active" | "proposed" {
+  if (authority === "inference") return "proposed";
   return confidence >= MIN_ACTIVE_CONFIDENCE ? "active" : "proposed";
 }
 
@@ -234,6 +234,10 @@ export function canonicalJson(v: unknown): string {
 // individual entity/relation become a Rejection and the rest proceeds.
 export function normalizeProposal(body: unknown): NormalizedProposal {
   if (!isPlainObject(body)) throw new ProposalError("body must be an object");
+  // Identity is never self-asserted in the body: the caller comes from its
+  // token and the acting user from the authenticated caller's header.
+  if (body.userId !== undefined) throw new ProposalError("userId is not accepted in the body; send X-Amy-User-Id");
+  if (body.caller !== undefined) throw new ProposalError("caller is derived from the API token, not the body");
   const source = parseSource(body.source);
   const idempotencyKey = str(body.idempotencyKey);
   if (idempotencyKey && idempotencyKey.length > 200) throw new ProposalError("idempotencyKey too long");
@@ -295,8 +299,10 @@ export function normalizeProposal(body: unknown): NormalizedProposal {
 
     const mode = (raw.mode ?? "add") as RelationMode;
     if (!(RELATION_MODES as readonly string[]).includes(mode)) return reject(`mode must be one of ${RELATION_MODES.join(", ")}`);
-    if (mode === "retract" && source.type !== "human_correction" && source.type !== "conversation") {
-      return reject("retract requires a human_correction or conversation source");
+    // Ordinary conversation is not enough to retract an accepted fact; the
+    // human_correction claim itself is then verified server-side.
+    if (mode === "retract" && source.type !== "human_correction") {
+      return reject("retract requires a human_correction source");
     }
 
     relations.push({ index, subject, predicate, object, properties, validFrom, validUntil, confidence, mode });
@@ -304,8 +310,6 @@ export function normalizeProposal(body: unknown): NormalizedProposal {
 
   return {
     source,
-    userId: str(body.userId),
-    caller: str(body.caller),
     idempotencyKey,
     entities,
     relations,

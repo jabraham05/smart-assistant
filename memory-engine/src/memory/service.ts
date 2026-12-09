@@ -4,9 +4,14 @@
 //
 // One proposal = one transaction on one connection: entity resolution,
 // relation changes, provenance, the audit row and the outbox rows all
-// commit together or not at all. Ownership is a service boundary - the
-// tables physically live in the `research` database next to `entities`
-// (see docs/memory-architecture-audit.md section 3).
+// commit together or not at all. If a constraint rolls the proposal back,
+// the rejection is audited afterwards in a SEPARATE transaction (see
+// "Audit guarantees" in docs/memory-engine-write-api.md).
+//
+// Trust: who is calling, which user they act for, and how much of the
+// source claim is real are all decided server-side (auth.ts,
+// provenance.ts) and arrive here as a ProposalContext - nothing in the
+// request body can raise its own authority.
 //
 // Concurrency: advisory transaction locks, always taken in two sorted
 // phases (all entity-name locks, then all relation locks), so two
@@ -16,7 +21,10 @@
 
 import { createHash, randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
+import type { Caller } from "./auth.js";
+import { verifySource, type MessageLookup, type SourceVerdict } from "./provenance.js";
 import {
+  normalizeProposal,
   RECORD_TYPES,
   canonicalJson,
   compareProperties,
@@ -27,16 +35,22 @@ import {
   type NormalizedRelation,
 } from "./proposal.js";
 
+export interface ProposalContext {
+  caller: Caller;
+  userId: string | null;
+  verdict: SourceVerdict;
+}
+
 export class IdempotencyConflictError extends Error {
   constructor() {
-    super("idempotencyKey was already used with a different request body");
+    super("idempotencyKey was already used by this caller with a different request");
     this.name = "IdempotencyConflictError";
   }
 }
 
-// A database constraint (or a date inconsistency the trigger would reject)
-// stopped the proposal. Everything was rolled back; `response` is the
-// rejection that was recorded in the audit log.
+// A constraint (or a date inconsistency the trigger would reject) stopped
+// the proposal. Everything was rolled back; `response` is the rejection
+// that was audited in its own transaction.
 export class ProposalRejectedError extends Error {
   constructor(message: string, readonly response: ProposalResponse) {
     super(message);
@@ -66,10 +80,14 @@ export type RelationOutcomeKind =
   | "proposed"
   | "unresolved"
   | "rejected";
+export type RelationStatus = "active" | "proposed" | "superseded" | "rejected";
 export interface RelationOutcome {
   index: number;
   relationId: string | null;
   outcome: RelationOutcomeKind;
+  // The relation row's status AFTER this proposal - always explicit, so a
+  // caller can never mistake a held proposal for an accepted fact.
+  status: RelationStatus | null;
   reason?: string;
   warnings?: string[];
   supersededIds?: string[];
@@ -79,6 +97,9 @@ export interface ProposalResponse {
   proposalId: string;
   status: "applied" | "partial" | "rejected";
   replayed: boolean;
+  rolledBack: boolean;
+  sourceVerification: SourceVerdict["verification"];
+  sourceNote?: string;
   entities: EntityOutcome[];
   relations: RelationOutcome[];
 }
@@ -96,12 +117,18 @@ interface RelationRow {
   valid_from: Date | null;
   valid_until: Date | null;
   confidence: number;
-  status: string;
+  status: RelationStatus;
   version: number;
 }
 
 function sha256(s: string): string {
   return createHash("sha256").update(s).digest("hex");
+}
+
+// Canonicalized over everything that determines the outcome: the body AND
+// the acting user (who comes from a header, not the body).
+export function requestHashFor(rawBody: unknown, userId: string | null): string {
+  return sha256(canonicalJson({ body: rawBody, userId }));
 }
 
 async function lock(client: PoolClient, keys: string[]): Promise<void> {
@@ -125,19 +152,70 @@ function isPastDate(iso: string | null): boolean {
   return !!iso && new Date(iso).getTime() <= Date.now();
 }
 
-export async function applyProposal(pool: Pool, p: NormalizedProposal, rawBody: unknown): Promise<ProposalResponse> {
-  const requestHash = sha256(canonicalJson(rawBody));
+class DateConflict extends Error {
+  constructor(message: string, readonly index: number) {
+    super(message);
+  }
+}
+
+export class SourceNotAllowedError extends Error {
+  constructor(caller: string, type: string) {
+    super(`caller '${caller}' may not submit '${type}' sources`);
+    this.name = "SourceNotAllowedError";
+  }
+}
+
+// The provenance claim was refused outright (audited); nothing was written.
+export class ProvenanceRefusedError extends Error {
+  constructor(readonly response: ProposalResponse) {
+    super(response.sourceNote ?? "provenance refused");
+    this.name = "ProvenanceRefusedError";
+  }
+}
+
+// The whole write pipeline, shared by the HTTP route and the tests:
+// validate the envelope -> check the caller may use this source type ->
+// verify the provenance claim server-side -> apply in one transaction.
+// Throws ProposalError (400), SourceNotAllowedError / ProvenanceRefusedError
+// (403), IdempotencyConflictError (409), ProposalRejectedError (422).
+export async function submitProposal(
+  pool: Pool,
+  lookupMessage: MessageLookup,
+  caller: Caller,
+  userId: string | null,
+  body: unknown,
+): Promise<ProposalResponse> {
+  const proposal = normalizeProposal(body);
+  if (!caller.policy.sources.includes(proposal.source.type)) {
+    throw new SourceNotAllowedError(caller.name, proposal.source.type);
+  }
+  const verdict = await verifySource(proposal.source, caller, userId, lookupMessage);
+  const ctx: ProposalContext = { caller, userId, verdict };
+  if (verdict.refusal) throw new ProvenanceRefusedError(await recordRefusal(pool, proposal, body, ctx, verdict.refusal));
+  return applyProposal(pool, proposal, body, ctx);
+}
+
+export async function applyProposal(
+  pool: Pool,
+  p: NormalizedProposal,
+  rawBody: unknown,
+  ctx: ProposalContext,
+): Promise<ProposalResponse> {
+  const requestHash = requestHashFor(rawBody, ctx.userId);
   const proposalId = randomUUID();
+  const callerName = ctx.caller.name;
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
 
-    // --- Idempotency -------------------------------------------------------
+    // --- Idempotency (scoped per caller) -----------------------------------
+    // The lock serializes concurrent duplicates: the second waits for the
+    // first to commit, then finds its row and replays it.
     if (p.idempotencyKey) {
-      await lock(client, [`idem:${p.idempotencyKey}`]);
+      await lock(client, [`idem:${callerName}:${p.idempotencyKey}`]);
       const prior = await client.query<{ request_hash: string; response: ProposalResponse }>(
-        "SELECT request_hash, response FROM memory_write_log WHERE idempotency_key = $1",
-        [p.idempotencyKey],
+        "SELECT request_hash, response FROM memory_write_log WHERE caller = $1 AND idempotency_key = $2",
+        [callerName, p.idempotencyKey],
       );
       if (prior.rows[0]) {
         await client.query("ROLLBACK");
@@ -159,17 +237,14 @@ export async function applyProposal(pool: Pool, p: NormalizedProposal, rawBody: 
     await lock(client, [
       ...allRefs.flatMap((r) => (r.kind === "name" ? [`entity:${keys.get(r.name)}`] : [])),
       ...p.entities.flatMap((e) => e.aliases.map((a) => `entity:${keys.get(a)}`)),
-      ...(allRefs.some((r) => r.kind === "self") ? [`self:${p.userId ?? ""}`] : []),
+      ...(allRefs.some((r) => r.kind === "self") ? [`self:${ctx.userId ?? ""}`] : []),
     ]);
 
     const touched = new Map<string, string>(); // entityId -> outbox reason
     const resolved = new Map<string, EntityOutcome>(); // refKey -> outcome
+    const sourceTable = p.source.table ?? p.source.type;
 
-    const resolveRef = async (
-      ref: EntityRef,
-      index: number | null,
-      description: string | null,
-    ): Promise<EntityOutcome> => {
+    const resolveRef = async (ref: EntityRef, index: number | null, description: string | null): Promise<EntityOutcome> => {
       const rk = refKey(ref);
       const cached = resolved.get(rk);
       if (cached) return index === null ? cached : { ...cached, index };
@@ -181,12 +256,12 @@ export async function applyProposal(pool: Pool, p: NormalizedProposal, rawBody: 
           ? { index, ref: rk, entityId: rows[0].id, outcome: "resolved" }
           : { index, ref: rk, entityId: null, outcome: "not_found", reason: "no entity with that id" };
       } else if (ref.kind === "self") {
-        if (!p.userId) {
-          out = { index, ref: rk, entityId: null, outcome: "rejected", reason: "userId is required to resolve the user" };
+        if (!ctx.userId) {
+          out = { index, ref: rk, entityId: null, outcome: "rejected", reason: "no acting user (X-Amy-User-Id) to resolve 'me'" };
         } else {
           const { rows } = await client.query<{ id: string }>(
             "SELECT id FROM entities WHERE type = 'person' AND metadata->>'selfUserId' = $1 ORDER BY created_at LIMIT 1",
-            [p.userId],
+            [ctx.userId],
           );
           if (rows[0]) {
             out = { index, ref: rk, entityId: rows[0].id, outcome: "resolved" };
@@ -195,7 +270,7 @@ export async function applyProposal(pool: Pool, p: NormalizedProposal, rawBody: 
               `INSERT INTO entities (type, name, aliases, source_table, source_id, metadata)
                VALUES ('person', 'Me', ARRAY['me'], $1, $2, jsonb_build_object('selfUserId', $3::text, 'createdBy', 'memory-engine'))
                RETURNING id`,
-              [p.source.table ?? p.source.type, p.source.ref, p.userId],
+              [sourceTable, p.source.ref, ctx.userId],
             );
             out = { index, ref: rk, entityId: ins.rows[0].id, outcome: "created" };
             touched.set(out.entityId!, "entity_created");
@@ -203,10 +278,10 @@ export async function applyProposal(pool: Pool, p: NormalizedProposal, rawBody: 
         }
       } else {
         const key = keys.get(ref.name)!;
-        // Deterministic lookup only. Knowledge records and other users'
-        // self-entities never match by name.
-        const { rows } = await client.query<{ id: string; type: string }>(
-          `SELECT id, type FROM entities
+        // Deterministic lookup only. Knowledge records and users' self
+        // entities never match by name.
+        const { rows } = await client.query<{ id: string }>(
+          `SELECT id FROM entities
             WHERE (name_key = $1 OR aliases @> ARRAY[$1])
               AND type <> ALL($2::text[])
               AND NOT (metadata ? 'selfUserId')
@@ -217,7 +292,7 @@ export async function applyProposal(pool: Pool, p: NormalizedProposal, rawBody: 
         if (rows.length === 1) {
           out = { index, ref: rk, entityId: rows[0].id, outcome: "resolved" };
         } else if (rows.length > 1) {
-          // Never guess between two existing entities: a wrong merge
+          // Never guess between existing entities: a wrong merge
           // contaminates everything linked to it.
           out = {
             index, ref: rk, entityId: null, outcome: "ambiguous",
@@ -230,7 +305,7 @@ export async function applyProposal(pool: Pool, p: NormalizedProposal, rawBody: 
           const ins = await client.query<{ id: string }>(
             `INSERT INTO entities (type, name, description, source_table, source_id, metadata)
              VALUES ($1, $2, $3, $4, $5, '{"createdBy":"memory-engine"}'::jsonb) RETURNING id`,
-            [ref.type, ref.name, description, p.source.table ?? p.source.type, p.source.ref],
+            [ref.type, ref.name, description, sourceTable, p.source.ref],
           );
           out = { index, ref: rk, entityId: ins.rows[0].id, outcome: "created" };
           touched.set(out.entityId!, "entity_created");
@@ -240,8 +315,6 @@ export async function applyProposal(pool: Pool, p: NormalizedProposal, rawBody: 
       return out;
     };
 
-    // Entities list first (it can carry type/description/aliases), then any
-    // refs that only appear inside relations.
     const entityOutcomes: EntityOutcome[] = [];
     for (const e of p.entities) {
       const out = await resolveRef(e.ref, e.index, e.description);
@@ -269,7 +342,7 @@ export async function applyProposal(pool: Pool, p: NormalizedProposal, rawBody: 
 
     const relationOutcomes: RelationOutcome[] = p.rejections
       .filter((x) => x.kind === "relation")
-      .map((x) => ({ index: x.index, relationId: null, outcome: "rejected" as const, reason: x.reason }));
+      .map((x) => ({ index: x.index, relationId: null, outcome: "rejected" as const, status: null, reason: x.reason }));
 
     for (let i = 0; i < p.relations.length; i++) {
       const r = p.relations[i];
@@ -277,16 +350,16 @@ export async function applyProposal(pool: Pool, p: NormalizedProposal, rawBody: 
       if (!subject.entityId || !object.entityId) {
         const bad = !subject.entityId ? subject : object;
         relationOutcomes.push({
-          index: r.index, relationId: null, outcome: "unresolved",
+          index: r.index, relationId: null, outcome: "unresolved", status: null,
           reason: `${bad === subject ? "subject" : "object"} ${bad.outcome}: ${bad.reason ?? ""}`.trim(),
         });
         continue;
       }
       if (subject.entityId === object.entityId) {
-        relationOutcomes.push({ index: r.index, relationId: null, outcome: "rejected", reason: "subject and object resolve to the same entity" });
+        relationOutcomes.push({ index: r.index, relationId: null, outcome: "rejected", status: null, reason: "subject and object resolve to the same entity" });
         continue;
       }
-      const out = await applyRelation(client, p, r, subject.entityId, object.entityId);
+      const out = await applyRelation(client, p, ctx, r, subject.entityId, object.entityId);
       relationOutcomes.push(out);
       if (STORED_OUTCOMES.has(out.outcome)) {
         touched.set(subject.entityId, out.outcome);
@@ -295,7 +368,6 @@ export async function applyProposal(pool: Pool, p: NormalizedProposal, rawBody: 
     }
     relationOutcomes.sort((a, b) => a.index - b.index);
 
-    // Rejected entries from the entities list (bad refs) report too.
     for (const x of p.rejections.filter((x) => x.kind === "entity")) {
       entityOutcomes.push({ index: x.index, ref: "", entityId: null, outcome: "rejected", reason: x.reason });
     }
@@ -303,23 +375,23 @@ export async function applyProposal(pool: Pool, p: NormalizedProposal, rawBody: 
     const entityOk = entityOutcomes.filter((e) => e.outcome === "resolved" || e.outcome === "created").length;
     const relationOk = relationOutcomes.filter((o) => STORED_OUTCOMES.has(o.outcome)).length;
     const total = entityOutcomes.length + relationOutcomes.length;
-    const okCount = entityOk + relationOk;
     const status: ProposalResponse["status"] =
-      okCount === total ? "applied" : relationOk > 0 || (p.relations.length === 0 && entityOk > 0) ? "partial" : "rejected";
+      entityOk + relationOk === total ? "applied" : relationOk > 0 || (p.relations.length === 0 && entityOk > 0) ? "partial" : "rejected";
 
     const response: ProposalResponse = {
-      proposalId, status, replayed: false, entities: entityOutcomes, relations: relationOutcomes,
+      proposalId, status, replayed: false, rolledBack: false,
+      sourceVerification: ctx.verdict.verification,
+      ...(ctx.verdict.note ? { sourceNote: ctx.verdict.note } : {}),
+      entities: entityOutcomes, relations: relationOutcomes,
     };
 
-    await client.query(
-      `INSERT INTO memory_write_log (id, idempotency_key, request_hash, caller, status, request, response)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-      [proposalId, p.idempotencyKey, requestHash, p.caller, status, JSON.stringify(rawBody), JSON.stringify(response)],
-    );
+    await insertLog(client, proposalId, ctx, p, requestHash, status, false, rawBody, response);
     for (const [entityId, reason] of touched) {
-      await client.query("INSERT INTO memory_outbox (entity_id, write_log_id, reason) VALUES ($1, $2, $3)", [
-        entityId, proposalId, reason,
-      ]);
+      await client.query(
+        `INSERT INTO memory_outbox (entity_id, write_log_id, reason) VALUES ($1, $2, $3)
+         ON CONFLICT (write_log_id, entity_id) DO NOTHING`,
+        [entityId, proposalId, reason],
+      );
     }
     await client.query("COMMIT");
     return response;
@@ -327,17 +399,19 @@ export async function applyProposal(pool: Pool, p: NormalizedProposal, rawBody: 
     await client.query("ROLLBACK").catch(() => undefined);
     const code = (e as { code?: string }).code;
     if (e instanceof DateConflict || (code && code.startsWith("23"))) {
-      // Deterministic rejection: record it (outside the rolled-back
-      // transaction) so it's auditable and replays identically.
       const response: ProposalResponse = {
-        proposalId, status: "rejected", replayed: false, entities: [],
-        relations: [{ index: e instanceof DateConflict ? e.index : -1, relationId: null, outcome: "rejected", reason: (e as Error).message }],
+        proposalId, status: "rejected", replayed: false, rolledBack: true,
+        sourceVerification: ctx.verdict.verification, entities: [],
+        relations: [{ index: e instanceof DateConflict ? e.index : -1, relationId: null, outcome: "rejected", status: null, reason: (e as Error).message }],
       };
-      await pool.query(
-        `INSERT INTO memory_write_log (id, idempotency_key, request_hash, caller, status, request, response)
-         VALUES ($1, $2, $3, $4, 'rejected', $5, $6) ON CONFLICT (idempotency_key) DO NOTHING`,
-        [proposalId, p.idempotencyKey, requestHash, p.caller, JSON.stringify(rawBody), JSON.stringify(response)],
-      );
+      // Audit the rejection in its own transaction - the proposal's was
+      // rolled back. Best effort: if the database is unreachable here the
+      // original rejection is still returned, never masked.
+      try {
+        await insertLog(pool, proposalId, ctx, p, requestHash, "rejected", true, rawBody, response);
+      } catch (logErr) {
+        console.error("memory: failed to audit rolled-back proposal", proposalId, logErr);
+      }
       throw new ProposalRejectedError((e as Error).message, response);
     }
     throw e;
@@ -346,18 +420,50 @@ export async function applyProposal(pool: Pool, p: NormalizedProposal, rawBody: 
   }
 }
 
-class DateConflict extends Error {
-  constructor(message: string, readonly index: number) {
-    super(message);
-  }
+// A provenance claim the engine refused (e.g. a human_correction that
+// isn't backed by a verified user message). Nothing is written to the
+// knowledge model; the attempt is audited, because a caller trying to
+// manufacture human authority is exactly what the log is for.
+export async function recordRefusal(
+  pool: Pool,
+  p: NormalizedProposal,
+  rawBody: unknown,
+  ctx: ProposalContext,
+  reason: string,
+): Promise<ProposalResponse> {
+  const response: ProposalResponse = {
+    proposalId: randomUUID(), status: "rejected", replayed: false, rolledBack: false,
+    sourceVerification: ctx.verdict.verification, sourceNote: reason, entities: [],
+    relations: p.relations.map((r) => ({ index: r.index, relationId: null, outcome: "rejected" as const, status: null, reason })),
+  };
+  // Refusals never consume the idempotency key: the caller may legitimately
+  // retry the same key once it cites a verifiable message.
+  await insertLog(pool, response.proposalId, ctx, { ...p, idempotencyKey: null }, requestHashFor(rawBody, ctx.userId), "rejected", false, rawBody, response);
+  return response;
 }
 
-async function addAliases(
-  client: PoolClient,
-  entityId: string,
-  aliasKeys: string[],
-  touched: Map<string, string>,
-): Promise<string[]> {
+async function insertLog(
+  db: Pool | PoolClient,
+  id: string,
+  ctx: ProposalContext,
+  p: NormalizedProposal,
+  requestHash: string,
+  status: ProposalResponse["status"],
+  rolledBack: boolean,
+  rawBody: unknown,
+  response: ProposalResponse,
+): Promise<void> {
+  await db.query(
+    `INSERT INTO memory_write_log
+       (id, caller, user_id, idempotency_key, request_hash, status, rolled_back, source_verification, request, response)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+     ON CONFLICT (caller, idempotency_key) DO NOTHING`,
+    [id, ctx.caller.name, ctx.userId, p.idempotencyKey, requestHash, status, rolledBack, ctx.verdict.verification,
+      JSON.stringify(rawBody), JSON.stringify(response)],
+  );
+}
+
+async function addAliases(client: PoolClient, entityId: string, aliasKeys: string[], touched: Map<string, string>): Promise<string[]> {
   const warnings: string[] = [];
   const { rows } = await client.query<{ type: string; name_key: string; aliases: string[] }>(
     "SELECT type, name_key, aliases FROM entities WHERE id = $1 FOR UPDATE",
@@ -383,23 +489,20 @@ async function addAliases(
   return warnings;
 }
 
-async function attachSource(client: PoolClient, relationId: string, p: NormalizedProposal): Promise<void> {
+async function attachSource(client: PoolClient, relationId: string, p: NormalizedProposal, ctx: ProposalContext): Promise<void> {
   await client.query(
     `INSERT INTO memory_relation_sources (relation_id, source_type, source_table, source_ref, message_ref, excerpt)
      VALUES ($1, $2, $3, $4, $5, $6)
      ON CONFLICT (relation_id, source_type, source_ref, message_ref) DO NOTHING`,
-    [relationId, p.source.type, p.source.table, p.source.ref, p.source.messageRef, p.source.excerpt],
+    // The excerpt recorded is the server-confirmed one where verification
+    // was possible, never an unverified caller quote for a chat source.
+    [relationId, p.source.type, p.source.table, p.source.ref, p.source.messageRef, ctx.verdict.excerpt],
   );
 }
 
 async function insertRelation(
-  client: PoolClient,
-  subjectId: string,
-  r: NormalizedRelation,
-  objectId: string,
-  status: string,
-  validFrom: string | null,
-  validUntil: string | null,
+  client: PoolClient, subjectId: string, r: NormalizedRelation, objectId: string,
+  status: RelationStatus, validFrom: string | null, validUntil: string | null,
 ): Promise<string> {
   const { rows } = await client.query<{ id: string }>(
     `INSERT INTO memory_relations
@@ -413,7 +516,7 @@ async function insertRelation(
 function closeAtFor(row: RelationRow, at: string, index: number): string {
   if (row.valid_from && new Date(at) < row.valid_from) {
     throw new DateConflict(
-      `relation ${index}: cannot end ${row.predicate} at ${at}, before it started (${row.valid_from.toISOString()})`,
+      `relation ${index}: cannot close ${row.predicate} at ${at}, before it started (${row.valid_from.toISOString()})`,
       index,
     );
   }
@@ -421,14 +524,12 @@ function closeAtFor(row: RelationRow, at: string, index: number): string {
 }
 
 async function applyRelation(
-  client: PoolClient,
-  p: NormalizedProposal,
-  r: NormalizedRelation,
-  subjectId: string,
-  objectId: string,
+  client: PoolClient, p: NormalizedProposal, ctx: ProposalContext, r: NormalizedRelation,
+  subjectId: string, objectId: string,
 ): Promise<RelationOutcome> {
-  const status = decideStatus(p.source.type, r.confidence);
+  const status = decideStatus(ctx.verdict.authority, r.confidence);
   const base = { index: r.index };
+  const attach = (id: string) => attachSource(client, id, p, ctx);
 
   const sameTriple = await client.query<RelationRow>(
     `SELECT * FROM memory_relations
@@ -439,6 +540,11 @@ async function applyRelation(
   const active = sameTriple.rows[0];
 
   if (r.mode === "retract") {
+    // Only verified human authority (a user-authored message, or a
+    // logged-in human UI) can retract.
+    if (ctx.verdict.authority !== "human") {
+      return { ...base, relationId: null, outcome: "rejected", status: null, reason: "retract requires a verified human correction" };
+    }
     const target = active
       ? active
       : (
@@ -448,40 +554,44 @@ async function applyRelation(
             [subjectId, r.predicate, objectId],
           )
         ).rows[0];
-    if (!target) return { ...base, relationId: null, outcome: "rejected", reason: "no active or proposed relation to retract" };
+    if (!target) return { ...base, relationId: null, outcome: "rejected", status: null, reason: "no active or proposed relation to retract" };
     await client.query("UPDATE memory_relations SET status = 'rejected', version = version + 1 WHERE id = $1", [target.id]);
-    await attachSource(client, target.id, p);
-    return { ...base, relationId: target.id, outcome: "retracted" };
+    await attach(target.id);
+    return { ...base, relationId: target.id, outcome: "retracted", status: "rejected" };
   }
 
   if (r.mode === "end") {
-    if (!active) return { ...base, relationId: null, outcome: "rejected", reason: "no active relation to end" };
-    if (status !== "active") return { ...base, relationId: null, outcome: "rejected", reason: "source is not trusted enough to end an active fact" };
+    if (!active) return { ...base, relationId: null, outcome: "rejected", status: null, reason: "no active relation to end" };
+    if (status !== "active") return { ...base, relationId: null, outcome: "rejected", status: "active", reason: "source is not trusted enough to end an active fact" };
     const at = closeAtFor(active, r.validUntil ?? new Date().toISOString(), r.index);
     await client.query(
       "UPDATE memory_relations SET status = 'superseded', valid_until = $2, version = version + 1 WHERE id = $1",
       [active.id, at],
     );
-    await attachSource(client, active.id, p);
-    return { ...base, relationId: active.id, outcome: "ended" };
+    await attach(active.id);
+    return { ...base, relationId: active.id, outcome: "ended", status: "superseded" };
   }
 
   if (r.mode === "replace") {
     if (status !== "active") {
       const id = await insertRelation(client, subjectId, r, objectId, "proposed", r.validFrom, r.validUntil);
-      await attachSource(client, id, p);
-      return { ...base, relationId: id, outcome: "proposed", reason: "low-trust replace is held for review; nothing was closed" };
+      await attach(id);
+      return { ...base, relationId: id, outcome: "proposed", status: "proposed", reason: "low-trust replace is held for review; nothing was closed" };
     }
+    // Only CURRENT values are replaced. Already-ended history (superseded
+    // rows, including recorded_historical facts) is never touched.
     const others = await client.query<RelationRow>(
       `SELECT * FROM memory_relations WHERE subject_entity_id = $1 AND predicate = $2 AND status = 'active'
         ORDER BY created_at FOR UPDATE`,
       [subjectId, r.predicate],
     );
-    // Already exactly what's being asserted, and nothing else is current.
     if (active && others.rows.length === 1 && compareProperties(active.properties, r.properties).kind === "same") {
-      await attachSource(client, active.id, p);
-      return { ...base, relationId: active.id, outcome: "confirmed" };
+      await attach(active.id);
+      return { ...base, relationId: active.id, outcome: "confirmed", status: "active" };
     }
+    // A replacement must start no earlier than what it replaces; an
+    // out-of-order (older) replace is refused rather than rewriting the
+    // chain, so the supersession chain stays monotonic under concurrency.
     const at = r.validFrom ?? new Date().toISOString();
     for (const o of others.rows) closeAtFor(o, at, r.index);
     for (const o of others.rows) {
@@ -494,8 +604,8 @@ async function applyRelation(
     for (const o of others.rows) {
       await client.query("UPDATE memory_relations SET superseded_by = $2 WHERE id = $1", [o.id, id]);
     }
-    await attachSource(client, id, p);
-    return { ...base, relationId: id, outcome: "replaced", supersededIds: others.rows.map((o) => o.id) };
+    await attach(id);
+    return { ...base, relationId: id, outcome: "replaced", status: "active", supersededIds: others.rows.map((o) => o.id) };
   }
 
   // mode === "add"
@@ -505,24 +615,24 @@ async function applyRelation(
       if (status === "active" && r.confidence > active.confidence) {
         await client.query("UPDATE memory_relations SET confidence = $2, version = version + 1 WHERE id = $1", [active.id, r.confidence]);
       }
-      await attachSource(client, active.id, p);
-      return { ...base, relationId: active.id, outcome: "confirmed" };
+      await attach(active.id);
+      return { ...base, relationId: active.id, outcome: "confirmed", status: "active" };
     }
     if (cmp.kind === "enrich" && status === "active") {
       await client.query(
         "UPDATE memory_relations SET properties = $2, confidence = GREATEST(confidence, $3), version = version + 1 WHERE id = $1",
         [active.id, JSON.stringify(cmp.merged), r.confidence],
       );
-      await attachSource(client, active.id, p);
-      return { ...base, relationId: active.id, outcome: "enriched" };
+      await attach(active.id);
+      return { ...base, relationId: active.id, outcome: "enriched", status: "active" };
     }
     // Conflicting values (or a low-trust change): keep the current fact,
     // store the new claim as a proposal for review. A caller that KNOWS
     // it's a change says so with mode "replace".
     const id = await insertRelation(client, subjectId, r, objectId, "proposed", r.validFrom, r.validUntil);
-    await attachSource(client, id, p);
+    await attach(id);
     return {
-      ...base, relationId: id, outcome: "proposed",
+      ...base, relationId: id, outcome: "proposed", status: "proposed",
       reason: cmp.kind === "conflict"
         ? `conflicts with active relation ${active.id} on: ${cmp.conflictingKeys.join(", ")}`
         : "low-trust change to an active relation is held for review",
@@ -536,20 +646,19 @@ async function applyRelation(
       [subjectId, r.predicate, objectId, JSON.stringify(r.properties)],
     );
     const id = dup.rows[0]?.id ?? (await insertRelation(client, subjectId, r, objectId, "proposed", r.validFrom, r.validUntil));
-    await attachSource(client, id, p);
-    return { ...base, relationId: id, outcome: "proposed", reason: "below the trust threshold for an active fact" };
+    await attach(id);
+    return { ...base, relationId: id, outcome: "proposed", status: "proposed", reason: "below the trust threshold for an accepted fact" };
   }
 
-  // A fact that already ended ("worked at Contoso until 2022") is history,
-  // not a current fact.
+  // A fact that already ended ("worked at Contoso until 2022") is history.
   const historical = isPastDate(r.validUntil);
   const id = await insertRelation(client, subjectId, r, objectId, historical ? "superseded" : "active", r.validFrom, r.validUntil);
-  await attachSource(client, id, p);
+  await attach(id);
 
   const warnings: string[] = [];
   if (!historical) {
-    const parallel = await client.query<{ id: string; name: string }>(
-      `SELECT r.id, e.name FROM memory_relations r JOIN entities e ON e.id = r.object_entity_id
+    const parallel = await client.query<{ name: string }>(
+      `SELECT e.name FROM memory_relations r JOIN entities e ON e.id = r.object_entity_id
         WHERE r.subject_entity_id = $1 AND r.predicate = $2 AND r.status = 'active' AND r.id <> $3`,
       [subjectId, r.predicate, id],
     );
@@ -559,15 +668,18 @@ async function applyRelation(
       );
     }
   }
-  return { ...base, relationId: id, outcome: historical ? "recorded_historical" : "created", warnings: warnings.length ? warnings : undefined };
+  return {
+    ...base, relationId: id,
+    outcome: historical ? "recorded_historical" : "created",
+    status: historical ? "superseded" : "active",
+    warnings: warnings.length ? warnings : undefined,
+  };
 }
 
 // --- Reads (no writes; used for verification and, later, WP5) ------------
 
 export async function resolveEntity(
-  pool: Pool,
-  name: string,
-  type: string | null,
+  pool: Pool, name: string, type: string | null,
 ): Promise<Array<{ id: string; type: string; name: string; aliases: string[]; matchedBy: string }>> {
   const { rows } = await pool.query(
     `SELECT id, type, name, aliases,
@@ -582,31 +694,47 @@ export async function resolveEntity(
   return rows;
 }
 
+// Three views, explicitly named (see "Time" in the API doc):
+//   default   - CURRENT: status = 'active' (plus 'proposed' if asked, and
+//               every row carries its status)
+//   asOf      - VALID time: what we now believe was true in the world at T
+//               (accepted facts, active or ended, whose validity covers T)
+//   knownAt   - TRANSACTION time: what Amy believed was current at T
+//               (accepted_at <= T < closed_at)
 export async function getEntityContext(
   pool: Pool,
   id: string,
-  opts: { asOf?: string | null; includeProposed?: boolean; limit?: number } = {},
-): Promise<{ entity: Record<string, unknown>; relations: Array<Record<string, unknown>> } | null> {
+  opts: { asOf?: string | null; knownAt?: string | null; includeProposed?: boolean; limit?: number } = {},
+): Promise<{ entity: Record<string, unknown>; view: string; relations: Array<Record<string, unknown>> } | null> {
   const entity = await pool.query(
     "SELECT id, type, name, description, aliases, metadata, created_at, updated_at FROM entities WHERE id = $1",
     [id],
   );
   if (!entity.rows[0]) return null;
   const limit = Math.min(Math.max(opts.limit ?? 50, 1), 200);
-  // Current view by default; asOf = point-in-time view over accepted facts.
-  const where = opts.asOf
-    ? `r.status IN ('active', 'superseded')
-       AND (r.valid_from IS NULL OR r.valid_from <= $2::timestamptz)
-       AND (r.valid_until IS NULL OR r.valid_until > $2::timestamptz)`
-    : opts.includeProposed
-      ? `r.status IN ('active', 'proposed')`
-      : `r.status = 'active'`;
   const params: unknown[] = [id];
-  if (opts.asOf) params.push(opts.asOf);
+  let where: string;
+  let view: string;
+  if (opts.asOf && opts.knownAt) throw new Error("use asOf or knownAt, not both");
+  if (opts.asOf) {
+    params.push(opts.asOf);
+    view = "valid_time";
+    where = `r.status IN ('active', 'superseded')
+             AND (r.valid_from IS NULL OR r.valid_from <= $2::timestamptz)
+             AND (r.valid_until IS NULL OR r.valid_until > $2::timestamptz)`;
+  } else if (opts.knownAt) {
+    params.push(opts.knownAt);
+    view = "transaction_time";
+    where = `r.accepted_at <= $2::timestamptz AND (r.closed_at IS NULL OR r.closed_at > $2::timestamptz)`;
+  } else {
+    view = opts.includeProposed ? "current_with_proposed" : "current";
+    where = opts.includeProposed ? `r.status IN ('active', 'proposed')` : `r.status = 'active'`;
+  }
   params.push(limit);
   const { rows } = await pool.query(
-    `SELECT r.id, r.predicate, r.properties, r.valid_from AS "validFrom", r.valid_until AS "validUntil",
-            r.confidence, r.status,
+    `SELECT r.id, r.predicate, r.properties, r.status, r.confidence,
+            r.valid_from AS "validFrom", r.valid_until AS "validUntil",
+            r.accepted_at AS "acceptedAt", r.closed_at AS "closedAt",
             CASE WHEN r.subject_entity_id = $1 THEN 'out' ELSE 'in' END AS direction,
             other.id AS "otherId", other.name AS "otherName", other.type AS "otherType",
             (SELECT count(*) FROM memory_relation_sources s WHERE s.relation_id = r.id)::int AS "sourceCount"
@@ -617,5 +745,5 @@ export async function getEntityContext(
       LIMIT $${params.length}`,
     params,
   );
-  return { entity: entity.rows[0], relations: rows };
+  return { entity: entity.rows[0], view, relations: rows };
 }

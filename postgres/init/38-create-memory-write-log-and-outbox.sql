@@ -1,40 +1,97 @@
--- WP2 of the memory architecture plan: support tables for the Memory
--- Engine's write path (memory-engine/src/memory/). Additive; nothing else
--- reads them yet.
---
---   memory_write_log - one row per proposal submitted to POST
---     /memory/proposals, accepted OR rejected (the audit trail), and the
---     idempotency record: a retried request with the same key gets the
---     stored response back instead of being applied twice.
---   memory_outbox    - written in the SAME transaction as the memory
---     change, one row per affected entity, so the Obsidian exporter (WP6)
---     can never miss an update the database committed.
+-- WP2 of the memory architecture plan: support tables + transaction-time
+-- columns for the Memory Engine write path (memory-engine/src/memory/).
+-- Additive. Contract: docs/memory-engine-write-api.md.
 --
 -- Apply manually (doesn't auto-run on an existing volume):
 --   docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U assistant -d postgres < postgres/init/38-create-memory-write-log-and-outbox.sql
 -- Rollback: postgres/rollback/38-create-memory-write-log-and-outbox.down.sql
 \connect research
 
+-- ---------------------------------------------------------------------------
+-- Audit trail + idempotency record. One row per proposal that reached the
+-- service with an authenticated caller and a valid envelope:
+--   applied / partial / rejected - written IN the proposal's transaction;
+--   rejected with rolled_back    - written in a SEPARATE transaction after
+--                                  a constraint rolled the proposal back.
+-- Idempotency keys are scoped per caller: two services can't collide.
+-- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS memory_write_log (
-  id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  idempotency_key  TEXT UNIQUE CHECK (idempotency_key IS NULL OR length(idempotency_key) BETWEEN 1 AND 200),
-  -- sha256 of the canonical request body: same key + different body is a
-  -- caller bug and is refused rather than silently replayed.
-  request_hash     TEXT NOT NULL,
-  caller           TEXT,
-  status           TEXT NOT NULL CHECK (status IN ('applied', 'partial', 'rejected')),
-  request          JSONB NOT NULL,
-  response         JSONB NOT NULL,
-  created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+  id                   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  caller               TEXT NOT NULL,                -- from the authenticated token, never the body
+  user_id              TEXT,                         -- from the authenticated caller's X-Amy-User-Id
+  idempotency_key      TEXT CHECK (idempotency_key IS NULL OR length(idempotency_key) BETWEEN 1 AND 200),
+  -- sha256 over canonical JSON of {body, userId}: same key + different
+  -- effective request is refused (409), never silently replayed.
+  request_hash         TEXT NOT NULL,
+  status               TEXT NOT NULL CHECK (status IN ('applied', 'partial', 'rejected')),
+  rolled_back          BOOLEAN NOT NULL DEFAULT false,
+  -- 'verified_user' | 'verified_assistant' | 'human_ui' | 'unverified' | 'caller_attested'
+  source_verification  TEXT NOT NULL,
+  request              JSONB NOT NULL,
+  response             JSONB NOT NULL,
+  created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (caller, idempotency_key)
 );
 CREATE INDEX IF NOT EXISTS memory_write_log_created_idx ON memory_write_log (created_at);
 
+-- ---------------------------------------------------------------------------
+-- Outbox for the Obsidian exporter (WP6), written in the SAME transaction
+-- as the change. One row per (proposal, entity). The exporter is
+-- state-based, not delta-based: it coalesces every pending row for an
+-- entity into one re-render of that entity's CURRENT state, then marks them
+-- all processed. Failed renders bump attempts/last_error and stay pending.
+-- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS memory_outbox (
   id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   entity_id     UUID NOT NULL REFERENCES entities(id),
-  write_log_id  UUID REFERENCES memory_write_log(id),
+  write_log_id  UUID NOT NULL REFERENCES memory_write_log(id),
   reason        TEXT NOT NULL,
+  attempts      INTEGER NOT NULL DEFAULT 0,
+  last_error    TEXT,
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
-  processed_at  TIMESTAMPTZ
+  processed_at  TIMESTAMPTZ,
+  UNIQUE (write_log_id, entity_id)
 );
-CREATE INDEX IF NOT EXISTS memory_outbox_pending_idx ON memory_outbox (id) WHERE processed_at IS NULL;
+CREATE INDEX IF NOT EXISTS memory_outbox_pending_idx ON memory_outbox (entity_id, id) WHERE processed_at IS NULL;
+
+-- ---------------------------------------------------------------------------
+-- Transaction time (when Amy believed something), alongside the valid time
+-- (valid_from/valid_until = when it was true in the world) from 37.
+--   accepted_at - when the relation became an accepted fact (active), or
+--                 was recorded as accepted history
+--   closed_at   - when Amy stopped treating it as CURRENT (superseded,
+--                 ended, or rejected)
+-- This answers "what did Amy believe was current at time T"
+-- (accepted_at <= T < closed_at). It is NOT a full bitemporal model: past
+-- versions of valid_until/properties aren't kept. Maintained only by the
+-- trigger below - callers can't set or edit them.
+-- ---------------------------------------------------------------------------
+ALTER TABLE memory_relations ADD COLUMN IF NOT EXISTS accepted_at TIMESTAMPTZ;
+ALTER TABLE memory_relations ADD COLUMN IF NOT EXISTS closed_at TIMESTAMPTZ;
+UPDATE memory_relations SET accepted_at = created_at WHERE accepted_at IS NULL AND status IN ('active', 'superseded');
+UPDATE memory_relations SET closed_at = updated_at WHERE closed_at IS NULL AND status IN ('superseded', 'rejected');
+CREATE INDEX IF NOT EXISTS memory_relations_belief_idx ON memory_relations (accepted_at, closed_at);
+
+CREATE OR REPLACE FUNCTION memory_relations_times() RETURNS trigger
+LANGUAGE plpgsql AS $fn$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    NEW.accepted_at := CASE WHEN NEW.status IN ('active', 'superseded') THEN now() END;
+    -- Inserted already-ended history was never believed to be current.
+    NEW.closed_at := CASE WHEN NEW.status IN ('superseded', 'rejected') THEN now() END;
+  ELSE
+    NEW.accepted_at := OLD.accepted_at;
+    NEW.closed_at := OLD.closed_at;
+    IF NEW.status <> OLD.status THEN
+      IF NEW.status = 'active' THEN NEW.accepted_at := now(); END IF;
+      IF NEW.status IN ('superseded', 'rejected') THEN NEW.closed_at := now(); END IF;
+    END IF;
+  END IF;
+  RETURN NEW;
+END;
+$fn$;
+
+DROP TRIGGER IF EXISTS memory_relations_times_trg ON memory_relations;
+CREATE TRIGGER memory_relations_times_trg
+  BEFORE INSERT OR UPDATE ON memory_relations
+  FOR EACH ROW EXECUTE FUNCTION memory_relations_times();
