@@ -22,3 +22,6 @@ homeassistant/config/*.log
 homeassistant/config/*.log.*
 homeassistant/config/*.db
 homeassistant/config/*.db-*
+
+# Memory-retrieval benchmark runs (the locked baseline.json is committed)
+evaluation/memory-retrieval/*/runs/

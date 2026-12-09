@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "corpusVersion": "v1",
+  "embedding": {
+    "model": "nomic-embed-text",
+    "ollamaDigest": "0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f",
+    "dimensions": 768
+  },
+  "retrieval": {
+    "implementation": "memory-engine db.hybridSearchMemory (RRF k=60 over vector, keyword and recency lists; ungrounded excluded; no user filter) + agent-service memory_client.is_relevant_memory gate",
+    "topK": 5,
+    "gate": {
+      "minScore": 0.02,
+      "minKeywordOverlap": 1,
+      "isRelevantMemorySha256": "084fe6a7be1eb332c200f21d1678278acb548cbe2568db63f675ba1b8cbf022d"
+    }
+  },
+  "scoring": {
+    "k": 5,
+    "tokenEstimate": "ceil(characters / 4) per returned turn"
+  },
+  "coverage": {
+    "minPositivePerCategory": 3,
+    "minNegativePerCategory": 3
+  }
+}
