@@ -53,6 +53,14 @@ class Config:
     # this stack's Ollama instance, same choice 96a56acd's own design made.
     growth_judge_model: str
     agent_max_iterations: int
+    # NOTE: not currently passed per-request into agent.py's OllamaModel -
+    # the effective ceiling for chat_model calls today is Ollama's
+    # server-wide OLLAMA_CONTEXT_LENGTH (docker-compose.yml), which this
+    # default is kept in sync with for documentation purposes. Wiring a
+    # genuine per-request override here is a real follow-up (pydantic_ai's
+    # OllamaModel goes through Ollama's OpenAI-compatible endpoint, which
+    # may not accept Ollama's native `options.num_ctx` - unverified), not
+    # attempted as part of the 2026-12-02 context-overflow fix.
     num_ctx: int
     # Timeout (seconds) for the model call on any agent-loop iteration after
     # a tool has already been called this turn - mirrors chat-orchestrator's
@@ -155,7 +163,7 @@ def load_config(env: dict[str, str] | None = None) -> Config:
         classifier_model=env.get("CHAT_CLASSIFIER_MODEL") or "qwen3.5:9b",
         growth_judge_model=env.get("GROWTH_JUDGE_MODEL") or "qwen3.5:9b",
         agent_max_iterations=_int_env(env, "CHAT_AGENT_MAX_ITERATIONS", 10),
-        num_ctx=_int_env(env, "CHAT_NUM_CTX", 16384),
+        num_ctx=_int_env(env, "CHAT_NUM_CTX", 24576),
         post_tool_timeout_seconds=_float_env(env, "CHAT_POST_TOOL_TIMEOUT_SECONDS", 120.0),
         skills_mcp_url=env.get("SKILLS_MCP_URL") or "http://skills-mcp:3001",
         skills_library_path=env.get("SKILLS_LIBRARY_PATH") or "/data/skills",
