@@ -79,6 +79,7 @@ side effect of being unable to find the mapping, submit another
 research request** - if the `opportunityId` mapping is ever missing on
 a restart, that is itself a recovery-protocol failure to surface
 (`unknown`, escalate), not a reason to fall back to resubmission.
+(Exercised directly by acceptance test 4's case 4d, below.)
 
 ## Success criterion
 
@@ -144,55 +145,95 @@ the controller's six responsibilities.
 
 4. **Durable workflow state and recovery, tested at the actual
    durability boundaries, not just "mid-workflow."** A single
-   kill-and-restart after some step reaches `Completed` isn't enough to
-   exercise the lifecycle distinctions this POC exists to validate.
-   Three separate kill points, each with its own pass condition:
+   kill-and-restart after some step reaches `Completed` proves durable
+   workflow *resumption*, not dispatch *recovery* - the dispatch-intent/
+   receipt distinction specifically exists to handle the ambiguous
+   window around the send itself, so the test has to kill the process
+   inside that window, not just after it's safely closed. Four separate
+   kill points, each with its own pass condition:
 
-   - **4a. Kill after the durable dispatch-intent record is persisted,
-     before the runtime's acceptance is received.** Restart. **Pass
-     condition**: recovery finds the step still at dispatch-intent (not
-     `Dispatched`), queries the runtime by invocation ID per the runtime
-     invocation protocol, and either finds the runtime already accepted
-     it (promote to `Dispatched`, never re-send) or confirms it was
-     never received (safe to send, using the same invocation ID - not a
-     new one).
-   - **4b. Kill after the runtime has accepted the invocation but before
-     Amy persists the `Dispatched` acknowledgment.** Restart. **Pass
-     condition**: recovery's status-by-ID query against the runtime
-     (same protocol as 4a) finds the already-accepted invocation and
-     records `Dispatched` after the fact, without dispatching a second,
-     distinct invocation for the same step.
-   - **4c. Kill while the deep-research workflow is waiting on external
-     completion** (after `growth_research_request` succeeds, before
-     `research_task_status` reports done). Restart. **Pass condition**:
-     recovery resumes polling `research_task_status` using the durable
-     external-task-id mapping (refinement 2, below) - it does not
-     resubmit `growth_research_request`, and the workflow's overall
-     status correctly shows `awaiting_reconciliation` immediately on
-     restart, not `blocked` or `failed`.
+   - **4a. Before send** - kill after the durable dispatch-intent record
+     is persisted, but before the invocation is actually sent to the
+     runtime. Restart. **Pass condition**: recovery recognizes this
+     invocation was never sent (confirmed not sent, per the lifecycle's
+     evidence requirements - there is nothing to reconcile against), and
+     it is safe to dispatch using the same invocation ID, not a new one.
+   - **4b. After runtime acceptance, before acknowledgment
+     persistence** - kill after the runtime has received and accepted
+     the invocation, but before Amy persists the `Dispatched`
+     acknowledgment. Restart. **Pass condition**: recovery's
+     status-by-ID query against the runtime (the runtime invocation
+     protocol) finds the already-accepted invocation and records
+     `Dispatched` after the fact - it recovers the original invocation
+     without executing it a second time. This is the single most
+     important case in this test: a controller that only ever crashes
+     cleanly before a send or cleanly after a `Completed` has never
+     actually exercised the ambiguity the dispatch-intent/receipt split
+     was built to resolve.
+   - **4c. After Completed** - kill after a step reaches `Completed`,
+     before the workflow as a whole finishes. Restart. **Pass
+     condition**: recovery resumes the remaining workflow steps without
+     re-dispatching the already-`Completed` step - this is the
+     "resumption" case, useful but not sufficient on its own, which is
+     why 4a/4b exist alongside it.
+   - **4d. During asynchronous research** - kill while the deep-research
+     workflow is waiting on external completion (after
+     `growth_research_request` succeeds, before `research_task_status`
+     reports done). Restart. **Pass condition**: recovery resumes
+     polling `research_task_status` using the durable external-task-id
+     mapping (below) - it does not resubmit `growth_research_request`,
+     and the workflow's overall status correctly shows
+     `awaiting_reconciliation` immediately on restart, not `blocked` or
+     `failed`, with its open gap record intact.
 
-   Each of 4a-4c is a distinct pass condition, not three attempts at the
-   same test - a POC that passes 4a and 4c but silently double-dispatches
-   under 4b has not passed acceptance test 4.
+   Each of 4a-4d is a distinct pass condition, not four attempts at the
+   same test - a POC that passes 4a, 4c, and 4d but silently
+   double-executes under 4b has not passed acceptance test 4.
 
 5. **Evidence flowing from individual steps into overall goal
    verification.** The morning-briefing's overall "goal achieved" result
    depends on all three steps' individual verification outcomes, not
    just their completion. **Pass condition**: if `weather_get` returns a
-   result but it fails the evidence evaluator's freshness check (stale
-   cached data past the task's own temporal requirement), the workflow's
-   overall status reflects a specific unresolved gap tied to that step,
-   not a blanket success.
+   result but it fails the evidence evaluator's freshness check, the
+   workflow's overall status reflects a specific unresolved gap tied to
+   that step, not a blanket success. **Freshness is defined relative to
+   this workflow's own requirement, not an arbitrary global cache
+   threshold** - "current weather for a morning briefing" has a
+   tolerance on the order of tens of minutes; a different workflow using
+   the same `weather_get` capability could legitimately declare a
+   different tolerance. The freshness check reads the requirement this
+   workflow step actually declared, never a single fixed constant
+   shared by every caller of the capability.
 
-6. **Persistent gaps when a downstream service hasn't completed.** The
-   deep-research workflow's actual goal (a usable knowledge document)
-   isn't satisfied by `growth_research_request`'s own `Completed` HTTP
-   response. **Pass condition**: the workflow's overall status is
-   `awaiting_reconciliation` or equivalent (not `completed`) until
-   `research_task_status` reports the underlying pipeline has actually
-   finished, with a persistent gap record tracking "research not yet
-   delivered" across however many status checks that takes, including
-   across a controller restart.
+6. **Persistent gaps when a downstream service hasn't completed, with a
+   terminal condition that verifies the actual deliverable, not just a
+   status label.** The deep-research workflow's real goal is a usable
+   knowledge document - and a research pipeline reporting "finished" is
+   not the same claim as a usable document actually existing. The
+   workflow's resolution condition is explicitly four things, all
+   required:
+
+   - The research pipeline reports terminal completion (`research_task_status`
+     says done).
+   - The expected knowledge artifact exists.
+   - That artifact is retrievable and is actually associated with the
+     original research request (not a coincidentally similar, unrelated
+     document).
+   - The artifact satisfies the workflow's own minimum output
+     requirements (non-empty, on-topic per a basic relevance check - not
+     a deep correctness review, which belongs to the evidence
+     evaluator's five-question support test, not this resolution
+     condition).
+
+   **Pass condition**: if `research_task_status` reports terminal
+   completion but the expected artifact is missing, unretrievable, or
+   not actually linked to the original request, the workflow remains
+   unresolved - its gap record is updated (never duplicated, see
+   persistence requirements below) to reflect "pipeline reports done,
+   deliverable missing," not silently closed just because the status
+   label said finished. This is the direct test of whether Amy verifies
+   the original goal rather than trusting a downstream service's status
+   label at face value.
 
 7. **Reuse and versioning without generated executable code.** The same
    morning-briefing workflow definition runs successfully on two
@@ -235,13 +276,22 @@ trust model's existing design rather than inventing new shapes:
 - **`workflow_definitions`**: workflow ID, version, declarative step
   list (capability/operation references, dependencies), created/updated
   timestamps. Two rows for this POC: morning-briefing and deep-research.
-- **`workflow_executions`**: workflow execution ID, workflow ID +
-  version (pinned at start, per the lifecycle's contract-version
-  dispatch boundary applied at the workflow level), overall status
+- **`workflow_executions`**: a distinct **execution ID**, never the
+  workflow definition ID reused as the invocation/execution identity -
+  the definition identifies *what* can be run; the execution ID
+  identifies *one actual run* of it, which is what every lifecycle and
+  gap record below actually keys against. Also: workflow ID + workflow
+  *definition* version (pinned at start, per the lifecycle's
+  contract-version dispatch boundary applied at the workflow level),
+  overall status
   (`running`/`blocked`/`awaiting_reconciliation`/`awaiting_approval`/
   `failed`/`completed`/`cancelled`), start/end timestamps.
 - **`workflow_steps`**: workflow execution ID, step ID, capability +
-  operation + contract version, current lifecycle state
+  operation + **its own contract version, pinned independently of the
+  workflow definition's version** (a workflow definition bump doesn't
+  retroactively change what version an already-dispatched step was
+  authorized and executed under, any more than it does for a single
+  non-workflow operation), current lifecycle state
   (`required`/`attempted`/dispatch-intent/`dispatched`/`completed`/
   `verified`), verification outcome, which steps (if any) block it, and
   an optional durable `external_task_id` (e.g. `growth_research_request`'s
@@ -250,7 +300,12 @@ trust model's existing design rather than inventing new shapes:
 - **`gap_records`**: used only by the deep-research workflow in this
   POC - `gap_id`, `requirement_id`, `supporting_evidence_refs`,
   `expected_information`, `attempted_actions`, `resolution_condition`,
-  `status`, exactly as specified in the main design document.
+  `status`, exactly as specified in the main design document. **A
+  repeated status check against an already-open gap updates that same
+  record** (appending to `attempted_actions`, refreshing
+  `supporting_evidence_refs`) **rather than creating a new `gap_id`** -
+  the gap's identity is the unresolved requirement, not the individual
+  check that most recently observed it still open.
 
 This POC does not require, and must not add, any interface around
 `evidence_registry.py` - step-level evidence for this POC is read
@@ -298,7 +353,11 @@ what the capability itself returns.
    (reusing most of step 2's controller slice; this step is where the
    gap-record mechanism gets exercised for the first time against a real
    external pipeline).
-5. Crash/recovery test harness (kill and restart the controller process
-   mid-workflow) + acceptance test 4.
+5. Crash/recovery test harness capable of killing the controller process
+   at each of acceptance test 4's four specific boundaries (before send,
+   after runtime acceptance before acknowledgment, after `Completed`,
+   and during asynchronous research) and restarting it + acceptance
+   test 4 in full, including case 4b specifically - not just a single
+   generic "kill mid-workflow" run.
 6. Review all seven acceptance tests together before calling POC 1
    complete and moving toward POC 2's own scoped plan.
