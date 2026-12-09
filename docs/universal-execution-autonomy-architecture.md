@@ -144,50 +144,185 @@ specific ways:
 
 ## A standard capability contract
 
-Every capability (MCP tool, API, skill, generated workflow) exposes
-machine-readable metadata describing itself, instead of the controller
-carrying hardcoded, tool-specific rules:
+The five-real-tool validation above established two principles the
+contract's identity model has to reflect directly, not patch around:
 
-```yaml
-name: display_show
-description: Display a specific application view
+- **A capability is not necessarily equivalent to one registered tool.**
+  (`calendar_event`'s four actions.)
+- **Verification does not necessarily happen at the same layer where
+  execution happens.** (`run_command`'s exit code proves the process ran,
+  not that the user's actual goal was achieved.)
 
-capability:
-  category: interface
-  actions:
-    - read
-    - modify
+So the contract's identity is a hierarchy, not a flat record:
 
-requirements:
-  permissions:
-    - display_access
-
-execution:
-  side_effect: true
-  idempotent: true
-
-verification:
-  method: state_readback
-  expected_result: requested_view_active
-
-limits:
-  timeout_seconds: 15
+```
+Capability
+  └── Operation
+       └── Execution contract
+            ├── Permissions
+            ├── Side effects
+            ├── Idempotency
+            ├── Reversibility
+            ├── Execution constraints
+            └── Verification responsibility
 ```
 
-From this, the controller knows what the capability does, what permissions
-it needs, whether it changes something, whether it's safe to repeat, how
-success can be verified, and what execution limits apply - without the
-controller containing a single line of `display_show`-specific logic.
-When Amy gains a new MCP server with 30 tools tomorrow, the controller
-doesn't change; the 30 tools each carry this contract instead.
+A `Capability` (e.g. `calendar_event`) declares one or more `Operation`s
+(e.g. `list`, `create`, `update`, `delete`). **The controller resolves the
+operation before applying its execution policy** - never the bare
+capability name. A capability with exactly one operation (most tools) is
+just the degenerate case of this hierarchy, not a different shape.
 
-There must be a **generic fallback** for a capability that doesn't provide
-full metadata: Amy can still use it, but the controller treats its success
-as less certain (e.g., no `verification.method` means the controller can
-only trust a plain tool-return success, not confirm an outcome - this is
-exactly the `displayShow`/`display_show` gap found in the metrics-anomaly
-investigation, PR #122: an unverifiable "attempted" call was indistinguishable
-from a confirmed "completed" one).
+### Three verification responsibilities
+
+Every operation declares which of three verification modes applies -
+"how do we know this worked" is answered differently depending on what
+the operation actually is, and the contract must say which answer applies
+rather than assume one:
+
+| Mode | Who establishes success | Example |
+|---|---|---|
+| **Self-verified** | The capability independently confirms its own outcome | `display_show` reads back the active screen state |
+| **Result-verified** | The capability returns evidence; another layer evaluates whether it satisfies the requirement | `knowledge_lookup` returns passages; the controller judges relevance/freshness/coverage |
+| **Deferred** | The primitive cannot establish task-level success at all; the calling capability/workflow must verify the outcome | `run_command`'s exit code 0 proves the process succeeded, not that the requested software change works |
+
+This exists specifically so the architecture never confuses *successful
+execution* with *successful completion of the user's goal* - those are
+different claims, and the contract has to let them be different claims
+instead of collapsing them into one boolean.
+
+### Formal shape (conceptual draft, not finalized)
+
+```yaml
+capability:
+  id: calendar_event
+  version: 1
+
+  operations:
+    list:
+      effects:
+        side_effect: false
+        idempotent: true
+        reversible: not_applicable
+
+      permissions:
+        required: [calendar_read]
+
+      verification:
+        responsibility: result_verified
+        evidence: returned_events
+
+    create:
+      effects:
+        side_effect: true
+        idempotent: conditional   # calling twice makes two events, not one
+        reversible: usually        # can be deleted afterward, but isn't a true undo
+
+      permissions:
+        required: [calendar_write]
+
+      verification:
+        responsibility: result_verified
+        evidence: created_event_id
+
+    delete:
+      effects:
+        side_effect: true
+        idempotent: conditional
+        reversible: no
+
+      permissions:
+        required: [calendar_delete]
+
+      execution:
+        approval: required   # see note below - this must not be a hardcoded action name
+
+      verification:
+        responsibility: result_verified
+        evidence: calendar_state_readback
+```
+
+```yaml
+capability:
+  id: run_command
+  version: 1
+
+  operations:
+    run:
+      effects:
+        side_effect: true
+        idempotent: unknown   # depends entirely on the command string itself
+        reversible: unknown
+
+      permissions:
+        required: [container_exec]
+
+      verification:
+        responsibility: deferred
+        evidence_owner: calling_capability   # exit code alone is not sufficient
+```
+
+**Important qualification on `approval: required`:** this must not be a
+hardcoded per-action-name rule (today's equivalent of "if action ==
+'delete'"). It needs to derive from the operation's declared risk
+(side-effect + irreversibility + permission scope together), so a newly
+discovered capability with an equally destructive, irreversible operation
+gets the same treatment without anyone having to add its specific action
+name to a list anywhere. The contract schema should carry enough
+structured risk information (`side_effect`, `reversible`,
+`permissions.required`) for the controller to *derive* the approval
+requirement, not be told it directly per operation.
+
+### Declared metadata vs. verified trust
+
+A capability's contract is a *declaration*, not a fact the controller has
+independently confirmed. A generated capability must not be able to grant
+itself elevated trust just by writing `verification.responsibility:
+self_verified` into its own contract - that would make trust self-
+assigned, which defeats the point of having a contract at all. The
+controller needs to track, separately from the declaration itself,
+whether that declaration has actually been exercised and checked (e.g., a
+generated capability's first several real invocations are treated as
+`result_verified` regardless of what it claims about itself, until enough
+real outcomes confirm the claim, or a human/existing-trusted-capability
+explicitly promotes it). "Declared" and "verified" are different fields,
+never collapsed into one.
+
+### Six cases the next schema draft needs to demonstrate
+
+1. **One registered tool, multiple operation contracts** -
+   `calendar_event`'s four operations above.
+2. **A tool with no self-verification** - `run_command`'s deferred
+   verification above.
+3. **A workflow combining multiple tools with different permissions** -
+   e.g. the "morning briefing" workflow (calendar `list` +
+   `knowledge_lookup`/`web_search` + `display_show`) needs
+   `calendar_read` and `display_access` together; the workflow's own
+   permission requirement must be the union of its steps' requirements,
+   never silently broader than that union (this is clarification area 4,
+   permission inheritance under composition, made concrete).
+4. **A newly generated capability using the same contract with zero
+   controller changes** - the morning-briefing workflow itself,
+   authored after the fact from existing primitives, must be invocable
+   by the same controller code path as `calendar_event` or `run_command`,
+   with no `if capability.id == "morning_briefing"` anywhere.
+5. **Missing or malformed metadata fails safely** - a capability with no
+   contract, or one missing required fields, must default to the most
+   restrictive interpretation (approval required, no idempotency assumed,
+   verification deferred) - never to the most permissive one. Silence
+   must never be read as a grant.
+6. **Versioning and compatibility** - if `calendar_event` bumps from
+   version 1 to version 2 and `delete`'s `reversible` field changes (or a
+   permission requirement is tightened), an already-planned or in-flight
+   workflow built against version 1's contract must not silently inherit
+   version 2's semantics mid-execution - the controller needs to detect
+   the version mismatch and treat it explicitly (re-validate, or fail
+   safely), not assume contracts are immutable once referenced.
+
+A capability's declared contract and the controller's verified trust in it
+are tracked as separate fields for exactly the reason case 5 exists:
+self-declaration is input to the controller's decision, never the decision
+itself.
 
 ## Capabilities are composable and creatable
 
@@ -352,14 +487,18 @@ capability contract and universal controller, not bespoke research logic:
 
 ## Recommended implementation order
 
-1. **Capability contract schema** - validate further against more tools
-   from more categories than the five checked above; confirm the
-   per-action and deferred-verification fixes found here actually hold up
-   once written down formally, not just diagnosed in prose.
-2. **Execution lifecycle and evidence model** - define
-   attempted → dispatched → completed → verified precisely, including
-   failures, interruptions, and recovery (clarification area 3 above).
-   Keep the Evidence Registry frozen until its interface is agreed with
+1. **Capability contract schema** - now formalized as the
+   Capability/Operation/Execution-contract hierarchy above, with the three
+   verification responsibilities and the six validation cases it needs to
+   demonstrate. Not finalized until all six pass, including against a
+   generated capability, not just the five pre-existing tools checked so
+   far.
+2. **Execution lifecycle and evidence model** - once the schema passes
+   those six cases, define
+   required → attempted → dispatched → completed → verified precisely,
+   including partial execution, interruptions, recovery, and side-effect
+   reconciliation (clarification area 3 above). Keep the Evidence Registry
+   frozen until its interface is agreed with
    whoever resumes that work.
 3. **Permission and trust model** - independent execution,
    approval-required actions, prohibited actions, and how permissions
