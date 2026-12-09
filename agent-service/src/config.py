@@ -27,6 +27,11 @@ class PostgresConfig:
     # step (Phase 6.5) routes 'tool' category proposals here, reusing the
     # existing human-review queue instead of inventing a parallel one.
     skills_database: str
+    # event-bus's own database (postgres/init/04-create-events-db.sql) - also
+    # where POC 1's workflow_* and gap_records tables live
+    # (postgres/init/37-create-workflow-tables.sql), since they're a form of
+    # structured event/audit data in the same sense turn_metrics is.
+    events_database: str
     user: str
     password: str
 
@@ -165,6 +170,7 @@ def load_config(env: dict[str, str] | None = None) -> Config:
             n8n_database=env.get("N8N_DB_NAME") or "n8n",
             growth_database=env.get("GROWTH_DB_NAME") or "growth",
             skills_database=env.get("SKILLS_DB_NAME") or "skills",
+            events_database=env.get("EVENTS_DB_NAME") or "events",
             user=env.get("POSTGRES_USER") or "assistant",
             password=postgres_password,
         ),

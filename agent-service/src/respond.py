@@ -171,6 +171,24 @@ NEEDS_CALCULATION_INTENT = re.compile(
     r"\d+\s*%|\$\s*\d|\btip\b|\bpercent(age)?\b|\bdiscount\b|\d+\s*[-+*/]\s*\d+",
     re.IGNORECASE,
 )
+
+# Real, live-verified gap (2026-12-09, 30-question live-stack battery): the
+# model's own multiTurn judgment skipped the tool-capable call for genuine
+# scheduling/media action requests ("what's on my calendar today", "play
+# some music", "pause the music") - same "don't trust the model to be
+# disciplined when a deterministic constraint can enforce it instead"
+# pattern as every other guard in this file. Narrow by design: only verbs/
+# phrasing that actually require calendar_event or spotify_control, not
+# every passing mention of "calendar" or "music".
+SCHEDULING_ACTION_INTENT = re.compile(
+    r"\bwhat'?s\s+on\s+my\s+calendar\b|\bmy\s+(upcoming\s+)?(calendar\s+)?(events?|appointments?)\b|"
+    r"\b(calendar|schedule)\b.{0,20}\b(today|tomorrow|this\s+week|next\s+week)\b",
+    re.IGNORECASE,
+)
+MEDIA_ACTION_INTENT = re.compile(
+    r"\b(play|pause|resume|skip|stop)\b.{0,20}\b(music|song|track|spotify|playlist)\b",
+    re.IGNORECASE,
+)
 NEEDS_CURRENT_INFO_INTENT = re.compile(
     r"\b(latest|newest|most\s+recent|current)\s+(\w+\s+)?(version|release|price|update|model|edition)\b",
     re.IGNORECASE,
@@ -690,6 +708,14 @@ def _normalize_output(
     # expand_groups_to_tools's unconditional baseline, so forcing
     # multi_turn alone is enough to make it reachable.
     if NEEDS_CALCULATION_INTENT.search(chat_input):
+        multi_turn = True
+
+    if SCHEDULING_ACTION_INTENT.search(chat_input) and "scheduling" not in relevant_groups:
+        relevant_groups.append("scheduling")
+        multi_turn = True
+
+    if MEDIA_ACTION_INTENT.search(chat_input) and "media" not in relevant_groups:
+        relevant_groups.append("media")
         multi_turn = True
 
     explicit_research = bool(EXPLICIT_RESEARCH_REQUEST.search(chat_input))
