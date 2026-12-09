@@ -307,6 +307,11 @@ export async function applyProposal(
       ...allRefs.flatMap((r) => (r.kind === "name" ? [`entity:${keys.get(r.name)}`, ...(tokens.get(r.name) ?? []).map((t) => `tok:${t}`)] : [])),
       ...p.entities.flatMap((e) => e.aliases.flatMap((a) => [`entity:${keys.get(a)}`, ...(tokens.get(a) ?? []).map((t) => `tok:${t}`)])),
       ...(allRefs.some((r) => r.kind === "self") ? [`self:${ctx.userId ?? ""}`] : []),
+      // Every entity referenced by id (directly or as a resolution choice):
+      // the same key a merge holds, so a proposal can't attach a fact to an
+      // entity that is being merged away.
+      ...allRefs.flatMap((r) => (r.kind === "id" ? [`merge:${r.id}`] : [])),
+      ...allRefs.flatMap((r) => (r.kind === "name" && r.resolution && r.resolution.choose !== "new" ? [`merge:${r.resolution.choose}`] : [])),
     ]);
 
     const touched = new Map<string, string>(); // entityId -> outbox reason
