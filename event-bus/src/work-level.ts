@@ -67,3 +67,42 @@ export async function getWorkLevel(config: Config): Promise<WorkLevel> {
     level: codingActive + researchActive > 0 ? "high" : "low",
   };
 }
+
+export interface RunningWork {
+  coding: Array<{ id: number; description: string; latestStatus: string | null; attemptCount: number; startedAt: string }>;
+  research: Array<{ id: number; topic: string; startedAt: string }>;
+  researchQueued: number;
+}
+
+// Detail behind getWorkLevel's counts, for Amy's Display activity/system
+// views (see display/views.ts) - same read-only pools, same "actively in
+// progress" definition per database.
+export async function getRunningWork(config: Config): Promise<RunningWork> {
+  const [coding, research, queued] = await Promise.all([
+    getCodingTasksPool(config).query<{
+      id: number;
+      task_description: string;
+      latest_status: string | null;
+      attempt_count: number;
+      created_at: Date;
+    }>(
+      `SELECT id, task_description, latest_status, attempt_count, created_at
+         FROM coding_tasks WHERE status = 'running' ORDER BY created_at DESC LIMIT 5`,
+    ),
+    getResearchPool(config).query<{ id: number; topic: string; created_at: Date }>(
+      `SELECT id, topic, created_at FROM research_sessions WHERE status = 'running' ORDER BY created_at DESC LIMIT 5`,
+    ),
+    getResearchPool(config).query<{ count: number }>(`SELECT count(*) FROM research_queue WHERE status = 'pending'`),
+  ]);
+  return {
+    coding: coding.rows.map((r) => ({
+      id: r.id,
+      description: r.task_description,
+      latestStatus: r.latest_status,
+      attemptCount: r.attempt_count,
+      startedAt: new Date(r.created_at).toISOString(),
+    })),
+    research: research.rows.map((r) => ({ id: r.id, topic: r.topic, startedAt: new Date(r.created_at).toISOString() })),
+    researchQueued: queued.rows[0].count,
+  };
+}

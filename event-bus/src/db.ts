@@ -689,3 +689,31 @@ export async function markCalendarReminded(config: Config, eventId: string): Pro
 export async function pruneOldCalendarWatcherState(config: Config): Promise<void> {
   await getPool(config).query(`DELETE FROM calendar_watcher_state WHERE start_time < now() - interval '1 day'`);
 }
+
+// Amy's Display (see display/manager.ts) - one singleton row holding the
+// whole display state as JSON, so a restart comes back showing the same
+// thing. Created on demand as well as by postgres/init/36-create-display-state.sql,
+// so an existing volume doesn't need a manual migration step for a table
+// that only ever holds one row of cache-like state.
+export async function ensureDisplayStateTable(config: Config): Promise<void> {
+  await getPool(config).query(
+    `CREATE TABLE IF NOT EXISTS display_state (
+       id          BOOLEAN PRIMARY KEY DEFAULT true CHECK (id = true),
+       state       JSONB NOT NULL,
+       updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+     )`,
+  );
+}
+
+export async function loadDisplayState(config: Config): Promise<unknown | null> {
+  const result = await getPool(config).query<{ state: unknown }>(`SELECT state FROM display_state WHERE id = true`);
+  return result.rows[0]?.state ?? null;
+}
+
+export async function saveDisplayState(config: Config, state: unknown): Promise<void> {
+  await getPool(config).query(
+    `INSERT INTO display_state (id, state, updated_at) VALUES (true, $1::jsonb, now())
+     ON CONFLICT (id) DO UPDATE SET state = EXCLUDED.state, updated_at = now()`,
+    [JSON.stringify(state)],
+  );
+}

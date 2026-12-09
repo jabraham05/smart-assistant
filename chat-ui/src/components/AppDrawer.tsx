@@ -119,6 +119,9 @@ function DrawerContent({ onNavigate }: { onNavigate?: () => void }) {
 
 export function AppDrawer() {
   const [open, setOpen] = useState(false);
+  // The kiosk display (Amy's Display on the Pi) is full-screen, no chrome.
+  const pathname = usePathname();
+  if (pathname === "/display") return null;
 
   return (
     <>

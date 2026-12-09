@@ -1,10 +1,13 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useConnectionStatus } from "@/hooks/useConnectionStatus";
 
 export function ConnectionBanner() {
   const online = useConnectionStatus();
-  if (online) return null;
+  // The kiosk display shows its own connection state.
+  const pathname = usePathname();
+  if (online || pathname === "/display") return null;
 
   return (
     <div className="flex shrink-0 items-center justify-center gap-2 bg-amber-500/90 px-3 py-1.5 text-center text-xs font-medium text-zinc-950">

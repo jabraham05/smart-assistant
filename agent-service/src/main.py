@@ -76,6 +76,8 @@ from .safety_net import (
     is_confabulated_action,
     strip_emoji,
     strip_known_stock_closers,
+    has_unaddressed_pin_request,
+    PIN_REQUEST_RETRY_NUDGE,
     teaching_intent_retry_nudge,
 )
 
@@ -1067,6 +1069,24 @@ async def webhook(request: Request):
                     # was before the retry - which was never re-sent. Must
                     # re-emit it explicitly or the client is left with
                     # nothing for the rest of the turn.
+                    yield emit("item", final_text)
+
+            # Amy's Display: an explicit "keep this up" needs display_pin -
+            # see has_unaddressed_pin_request for the live incident.
+            if has_unaddressed_pin_request(chat_input, bound_tools, state.called_tools):
+                yield emit("trace", trace={"kind": "retry", "attempt": state.attempt + 1, "reason": "unaddressed_pin_request"})
+                _attempt = _Attempt()
+                async for c in _run_turn(
+                    config, session_id, system_prompt, chat_input + PIN_REQUEST_RETRY_NUDGE,
+                    bound_tools, state, emit, message_history,
+                    _attempt,
+                    beats_enabled,
+                ):
+                    yield c
+                if _attempt.text.strip():
+                    final_text = _attempt.text
+                else:
+                    # The retry trace reset the client's text - re-send it.
                     yield emit("item", final_text)
 
             if has_trailing_confirmation_question(final_text, tool_required):

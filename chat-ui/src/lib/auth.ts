@@ -45,3 +45,16 @@ export function isValidSessionToken(token: string | undefined): boolean {
     return false;
   }
 }
+
+// Amy's Display (docs/amy-display.md): the Pi's kiosk browser can't type a
+// password and shouldn't hold a 30-day session that silently expires on a
+// wall screen. It instead carries a long-lived, read-only display token
+// (DISPLAY_ACCESS_TOKEN) - accepted ONLY on the display page and its two
+// read endpoints (see proxy.ts's DISPLAY_PATHS), never anywhere else.
+export const DISPLAY_COOKIE_NAME = "amy_display";
+
+export function isValidDisplayToken(token: string | null | undefined): boolean {
+  const expected = process.env.DISPLAY_ACCESS_TOKEN;
+  if (!expected || !token) return false;
+  return timingSafeEqual(digest(token), digest(expected));
+}
