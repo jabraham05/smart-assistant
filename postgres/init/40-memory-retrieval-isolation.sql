@@ -37,6 +37,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS memory_relations_active_unique_idx
   ON memory_relations (COALESCE(user_id, ''), subject_entity_id, predicate, object_entity_id)
   WHERE status = 'active';
 
--- Sources are looked up by the chat turn that produced them.
+-- Sources are looked up by the chat turn that produced them (a user turn,
+-- a correction, or an assistant turn reporting a tool result).
 CREATE INDEX IF NOT EXISTS memory_relation_sources_message_idx
-  ON memory_relation_sources (message_ref) WHERE source_type IN ('conversation', 'human_correction');
+  ON memory_relation_sources (message_ref) WHERE source_type IN ('conversation', 'human_correction', 'tool_observation');

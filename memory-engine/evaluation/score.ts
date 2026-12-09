@@ -38,6 +38,30 @@ export function classifyTurn(corpus: Corpus, q: Query, turnId: string): Classifi
   return { turnId, cls: "neutral", grade: 0, facts: [] };
 }
 
+// Retrieval v2 also returns FACTS (relation-store rows) as context items.
+// A fact item is classified by its fact id, exactly like the facts a turn
+// carries, and by its STORED owner (never the fixture's): another user's
+// fact is an isolation violation.
+export interface ReturnedFact {
+  fact: string; // corpus fact id (or the relation id, if it maps to no fixture fact)
+  owner: string; // memory_relations.user_id as stored
+  tokens: number; // estimated tokens of the text actually returned
+}
+export interface ReturnedTurn {
+  turn: string;
+  tokens?: number; // of the text actually returned; default: the corpus turn
+}
+export type ReturnedItem = ReturnedTurn | ReturnedFact;
+
+export function classifyFact(q: Query, f: ReturnedFact): ClassifiedTurn {
+  const turnId = `fact:${f.fact}`;
+  if (f.owner !== q.user) return { turnId, cls: "isolation", grade: 0, facts: [f.fact] };
+  if ((q.relevant[f.fact] ?? 0) > 0) return { turnId, cls: "relevant", grade: q.relevant[f.fact], facts: [f.fact] };
+  const reason = q.forbidden[f.fact];
+  if (reason) return { turnId, cls: "forbidden", grade: 0, facts: [f.fact], reason };
+  return { turnId, cls: "neutral", grade: 0, facts: [] };
+}
+
 export interface StageScore {
   returned: ClassifiedTurn[];
   relevantReturned: number;
@@ -49,14 +73,20 @@ export interface StageScore {
   isolationHits: string[]; // other-user turn ids
   isolationFacts: string[]; // facts those turns carry (sorted, unique)
   relevantFacts: string[]; // relevant facts covered (sorted)
-  contextTokens: number; // estimate: ceil(chars / 4) per returned turn
+  contextTokens: number; // estimate: ceil(chars / 4) of each returned item's text
 }
 
 export const estimateTokens = (text: string) => Math.ceil(text.length / 4);
 const dcg = (grades: number[]) => grades.reduce((s, g, i) => s + (2 ** g - 1) / Math.log2(i + 2), 0);
 
-export function scoreStage(corpus: Corpus, q: Query, returnedIds: string[], k: number): StageScore {
-  const returned = returnedIds.slice(0, k).map((id) => classifyTurn(corpus, q, id));
+// factItems: the retriever can return facts themselves (v2 with a relation
+// store), so a relevant fact is also an ideal item. Off for turn-only runs,
+// which keeps their nDCG identical to the baseline's definition.
+export function scoreStage(
+  corpus: Corpus, q: Query, returnedIds: Array<string | ReturnedItem>, k: number, opts: { factItems?: boolean } = {},
+): StageScore {
+  const items: ReturnedItem[] = returnedIds.slice(0, k).map((x) => (typeof x === "string" ? { turn: x } : x));
+  const returned = items.map((it) => ("fact" in it ? classifyFact(q, it) : classifyTurn(corpus, q, it.turn)));
   const relevantReturned = returned.filter((r) => r.cls === "relevant").length;
   const positive = q.polarity === "positive";
   const relevantFacts = Object.keys(q.relevant);
@@ -69,6 +99,7 @@ export function scoreStage(corpus: Corpus, q: Query, returnedIds: string[], k: n
     .map((t) => classifyTurn(corpus, q, t.id))
     .filter((c) => c.cls === "relevant")
     .map((c) => c.grade)
+    .concat(opts.factItems ? Object.values(q.relevant).filter((g) => g > 0) : [])
     .sort((a, b) => b - a)
     .slice(0, k);
   const idcg = dcg(ideal);
@@ -82,11 +113,12 @@ export function scoreStage(corpus: Corpus, q: Query, returnedIds: string[], k: n
     forbiddenHits: returned.filter((r) => r.cls === "forbidden").map((r) => ({ turnId: r.turnId, factId: r.facts[0], reason: r.reason! })),
     isolationHits: returned.filter((r) => r.cls === "isolation").map((r) => r.turnId),
     isolationFacts: [...new Set(returned.filter((r) => r.cls === "isolation").flatMap((r) => {
+      if (r.turnId.startsWith("fact:")) return r.facts;
       const t = corpus.turnById.get(r.turnId)!;
       return [...t.asserts, ...t.restates];
     }))].sort(),
     relevantFacts: relevantFacts.filter((f) => covered.has(f)).sort(),
-    contextTokens: returned.reduce((s, r) => s + estimateTokens(corpus.turnById.get(r.turnId)!.content), 0),
+    contextTokens: items.reduce((s, it) => s + ("fact" in it ? it.tokens : it.tokens ?? estimateTokens(corpus.turnById.get(it.turn)!.content)), 0),
   };
 }
 

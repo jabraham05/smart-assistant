@@ -12,6 +12,11 @@
 //
 // Flags: --out <path>      where to write the run (default: runs/<timestamp>.json, gitignored)
 //        --write-baseline  write baseline.json instead; requires a clean checkout
+//        --mode legacy|v2  retrieval under test (default legacy = hybridSearchMemory)
+//        --oracle-time     v2: pass each query's asOf/knownAt from the corpus as an
+//                          oracle temporal parse (reported separately: production
+//                          does not parse time from the question yet)
+//        --no-facts        leave the relation store empty (what live has today)
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -23,12 +28,15 @@ import { hybridSearchMemory, messageById } from "../src/db.js";
 import { loadCorpus, repoRoot, validateCorpus } from "./corpus.js";
 import { loadEmbeddings } from "./embeddings.js";
 import { loadFacts } from "./facts-loader.js";
+import { coverage, memoryCandidates, queryTerms } from "../src/retrieval/candidates.js";
+import { relationsCitingTurns, relationsMatching, visibleIn, type View } from "../src/retrieval/evidence.js";
+import { DEFAULT_POLICY, retrieveMemory, retrievalMode } from "../src/retrieval/retrieve.js";
 import { gateDrift, isRelevantMemory, readProductionGate } from "./gate.js";
 import { RESULT_FORMAT } from "./check.js";
 import { readDenylist } from "./pii.js";
 import { formatSummary } from "./report.js";
 import { SAFETY_EXIT_CODE, SafetyError, assertReaderCannotWrite, assertSafeTarget, assertThrowawayDatabase } from "./safety.js";
-import { classifyTurn, percentile, scoreStage, summarize, type QueryScore } from "./score.js";
+import { classifyFact, classifyTurn, percentile, scoreStage, summarize, type QueryScore, type ReturnedFact, type ReturnedItem } from "./score.js";
 
 const args = process.argv.slice(2);
 const flag = (name: string) => args.includes(name);
@@ -60,6 +68,11 @@ async function main() {
 
   const dirty = git("status", "--porcelain", "--", ...TRACKED_PATHS).split("\n").filter((l) => l && !RESULT_FILES.test(l));
   const writeBaseline = flag("--write-baseline");
+  const mode = retrievalMode(opt("--mode") ?? "legacy");
+  const oracleTime = flag("--oracle-time");
+  const noFacts = flag("--no-facts");
+  if ((oracleTime || noFacts) && mode !== "v2") throw new Error("--oracle-time and --no-facts apply to --mode v2");
+  if (writeBaseline && (mode !== "legacy")) throw new Error("--write-baseline records the legacy retrieval; v2 is compared against it");
   if (writeBaseline && dirty.length) {
     throw new Error(`--write-baseline needs a clean checkout so the baseline names an exact commit; uncommitted:\n  ${dirty.join("\n  ")}`);
   }
@@ -115,7 +128,9 @@ async function main() {
   const loadStartedAt = new Date(Math.min(Date.now(), dbNow.getTime()) - 10 * 60_000);
   const latestFixture = Math.max(...corpus.facts.map((f) => Date.parse(f.recordedAt)), ...corpus.turns.map((t) => Date.parse(t.createdAt)));
   if (latestFixture >= loadStartedAt.getTime()) throw new Error("a fixture date is not in the past; the timestamp replay can't tell it from a load stamp");
-  const factLoad = await loadFacts(corpus, researchAdmin, (id) => messageById(admin, id), rowOfTurn, loadStartedAt);
+  const factLoad = noFacts
+    ? { relationOfFact: new Map<string, string>(), factOfRelation: new Map<string, string>(), skipped: [], mismatches: [], adjustments: [], proposals: 0 }
+    : await loadFacts(corpus, researchAdmin, (id) => messageById(admin, id), rowOfTurn, loadStartedAt);
   await researchAdmin.query("ANALYZE memory_relations");
   await researchAdmin.query("ANALYZE memory_relation_sources");
   await researchAdmin.end();
@@ -145,8 +160,61 @@ async function main() {
 
   const { topK } = corpus.manifest.retrieval;
   const { k } = corpus.manifest.scoring;
-  const search = (id: string, text: string, userId: string) => hybridSearchMemory(config, emb.query.get(id)!, text, { topK, userId });
-  await search(corpus.queries[0].id, corpus.queries[0].text, corpus.queries[0].user); // warm-up (connection, plan cache)
+  const turnId = (rowId: number) => {
+    const t = turnOfRow.get(rowId);
+    if (!t) throw new Error(`search returned row ${rowId}, which is not a fixture`);
+    return t;
+  };
+
+  // One retrieval for a query, in the mode under test: the items scored
+  // before (raw) and after (gated) agent-service's gate, a stable ordering
+  // key (to detect unstable results) and per-item detail for the run file.
+  interface Retrieved { key: string; raw: ReturnedItem[]; gated: ReturnedItem[]; results: unknown[] }
+  const memReader = new pg.Pool({ host: target.host, port: target.port, database: "memory", user: target.readerUser, password: target.readerPassword, max: 1 });
+  const resReader = new pg.Pool({ host: target.host, port: target.port, database: "research", user: target.readerUser, password: target.readerPassword, max: 1 });
+  await assertReaderCannotWrite(resReader, "research");
+  const viewFor = (q: (typeof corpus.queries)[number]): View =>
+    oracleTime && q.asOf ? { kind: "asOf", at: q.asOf } : oracleTime && q.knownAt ? { kind: "knownAt", at: q.knownAt } : { kind: "current" };
+  const retrieve = async (q: (typeof corpus.queries)[number]): Promise<Retrieved> => {
+    if (mode === "v2") {
+      const r = await retrieveMemory(memReader, resReader, emb.query.get(q.id)!, q.text, { userId: q.user, view: viewFor(q), policy: { maxItems: topK } });
+      const toReturned = (list: typeof r.items): ReturnedItem[] => list.map((it) => it.kind === "turn"
+        ? { turn: turnId(it.id), tokens: it.tokens }
+        : { fact: factLoad.factOfRelation.get(it.provenance.factId) ?? it.provenance.factId, owner: it.provenance.userId, tokens: it.tokens });
+      const items = toReturned(r.items);
+      return {
+        key: r.items.map((it) => (it.kind === "turn" ? `t${it.id}` : `f${it.provenance.factId}`)).join(","),
+        raw: toReturned(r.ranked), // ranked eligible candidates, before the engine's relevance decision
+        gated: items, // v2: memory-engine decided relevance; agent-service passes engine-decided items through
+        results: r.items.map((it, i) => {
+          const c = "fact" in items[i] ? classifyFact(q, items[i] as ReturnedFact) : classifyTurn(corpus, q, (items[i] as { turn: string }).turn);
+          return {
+            kind: it.kind, via: it.via, id: c.turnId, class: c.cls, coverage: Math.round(it.coverage * 1e4) / 1e4,
+            ...(it.kind === "turn" ? { similarity: Math.round(it.similarity * 1e4) / 1e4 } : { text: it.text, status: it.provenance.status, sources: it.provenance.sources.length }),
+            tokens: it.tokens, ...(c.grade ? { grade: c.grade } : {}), ...(c.reason ? { reason: c.reason } : {}),
+          };
+        }),
+      };
+    }
+    const rows = await hybridSearchMemory(config, emb.query.get(q.id)!, q.text, { topK, userId: q.user });
+    const passes = (r: (typeof rows)[number]) => isRelevantMemory(
+      { rrf_score: Number(r.rrf_score), keyword_overlap_count: r.keyword_overlap_count, query_lexeme_count: r.query_lexeme_count },
+      gate.minScore, gate.minKeywordOverlap);
+    return {
+      key: rows.map((r) => r.id).join(","),
+      raw: rows.map((r) => ({ turn: turnId(r.id) })),
+      gated: rows.filter(passes).map((r) => ({ turn: turnId(r.id) })),
+      results: rows.map((r) => {
+        const c = classifyTurn(corpus, q, turnId(r.id));
+        return {
+          turn: c.turnId, score: Math.round(Number(r.rrf_score) * 1e6) / 1e6, keywordOverlap: r.keyword_overlap_count,
+          queryLexemes: r.query_lexeme_count, passesGate: passes(r), class: c.cls,
+          ...(c.grade ? { grade: c.grade } : {}), ...(c.reason ? { reason: c.reason } : {}),
+        };
+      }),
+    };
+  };
+  await retrieve(corpus.queries[0]); // warm-up (connection, plan cache)
 
   const scores: QueryScore[] = [];
   const details = [];
@@ -156,26 +224,16 @@ async function main() {
   for (const q of corpus.queries) {
     dbQueries = 0;
     const t0 = performance.now();
-    const rows = await search(q.id, q.text, q.user);
+    const got = await retrieve(q);
     const latencyMs = performance.now() - t0;
     const count = dbQueries;
-    const again = await search(q.id, q.text, q.user);
-    const stable = rows.map((r) => r.id).join(",") === again.map((r) => r.id).join(",");
+    const again = await retrieve(q);
+    const stable = got.key === again.key;
     if (!stable) unstable.push(q.id);
-    const turnId = (rowId: number) => {
-      const t = turnOfRow.get(rowId);
-      if (!t) throw new Error(`search returned row ${rowId}, which is not a fixture`);
-      return t;
-    };
-    const passes = (r: (typeof rows)[number]) => isRelevantMemory(
-      { rrf_score: Number(r.rrf_score), keyword_overlap_count: r.keyword_overlap_count, query_lexeme_count: r.query_lexeme_count },
-      gate.minScore, gate.minKeywordOverlap);
-    const rawIds = rows.map((r) => turnId(r.id));
-    const gatedIds = rows.filter(passes).map((r) => turnId(r.id));
     const score: QueryScore = {
       id: q.id, category: q.category, polarity: q.polarity, user: q.user,
-      raw: scoreStage(corpus, q, rawIds, k),
-      gated: scoreStage(corpus, q, gatedIds, k),
+      raw: scoreStage(corpus, q, got.raw, k, { factItems: mode === "v2" && !noFacts }),
+      gated: scoreStage(corpus, q, got.gated, k, { factItems: mode === "v2" && !noFacts }),
     };
     scores.push(score);
     latencies.push(latencyMs);
@@ -187,20 +245,55 @@ async function main() {
     });
     details.push({
       id: q.id, category: q.category, polarity: q.polarity, user: q.user, stable,
+      ...(oracleTime && (q.asOf || q.knownAt) ? { view: viewFor(q) } : {}),
       latencyMs: Math.round(latencyMs * 100) / 100, dbQueries: count,
-      results: rows.map((r) => {
-        const c = classifyTurn(corpus, q, turnId(r.id));
-        return {
-          turn: c.turnId, score: Math.round(Number(r.rrf_score) * 1e6) / 1e6, keywordOverlap: r.keyword_overlap_count,
-          queryLexemes: r.query_lexeme_count, passesGate: passes(r), class: c.cls,
-          ...(c.grade ? { grade: c.grade } : {}), ...(c.reason ? { reason: c.reason } : {}),
-        };
-      }),
+      results: got.results,
       raw: stage(score.raw),
       gated: stage(score.gated),
     });
   }
   pg.Pool.prototype.query = origQuery;
+  await memReader.end();
+  await resReader.end();
+
+  // Analysis only (--dump-candidates <file>): every v2 candidate's signals
+  // and label, for setting the relevance rule from data. Not a scored run.
+  const dumpPath = opt("--dump-candidates");
+  if (dumpPath) {
+    const memReader = new pg.Pool({ host: target.host, port: target.port, database: "memory", user: target.readerUser, password: target.readerPassword, max: 1 });
+    const resReader = new pg.Pool({ host: target.host, port: target.port, database: "research", user: target.readerUser, password: target.readerPassword, max: 1 });
+    const lines: string[] = [];
+    for (const q of corpus.queries) {
+      const view = q.asOf ? { kind: "asOf" as const, at: q.asOf } : q.knownAt ? { kind: "knownAt" as const, at: q.knownAt } : { kind: "current" as const };
+      const cands = await memoryCandidates(memReader, emb.query.get(q.id)!, q.text, { userId: q.user, limit: 40, knownAt: q.knownAt ?? null });
+      const rel = await relationsCitingTurns(resReader, q.user, cands.map((c) => c.id));
+      for (const c of cands) {
+        const cl = classifyTurn(corpus, q, turnOfRow.get(c.id)!);
+        const rels = rel.get(c.id) ?? [];
+        lines.push(JSON.stringify({
+          q: q.id, cat: q.category, pol: q.polarity, view: view.kind, turn: cl.turnId, cls: cl.cls, reason: cl.reason ?? null, grade: cl.grade ?? 0,
+          role: c.role, sim: Math.round(c.similarity * 1e4) / 1e4, cov: Math.round(c.coverage * 1e4) / 1e4, matched: c.matched, qlex: c.query_lexemes,
+          rels: rels.map((r) => ({ fact: factLoad.factOfRelation.get(r.id) ?? r.id, status: r.status, visible: visibleIn(r, view) })),
+        }));
+      }
+      const terms = await queryTerms(memReader, q.text, q.user);
+      for (const m of await relationsMatching(resReader, q.user, Object.keys(terms.weights))) {
+        const fid = factLoad.factOfRelation.get(m.fact.id) ?? m.fact.id;
+        const cls = fid in q.relevant ? "relevant" : fid in q.forbidden ? "forbidden" : "neutral";
+        lines.push(JSON.stringify({
+          kind: "fact", q: q.id, cat: q.category, pol: q.polarity, view: view.kind, fact: fid, cls,
+          reason: q.forbidden[fid] ?? null, grade: q.relevant[fid] ?? 0, cov: Math.round(coverage(terms, m.matched) * 1e4) / 1e4,
+          matched: m.matched, status: m.fact.status, visible: visibleIn(m.fact, view),
+          text: `${m.fact.subject} ${m.fact.predicate} ${m.fact.object} ${JSON.stringify(m.fact.properties)}`,
+          subjectId: m.fact.subjectId, objectId: m.fact.objectId, subjectIsSelf: m.fact.subjectIsSelf, objectIsSelf: m.fact.objectIsSelf,
+        }));
+      }
+    }
+    await memReader.end();
+    await resReader.end();
+    writeFileSync(dumpPath, lines.join("\n") + "\n");
+    console.log(`wrote ${lines.length} candidates to ${dumpPath}`);
+  }
 
   // 5. Write the run.
   const run = {
@@ -217,7 +310,9 @@ async function main() {
       pgvector: versions.rows[0].vector,
       embedding: corpus.manifest.embedding,
       retrieval: {
-        implementation: corpus.manifest.retrieval.implementation,
+        mode,
+        ...(mode === "v2" ? { oracleTime, relationStore: noFacts ? "empty" : "loaded", policy: DEFAULT_POLICY } : {}),
+        implementation: mode === "v2" ? "memory-engine src/retrieval/retrieve.ts retrieveMemory" : corpus.manifest.retrieval.implementation,
         topK,
         candidateLimit: Math.max(topK * 4, 20),
         rrfK: 60,
