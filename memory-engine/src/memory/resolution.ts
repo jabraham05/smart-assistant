@@ -25,7 +25,7 @@
 //                   "Zeta City"/"Delta City", "Apollo 11"/"Apollo 13")
 // Single-character tokens are dropped EXCEPT digits ("Car 1" != "Car 2").
 // Known misses (documented, deliberate): nicknames ("Mike"/"Michael"),
-// short-name typos ("Jon"/"John"), transliterations.
+// short-name typos ("Ana"/"Anna"), transliterations.
 
 import { randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
