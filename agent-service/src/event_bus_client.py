@@ -86,3 +86,34 @@ async def publish_behavior_feedback(
             )
     except Exception:
         logger.exception("publish_behavior_feedback failed")
+
+
+async def publish_turn_metrics(config: Config, session_id: str, user_id: str, metrics: dict) -> None:
+    """Stage 1 observability (2026-12-09, session amy-main): per-turn
+    execution metrics from the "excessive retries" investigation -
+    total_agent_iterations, total_tool_calls, tool_calls_by_name,
+    safety_net_retries_by_reason, total_run_turn_invocations,
+    duplicate_tool_argument_count, and timing - see main.py's stream()
+    for where these are computed. Deliberately does NOT skip test users
+    the way publish_behavior_feedback above does: behavior-feedback skips
+    test traffic to keep growth/learning signal clean, but this is a
+    performance/retry-cost measurement, and the test batteries run this
+    session ARE exactly the traffic this was built to measure. Same
+    fire-and-forget, swallow-and-log pattern as every other function in
+    this file - a slow/unreachable event-bus must never affect the actual
+    chat turn, and this is pure observability, not something any safety
+    net reads back."""
+    try:
+        async with httpx.AsyncClient() as client:
+            await client.post(
+                f"{config.event_bus_url}/events",
+                json={
+                    "source": "agent_service",
+                    "type": "turn_metrics",
+                    "payload": {**metrics, "userId": user_id},
+                    "originSessionId": session_id,
+                },
+                timeout=10,
+            )
+    except Exception:
+        logger.exception("publish_turn_metrics failed")

@@ -18,6 +18,7 @@ import asyncio
 import json
 import logging
 import time
+from collections import Counter
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 
@@ -139,10 +140,36 @@ class _TurnState:
     # this turn - lets has_fabricated_id_reference check what a status/
     # lookup tool actually returned against what the reply claims it did.
     tool_results: list[str] = field(default_factory=list)
+    # Stage 1 observability (2026-12-09): (tool_name, sorted-args-json) per
+    # call, across every attempt of this turn - distinct from called_tools
+    # above (names only) because duplicate_tool_argument_count needs to
+    # tell "called knowledge_lookup twice with different queries" (fine,
+    # the model genuinely refining its search) apart from "called it twice
+    # with the exact same query" (wasted work - the investigation flagged
+    # this as a plausible but unconfirmed risk, this is what would confirm
+    # it going forward).
+    called_tool_args: list[tuple[str, str]] = field(default_factory=list)
+    # Summed across every _run_turn call this turn (PydanticAI's own
+    # per-run usage, not Amy's safety-net retries) - total_agent_iterations
+    # and agent_execution_duration_ms in the metrics record below.
+    total_requests: int = 0
+    agent_execution_duration_s: float = 0.0
 
 
-def _emit(item_index: list[int]):
+def _emit(item_index: list[int], retry_reasons: list[str] | None = None):
+    # Stage 1 observability (2026-12-09, session amy-main, investigation
+    # of the "excessive retries" finding): every one of the ~15 safety-net
+    # retry sites in stream() below already builds its own
+    # trace={"kind": "retry", "reason": ...} dict and yields it through
+    # this single emitter - intercepting it HERE, in the one shared
+    # construction point, captures safety_net_retries_by_reason without
+    # touching any of those call sites individually. retry_reasons is the
+    # caller's own list (stream() passes one in); None here only so
+    # existing callers/tests that don't care about metrics keep working
+    # unchanged.
     def emitter(event_type: str, content: str | None = None, trace: dict | None = None) -> str:
+        if retry_reasons is not None and trace and trace.get("kind") == "retry" and trace.get("reason"):
+            retry_reasons.append(trace["reason"])
         event = {
             "type": event_type,
             **({"content": content} if content is not None else {}),
@@ -248,6 +275,9 @@ async def _run_turn(
                         open_tool_calls[event.part.tool_call_id] = (tool_name, iteration)
                         state.called_tools.append(tool_name)
                         tool_args = event.part.args_as_dict() if hasattr(event.part, "args_as_dict") else {}
+                        state.called_tool_args.append(
+                            (tool_name, json.dumps(tool_args, sort_keys=True, default=str))
+                        )
                         logger.info(
                             "tool call session=%s attempt=%d iteration=%d name=%s args=%s",
                             session_id, state.attempt, iteration, tool_name,
@@ -315,11 +345,18 @@ async def _run_turn(
                             )
                         )
         usage = stream.usage
+        attempt_duration_s = time.monotonic() - _turn_started
+        # Stage 1 observability (2026-12-09): accumulated on state (the one
+        # object shared across every _run_turn call this turn), not out -
+        # out is a fresh _Attempt() per call and gets discarded by the
+        # caller's own retry logic, same as its .text field.
+        state.total_requests += getattr(usage, "requests", 0) or 0
+        state.agent_execution_duration_s += attempt_duration_s
         logger.info(
             "turn attempt complete session=%s attempt=%d duration=%.2fs tools=%d tokens_in=%s tokens_out=%s requests=%s",
             session_id,
             state.attempt,
-            time.monotonic() - _turn_started,
+            attempt_duration_s,
             iteration,
             getattr(usage, "input_tokens", "?"),
             getattr(usage, "output_tokens", "?"),
@@ -346,7 +383,8 @@ async def webhook(request: Request):
 
     async def stream():
         item_index = [0]
-        emit = _emit(item_index)
+        retry_reasons: list[str] = []  # Stage 1 observability - see _emit's own comment.
+        emit = _emit(item_index, retry_reasons)
 
         _turn_t0 = time.monotonic()
         try:
@@ -1097,8 +1135,56 @@ async def webhook(request: Request):
                 yield emit("block", json.dumps(response_blocks.build_report_block(final_text)))
 
             yield emit("end")
+            total_turn_duration_s = time.monotonic() - _turn_t0
             logger.info("turn reply session=%s duration=%.2fs reply_chars=%d reply=%r", session_id,
-                        time.monotonic() - _turn_t0, len(final_text), _preview(final_text))
+                        total_turn_duration_s, len(final_text), _preview(final_text))
+
+            # Stage 1 observability (2026-12-09, session amy-main) - the
+            # metrics the "excessive retries" investigation needs a
+            # baseline for, before any budget/limit is considered:
+            # total_agent_iterations/agent_execution_duration_ms come from
+            # PydanticAI's own per-run usage (accumulated onto state inside
+            # _run_turn, since a fresh _Attempt() per call gets discarded
+            # by this function's own retry logic the same way .text does);
+            # safety_net_retries_by_reason comes from _emit's interception
+            # of every retry trace this turn already yields regardless;
+            # duplicate_tool_argument_count flags the specific risk raised
+            # in that investigation - the SAME tool called with the
+            # byte-identical args more than once this turn, which can only
+            # mean wasted work, never a deliberate retry of a varied query.
+            # retry_overhead_ms is deliberately an estimate (total minus
+            # agent execution), not a separately-measured quantity - this
+            # pass doesn't instrument time spent inside the ~15 individual
+            # safety-net check functions themselves (that's comparatively
+            # cheap, deterministic regex/string work, not the latency
+            # driver the investigation found).
+            #
+            # Deliberately NOT measuring "did this retry improve the
+            # response" here - doing that reliably would need a
+            # before/after text comparison at each of the ~15 retry call
+            # sites individually (this file's own single-point _emit
+            # interception can't see "the text that would have shipped
+            # without this retry"), which is real per-site instrumentation
+            # work, not a one-place addition - flagging as a known gap in
+            # this pass rather than building something that looks like an
+            # answer but measures replace-vs-no-change, not improve-vs-not.
+            arg_counts = Counter(state.called_tool_args)
+            duplicate_tool_argument_count = sum(count - 1 for count in arg_counts.values() if count > 1)
+            agent_execution_duration_ms = state.agent_execution_duration_s * 1000
+            total_turn_duration_ms = total_turn_duration_s * 1000
+            turn_metrics = {
+                "totalAgentIterations": state.total_requests,
+                "totalToolCalls": len(state.called_tools),
+                "toolCallsByName": dict(Counter(state.called_tools)),
+                "safetyNetRetriesByReason": dict(Counter(retry_reasons)),
+                "totalRunTurnInvocations": state.attempt,
+                "duplicateToolArgumentCount": duplicate_tool_argument_count,
+                "agentExecutionDurationMs": round(agent_execution_duration_ms, 1),
+                "retryOverheadMs": round(max(total_turn_duration_ms - agent_execution_duration_ms, 0), 1),
+                "totalTurnDurationMs": round(total_turn_duration_ms, 1),
+            }
+            logger.info("turn metrics session=%s %s", session_id, turn_metrics)
+            asyncio.create_task(event_bus_client.publish_turn_metrics(config, session_id, user_id, turn_metrics))
 
             _t = time.monotonic()
             memory_domain = ",".join(turn_output.relevant_groups) or None
