@@ -1438,6 +1438,123 @@ hadn't actually entered through the capability system correctly.
     recommends it; confidence in the proposal is not an input to
     permission or contract validation anywhere in this design.
 
+## The six specifications, validated against three more real tools
+
+The five tools validated earlier (knowledge lookup, web search, calendar,
+display, code execution) didn't exercise every category the six
+pre-implementation specifications need to handle. Three more real tools
+from the live codebase, chosen specifically to stress categories the
+first five didn't: a sensitive/irreversible-shaped local operation
+(`memory_forget`), an operation whose dispatch and actual completion are
+genuinely decoupled across services (`growth_research_request`), and a
+single capability whose actions span a wide risk range
+(`spotify_control`).
+
+### `memory_forget` - sensitive data, functionally irreversible
+
+`memory_forget` marks Amy's own past stored claims so they're never
+retrieved as fact again - one operation, no sub-actions.
+
+- **Risk-to-tier matrix**: `side_effect: limited` (marks records, doesn't
+  erase them), `reversibility: unknown` from the capability's own surface
+  - no tool exposes an "unmark" - which the matrix's conservative rule
+    evaluates as the *more* restrictive value, not as "probably fine."
+  `permission_category: write`, `data_sensitivity: personal`. Significant
+  enough on sensitivity plus the reversibility-unknown rule to resolve to
+  **Approval-required**, even though a casual read of "just marks a flag"
+  might suggest Independent. This is exactly the kind of case the matrix
+  exists to catch deterministically rather than leaving to a model's
+  surface-level read of "how risky does this sound."
+- **Trust identity**: one capability, one operation - there's no second
+  operation to wrongly inherit trust from here, which is itself a useful
+  negative case: the composite identity collapses to
+  `memory_forget + default_op + v1 + runtime_env` and nothing about
+  accumulated trust on this operation says anything about any other
+  tool, by construction.
+- **Runtime invocation protocol**: even a local database mutation needs
+  dispatch-level deduplication - if Amy's process crashes after the
+  database write commits but before the controller records the
+  acknowledgment, a resend-on-restart must not mark the same (or a newly
+  matched) record a second time under a fresh invocation ID. The
+  protocol's "durably record accepted invocation IDs before/atomically
+  with execution" requirement applies the same way to an in-process
+  database call as to an external HTTP dispatch - "runtime" in this
+  architecture means whatever actually performs the side effect, not
+  specifically a remote service.
+
+### `growth_research_request` - dispatch and completion are different services
+
+This tool's entire job is to hand a topic to a separate Growth/Research
+pipeline and return immediately - the HTTP response confirming
+acceptance is not the research being done.
+
+- **Lifecycle mapping**: the tool call itself reaches `Completed` as soon
+  as the submission is acknowledged (`accepted: true`, an `opportunityId`
+  returned) - this is a `Completed` that very obviously isn't `Verified`,
+  since the actual outcome (a knowledge document existing, and being
+  correct) happens later, outside this invocation entirely. The
+  real research work is a *separate*, asynchronously-tracked requirement
+  (checkable later via `research_task_status`), not a continuation of
+  this invocation's own lifecycle state.
+- **Runtime invocation protocol**: the POST to `/growth/research-requests`
+  needs the same dispatch-deduplication guarantee as any other invocation
+  - a lost HTTP response on Amy's side must not cause a second, duplicate
+  research request for the same topic. `opportunityId` is the natural
+  dedup handle once accepted; before acceptance, the invocation ID itself
+  is what a retry reconciles against.
+- **Persistent gap model**: this is close to the canonical case the gap
+  record was designed for. "The user wants in-depth research on X,
+  saved" is a `gap_id` that stays open across an entire asynchronous
+  pipeline running outside Amy's own process; `attempted_actions` records
+  the one `growth_research_request` submission, and the gap's `status`
+  stays `open` (not `resolved`) until the knowledge document actually
+  exists and has been checked against `resolution_condition` - a
+  `Completed` HTTP response does not, by itself, resolve the gap.
+- **Evidence evaluator**: once the knowledge document exists, assessing
+  whether it actually satisfies the original topic goes through the same
+  five-question support test (exists / relevant / supports the specific
+  claim / fresh / contradictions resolved) as any other evidence - a
+  research pipeline producing *a* document is check 1, not checks 2-5.
+
+### `spotify_control` - one capability, a wide risk range across actions
+
+Eight actions (`play`/`pause`/`next`/`previous`/`current`/`search`/
+`queue`/`volume`) under one tool, with genuinely different risk profiles
+- the same per-operation granularity `calendar_event` demonstrated
+earlier, now shown on a tool whose actions are all *comparatively*
+low-stakes, to check the matrix doesn't over-escalate trivial cases just
+because a device is nominally shared:
+
+- `current`/`search`: `side_effect: none`, read-only → **Independent**.
+- `play`/`pause`/`next`/`previous`/`queue`: `side_effect: limited`,
+  `reversibility: reversible` (play again, pause again, skip back),
+  `scope: shared-with-others` if the output device is a shared speaker -
+  but no dimension here reaches the matrix's "most severe value" row,
+  and nothing is `unknown` → **Independent**. Shared scope alone, without
+  an accompanying severity/sensitivity/irreversibility dimension, does
+  not by itself force Approval-required - exactly the negative case
+  needed to confirm the matrix isn't quietly treating "affects more than
+  one person" as sufficient on its own to escalate a reversible, trivial
+  action.
+- `volume`: same reasoning as above - a numeric, fully reversible change
+  → **Independent**, requiring the explicit `volumePercent` argument
+  already (per the tool's own schema) rather than Amy inventing one,
+  which is itself an existing argument-validation control, separate from
+  tier.
+- **Trust identity**: `spotify_control.play` and `spotify_control.volume`
+  are different operation identities under the same `capability_id` -
+  trust (such as it's relevant at Independent tier, mainly affecting
+  self-verification acceptance) doesn't transfer between them, consistent
+  with the composite-identity model, even though both are "the same
+  tool" from a casual glance at the registered tool list.
+
+All three confirm the specifications resolve concretely without needing
+a new rule invented per tool - the risk-to-tier matrix, the trust
+identity, and the runtime invocation protocol apply exactly as stated
+above to each, including the negative cases (shared scope alone isn't
+enough to escalate; a single-operation tool still gets the full
+composite identity even though it's trivially narrow).
+
 ## Capabilities are composable and creatable
 
 Amy should not be limited to invoking individual tools. She should be able
@@ -1684,8 +1801,13 @@ capability hasn't separately earned.
    if any material part changes); the evidence evaluator's contract
    (the five-question support test, not just "a reference exists"); and
    the persistent gap model (`gap_id` tracked across actions and
-   restarts). All defined above; not yet validated against more real
-   tools or a second worked example beyond what's here.
+   restarts). All defined above, and now validated against three more
+   real tools (`memory_forget`, `growth_research_request`,
+   `spotify_control`) chosen to stress sensitive/irreversible-shaped
+   operations, dispatch/completion decoupled across services, and a
+   single capability spanning a wide risk range - including the
+   negative case that shared-device scope alone, without another
+   elevated risk dimension, does not force Approval-required.
 6. **Declarative-workflow proof of concept** - have Amy compose one small
    reusable *workflow* from existing, already-trusted capabilities (the
    morning-briefing shape), test it, version it, and demonstrate
