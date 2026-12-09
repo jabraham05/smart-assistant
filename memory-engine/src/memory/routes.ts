@@ -154,8 +154,11 @@ export function memoryRouter(deps: MemoryRouterDeps): Router {
     const knownAt = isoOrNull(req.query.knownAt);
     if (asOf === false || knownAt === false) return res.status(400).json({ error: "asOf/knownAt must be ISO dates" });
     if (asOf && knownAt) return res.status(400).json({ error: "use asOf or knownAt, not both" });
+    // Relations belong to a user; without one there is nothing to show.
+    const userId = (req as AuthedRequest).actingUserId;
+    if (!userId) return res.status(400).json({ error: "X-Amy-User-Id is required: relations are per user" });
     try {
-      const ctx = await getEntityContext(deps.getPool(), req.params.id, {
+      const ctx = await getEntityContext(deps.getPool(), req.params.id, userId, {
         asOf,
         knownAt,
         includeProposed: req.query.includeProposed === "true",

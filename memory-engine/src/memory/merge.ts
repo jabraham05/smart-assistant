@@ -240,8 +240,8 @@ async function attemptMerge(
     savepoint = true;
 
     // --- Validate every relation transfer before writing anything --------
-    const rels = (await client.query<{ id: string; subject_entity_id: string; object_entity_id: string; predicate: string; status: string }>(
-      `SELECT id, subject_entity_id, object_entity_id, predicate, status FROM memory_relations
+    const rels = (await client.query<{ id: string; subject_entity_id: string; object_entity_id: string; predicate: string; status: string; user_id: string | null }>(
+      `SELECT id, subject_entity_id, object_entity_id, predicate, status, user_id FROM memory_relations
         WHERE subject_entity_id = $1 OR object_entity_id = $1 ORDER BY created_at, id`,
       [src.id],
     )).rows;
@@ -260,8 +260,8 @@ async function attemptMerge(
       }
       if (r.status === "active") {
         const dup = await client.query<{ id: string }>(
-          "SELECT id FROM memory_relations WHERE subject_entity_id = $1 AND predicate = $2 AND object_entity_id = $3 AND status = 'active'",
-          [s, r.predicate, o],
+          "SELECT id FROM memory_relations WHERE subject_entity_id = $1 AND predicate = $2 AND object_entity_id = $3 AND status = 'active' AND user_id IS NOT DISTINCT FROM $4",
+          [s, r.predicate, o, r.user_id],
         );
         if (dup.rows[0]) {
           conflicts.push({ relationId: r.id, predicate: r.predicate, reason: `the target already has this active fact (${dup.rows[0].id}); retract one of them first` });
@@ -269,8 +269,8 @@ async function attemptMerge(
           // The survivor would end up with two current values of a
           // single-valued predicate.
           const other = await client.query<{ id: string }>(
-            "SELECT id FROM memory_relations WHERE subject_entity_id = $1 AND predicate = $2 AND status = 'active' LIMIT 1",
-            [tgt.id, r.predicate],
+            "SELECT id FROM memory_relations WHERE subject_entity_id = $1 AND predicate = $2 AND status = 'active' AND user_id IS NOT DISTINCT FROM $3 LIMIT 1",
+            [tgt.id, r.predicate, r.user_id],
           );
           if (other.rows[0]) {
             conflicts.push({

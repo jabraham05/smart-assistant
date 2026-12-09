@@ -95,7 +95,7 @@ describe("WP3 human-approved entity merge (integration)", { skip }, () => {
     const byId = await propose({ source: conv(), relations: [{ subject: "me", predicate: "admires", object: { id: dup } }] });
     assert.equal(byId.entities.find((e) => e.ref.includes(dup))!.entityId, keep);
     assert.equal((await resolveEntity(pool, "Litware Inc", "organization", USER)).candidates.length, 1);
-    const ctx = await getEntityContext(pool, keep, {});
+    const ctx = await getEntityContext(pool, keep, USER, {});
     assert.ok(ctx!.relations.some((r) => r.predicate === "works_at"));
   });
 

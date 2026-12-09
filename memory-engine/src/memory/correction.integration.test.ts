@@ -80,7 +80,7 @@ describe("WP3 corrections and optimistic versions (integration)", { skip }, () =
     assert.equal(await sources(out.relationId!), 1);
 
     const roles = async (o: { asOf?: string; knownAt?: string }) =>
-      (await getEntityContext(pool, self, o))!.relations.filter((r) => r.predicate === "works_at").map((r) => (r.properties as { role: string }).role);
+      (await getEntityContext(pool, self, USER, o))!.relations.filter((r) => r.predicate === "works_at").map((r) => (r.properties as { role: string }).role);
     assert.deepEqual(await roles({}), ["Manager"]);
     assert.deepEqual(await roles({ asOf: "2026-11-01T00:00:00Z" }), ["Manager"], "valid time: it was always Manager");
     assert.deepEqual(await roles({ knownAt: tBefore }), ["Engineer"], "transaction time: what Amy believed before the correction");
@@ -218,7 +218,7 @@ describe("WP3 corrections and optimistic versions (integration)", { skip }, () =
     assert.equal(c2.relations[0].correctedId, r2);
 
     const sizes = async (o: { asOf?: string; knownAt?: string }) =>
-      (await getEntityContext(pool, self, o))!.relations.filter((r) => r.predicate === "manages").map((r) => (r.properties as { size: number }).size);
+      (await getEntityContext(pool, self, USER, o))!.relations.filter((r) => r.predicate === "manages").map((r) => (r.properties as { size: number }).size);
     assert.deepEqual(await sizes({ knownAt: k1 }), [4], "what Amy believed at k1");
     assert.deepEqual(await sizes({ knownAt: k2 }), [6], "what Amy believed at k2");
     assert.deepEqual(await sizes({}), [7]);
@@ -245,7 +245,7 @@ describe("WP3 corrections and optimistic versions (integration)", { skip }, () =
     assert.equal(h1After.c.getTime(), h1Before.c.getTime(), "the rejected history row keeps its transaction-time interval");
     assert.equal(h1After.a.getTime(), h1After.c.getTime(), "history was never believed current");
     const attended = async (o: { asOf?: string; knownAt?: string }) =>
-      (await getEntityContext(pool, self, o))!.relations.filter((r) => r.predicate === "attended").map((r) => r.id);
+      (await getEntityContext(pool, self, USER, o))!.relations.filter((r) => r.predicate === "attended").map((r) => r.id);
     assert.deepEqual(await attended({ knownAt: between }), [], "knownAt: no history row ever reads as current");
     assert.deepEqual(await attended({ asOf: "2011-01-01T00:00:00Z" }), [h3], "valid time: only the final corrected record");
     assert.deepEqual(await attended({ asOf: "2012-09-01T00:00:00Z" }), [], "valid time: it ended mid-2012");
