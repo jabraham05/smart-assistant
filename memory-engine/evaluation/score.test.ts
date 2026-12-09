@@ -63,6 +63,8 @@ test("scoreStage: precision counts neutral, forbidden and other-user turns again
   assert.equal(s.mrr, 1 / 2);
   assert.deepEqual(s.forbiddenHits, [{ turnId: "t3", factId: "old", reason: "superseded" }]);
   assert.deepEqual(s.isolationHits, ["t5"]);
+  assert.deepEqual(s.isolationFacts, ["good2"]); // fact ids, for per-query regression
+  assert.deepEqual(s.relevantFacts, ["good"]);
   assert.equal(s.contextTokens, 8); // 4 turns x ceil(8/4)
 });
 

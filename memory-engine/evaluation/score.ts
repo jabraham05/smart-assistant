@@ -46,7 +46,9 @@ export interface StageScore {
   mrr: number | null; // positives only
   ndcg: number | null; // positives only
   forbiddenHits: Array<{ turnId: string; factId: string; reason: ForbiddenReason }>;
-  isolationHits: string[];
+  isolationHits: string[]; // other-user turn ids
+  isolationFacts: string[]; // facts those turns carry (sorted, unique)
+  relevantFacts: string[]; // relevant facts covered (sorted)
   contextTokens: number; // estimate: ceil(chars / 4) per returned turn
 }
 
@@ -79,6 +81,11 @@ export function scoreStage(corpus: Corpus, q: Query, returnedIds: string[], k: n
     ndcg: positive ? (idcg > 0 ? dcg(returned.map((r) => r.grade)) / idcg : 0) : null,
     forbiddenHits: returned.filter((r) => r.cls === "forbidden").map((r) => ({ turnId: r.turnId, factId: r.facts[0], reason: r.reason! })),
     isolationHits: returned.filter((r) => r.cls === "isolation").map((r) => r.turnId),
+    isolationFacts: [...new Set(returned.filter((r) => r.cls === "isolation").flatMap((r) => {
+      const t = corpus.turnById.get(r.turnId)!;
+      return [...t.asserts, ...t.restates];
+    }))].sort(),
+    relevantFacts: relevantFacts.filter((f) => covered.has(f)).sort(),
     contextTokens: returned.reduce((s, r) => s + estimateTokens(corpus.turnById.get(r.turnId)!.content), 0),
   };
 }

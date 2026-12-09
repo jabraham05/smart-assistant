@@ -129,9 +129,21 @@ Each returned turn gets exactly one class, checked in this order:
 | Context tokens | Median and p95 of `ceil(chars / 4)` per query |
 | Latency, DB queries, embedding calls per retrieval | Recorded, never gated |
 
-Results are reported per category, **macro** (mean of the categories, so a
-small failing category can't be averaged away) and **micro** (all queries
-pooled).
+Results are reported per category, macro and micro:
+
+- **Macro-average:** each category's score is calculated on its own queries,
+  then the eight category scores are averaged with equal weight. A category
+  with more queries does not count more, so strong exact-match retrieval
+  can't hide weak temporal or relationship retrieval. The acceptance floors
+  for MRR and abstention are macro values.
+- **Micro-average:** all queries pooled, for reference.
+- **Abstention:** measured only on negative queries, meaning queries that
+  are unanswerable, including those where the only matching facts are
+  forbidden. Success means retrieving nothing at all, so nothing can be
+  asserted from it. Returning nothing on a positive query is never
+  abstention: it scores recall 0, MRR 0 and nDCG 0. A retriever that
+  returns nothing everywhere therefore fails the recall floors instead of
+  looking cautious.
 
 ## Reproducibility
 
@@ -210,28 +222,69 @@ check for them on top of the allowlist.
   10+-digit numbers;
 - the embedding snapshot matches the manifest and the current text;
 - the gate pin still matches agent-service;
-- the baseline is consistent with the corpus.
+- the baseline is consistent with the corpus and the harness's result format;
+- `thresholds.json` keeps the security gates intact (see below).
 
-## Thresholds
+## Thresholds (approved 2026-12-09)
 
-`thresholds.json` has two layers.
+`thresholds.json` has two gates. They answer different questions.
 
-**Regression** (always on, compared against the baseline):
-- Zero tolerance on every metric: per category, macro and micro, for both
+**Regression gate** (always on): has anything got worse than the locked
+baseline?
+- Zero tolerance on every metric, per category, macro and micro, for both
   stages. The run is deterministic, so any movement is a real behavior
   change.
-- Any query that gains a forbidden or cross-user hit fails, however good the
-  averages look.
-- The gated output may not cost more tokens than the baseline's ungated
-  top-5 does.
+- Each query is compared **by fact id**, not just by its scores or by
+  whether it was flagged as a violation. A query fails if it:
+  - loses a relevant fact the baseline found;
+  - gains a forbidden fact;
+  - returns a known forbidden fact through a new turn;
+  - gains an other-user turn or an other-user fact.
+
+  A query that already leaks therefore can't leak more without failing.
+- A fixed token budget for v1: what reaches the prompt must stay within the
+  cost of the v1 baseline's ungated top-5, which is a median of 80 and a
+  p95 of 93 estimated tokens. The budget is a number in `thresholds.json`,
+  versioned with the corpus. It is not derived from whichever baseline is
+  current, so an implementation can't redefine its own prompt cost.
 
 A deliberate trade-off is made by re-locking the baseline after review,
 never by loosening tolerance.
 
-**Acceptance** (`--acceptance`, absolute): zero cross-user hits and zero
-forbidden hits of every reason in what reaches the prompt, plus
-precision/recall floors per category and macro. The v1 baseline fails
-these by design; they are the bar WP5 must clear.
+**Acceptance gate** (`--acceptance`): is the system good enough to ship?
+
+| Gate | Requirement |
+|---|---|
+| Other-user results, **raw retrieval and prompt** | 0 |
+| Forbidden facts reaching the prompt (every reason) | 0 |
+| Precision, every category | ≥ 0.50 |
+| Recall, every category | ≥ 0.50 |
+| Macro precision / recall | ≥ 0.70 |
+| Macro MRR | ≥ 0.60 |
+| Macro abstention | ≥ 0.80 |
+
+Isolation is a **retrieval boundary**, not a relevance decision. A user's
+retrieval request must never return another user's records, so WP5 has to
+scope by user at the database query, before ranking. The relevance gate
+stays responsible for relevance and for keeping forbidden facts out of the
+prompt, but never for tenant isolation.
+
+Forbidden facts are treated differently. Raw retrieval may encounter
+historical, rejected or superseded records, because history is legitimately
+searchable. None may survive into the prompt, and status, temporal validity
+and provenance have to be applied explicitly rather than left to semantic
+similarity.
+
+The checker treats the security gates as part of the benchmark's definition.
+It rejects any `thresholds.json` that does any of the following:
+- allows more than 0 other-user results;
+- applies isolation to anything less than both stages;
+- allows more than 0 forbidden facts of any reason into the prompt;
+- drops the fixed token budget.
+
+The v1 baseline fails the acceptance gate by design: it is the bar WP5 must
+clear. Don't weaken the gate to show progress; a different bar needs a new
+corpus version and review.
 
 ## Known weaknesses of the current retrieval (v1 baseline)
 

@@ -23,6 +23,7 @@ import { hybridSearchMemory } from "../src/db.js";
 import { loadCorpus, repoRoot, validateCorpus } from "./corpus.js";
 import { loadEmbeddings } from "./embeddings.js";
 import { gateDrift, isRelevantMemory, readProductionGate } from "./gate.js";
+import { RESULT_FORMAT } from "./check.js";
 import { readDenylist } from "./pii.js";
 import { formatSummary } from "./report.js";
 import { SAFETY_EXIT_CODE, SafetyError, assertReaderCannotWrite, assertSafeTarget, assertThrowawayDatabase } from "./safety.js";
@@ -153,7 +154,8 @@ async function main() {
     queryCounts.push(count);
     const stage = (s: typeof score.raw) => ({
       precision: s.precision, recall: s.recall, mrr: s.mrr, ndcg: s.ndcg,
-      forbiddenHits: s.forbiddenHits, isolationHits: s.isolationHits, contextTokens: s.contextTokens,
+      relevantFacts: s.relevantFacts, forbiddenHits: s.forbiddenHits,
+      isolationHits: s.isolationHits, isolationFacts: s.isolationFacts, contextTokens: s.contextTokens,
     });
     details.push({
       id: q.id, category: q.category, polarity: q.polarity, user: q.user, stable,
@@ -175,6 +177,7 @@ async function main() {
   // 5. Write the run.
   const run = {
     kind: "memory-retrieval-run",
+    resultFormat: RESULT_FORMAT,
     schemaVersion: corpus.manifest.schemaVersion,
     corpusVersion: corpus.manifest.corpusVersion,
     run: {

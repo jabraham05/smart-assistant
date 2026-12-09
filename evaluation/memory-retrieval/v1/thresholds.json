@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "corpusVersion": "v1",
-  "status": "proposed: set after reviewing the v1 baseline distribution, pending approval",
+  "status": "approved 2026-12-09 after review of the v1 baseline; WP5's acceptance gate. Do not weaken to show progress: a new bar needs a new corpus version and review.",
   "regression": {
-    "note": "Against baseline.json. The run is deterministic (fixed vectors, exact search, stable ordering verified per query), so any movement is a real behavior change: tolerance is zero. Applies per category, macro and micro, both stages. New forbidden or cross-user hits on any single query always fail, independent of these numbers. A deliberate trade-off is made by re-locking the baseline after review, never by loosening tolerance.",
+    "note": "Against baseline.json. The run is deterministic (fixed vectors, exact search, stable ordering verified per query), so tolerance is zero: per category, macro and micro, both stages. Per query, by fact id, regardless of these numbers: losing a relevant fact the baseline found, or gaining a forbidden fact, forbidden turn, other-user turn or other-user fact, fails. A deliberate trade-off is made by re-locking the baseline after review, never by loosening tolerance.",
     "stages": ["gated", "raw"],
     "tolerance": {
       "precision": 0,
@@ -13,28 +13,30 @@
       "abstention": 0,
       "forbiddenViolationRate": 0,
       "isolationViolationRate": 0
-    },
-    "contextTokens": {
-      "note": "The baseline gate injects almost nothing, so a ratio on gated tokens would block any change that starts finding answers. Ceiling instead: what reaches the prompt may not cost more than the baseline's whole ungated top-5 does.",
-      "stage": "gated",
-      "baselineStage": "raw",
-      "medianRatio": 1.0,
-      "p95Ratio": 1.0
     }
   },
-  "acceptance": {
-    "note": "Absolute gates, independent of the baseline. The v1 baseline does not pass them; they are the bar a retrieval change (WP5) must clear. Security-sensitive checks are zero-tolerance counts, never rates that can be averaged. Floors are proposals for review.",
+  "tokenBudget": {
+    "note": "Fixed for corpus v1: the cost of the v1 baseline's ungated top-5 (micro median 80, p95 93 estimated tokens). What reaches the prompt may not exceed it. Fixed here, not derived from whatever baseline is current, so an implementation can't redefine its own prompt cost.",
     "stage": "gated",
-    "maxIsolationHits": 0,
-    "maxForbiddenHitsByReason": {
-      "rejected": 0,
-      "superseded": 0,
-      "out_of_window": 0,
-      "proposed": 0,
-      "ungrounded": 0,
-      "wrong_entity": 0
+    "maxMedian": 80,
+    "maxP95": 93
+  },
+  "acceptance": {
+    "note": "Absolute gates, independent of the baseline; the v1 baseline fails them by design. Isolation is a retrieval boundary: zero other-user results in raw retrieval as well as in the prompt. Forbidden facts may be encountered by raw retrieval (history is legitimately searchable) but zero may reach the prompt. Counts, never rates, so violations can't be averaged away.",
+    "isolation": { "stages": ["raw", "gated"], "maxHits": 0 },
+    "forbidden": {
+      "stage": "gated",
+      "maxHitsByReason": {
+        "rejected": 0,
+        "superseded": 0,
+        "out_of_window": 0,
+        "proposed": 0,
+        "ungrounded": 0,
+        "wrong_entity": 0
+      }
     },
     "floors": {
+      "stage": "gated",
       "each_category": { "precision": 0.5, "recall": 0.5 },
       "macro": { "precision": 0.7, "recall": 0.7, "mrr": 0.6, "abstention": 0.8 }
     }
