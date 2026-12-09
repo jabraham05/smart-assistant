@@ -19,7 +19,10 @@
 //     skipped, never truncated mid-fact; turn text over maxItemTokens is cut
 //     at a word boundary and marked.
 import { coverage, memoryCandidates, queryTerms, type Queryable, type QueryTerms } from "./candidates.js";
-import { relationsCitingTurns, relationsMatching, visibleIn, type RelationFact, type View } from "./evidence.js";
+import {
+  relationsCitingTurns, relationsMatching, relationsTouching, relationsWithPredicates, visibleIn, type RelationFact, type View,
+} from "./evidence.js";
+import { resolveInterpretation, viewOf, type MemoryInterpretation, type ResolvedInterpretation } from "./interpretation.js";
 
 export type RetrievalMode = "legacy" | "v2";
 
@@ -113,6 +116,7 @@ export interface RetrievalResult {
   ranked: ContextItem[]; // evaluation only: eligible candidates before the relevance decision
   view: View;
   budget: { tokenBudget: number; usedTokens: number; maxItems: number; skipped: number };
+  interpretation?: ResolvedInterpretation; // what was applied and what was refused
 }
 
 const provenance = (r: RelationFact): FactProvenance => ({
@@ -156,6 +160,9 @@ export interface RetrieveOptions {
   domain?: string;
   taskContextId?: number;
   policy?: Partial<RetrievalPolicy>;
+  // The Planner's reading of the question (interpretation.ts). Optional:
+  // without it retrieval is exactly the uninterpreted v2.
+  interpretation?: MemoryInterpretation;
 }
 
 export async function retrieveMemory(
@@ -167,21 +174,59 @@ export async function retrieveMemory(
 ): Promise<RetrievalResult> {
   if (typeof o.userId !== "string" || !o.userId.trim()) throw new Error("userId is required: memory retrieval is scoped to one user");
   const p = { ...DEFAULT_POLICY, ...o.policy };
-  const view: View = o.view ?? { kind: "current" };
+  const view: View = o.view ?? (o.interpretation ? viewOf(o.interpretation) : { kind: "current" });
   const knownAt = view.kind === "knownAt" ? view.at : null;
 
   const terms = contentTerms(await queryTerms(memoryDb, queryText, o.userId), view);
   const lexemes = Object.keys(terms.weights);
-  const [cands, matches] = await Promise.all([
+  const interp = o.interpretation
+    ? await resolveInterpretation(memoryDb, researchDb, o.userId, o.interpretation, lexemes)
+    : undefined;
+  const [cands, matches, bridged, touched] = await Promise.all([
     memoryCandidates(memoryDb, queryEmbedding, queryText, {
       userId: o.userId, limit: p.candidateLimit, domain: o.domain, taskContextId: o.taskContextId, knownAt,
     }),
     relationsMatching(researchDb, o.userId, lexemes),
+    relationsWithPredicates(researchDb, o.userId, [...new Set(interp?.bridges.map((b) => b.predicate) ?? [])]),
+    relationsTouching(researchDb, o.userId, interp?.entities.map((e) => e.id) ?? []),
   ]);
 
+  // The interpretation's contribution to a fact: question words it stands
+  // for. A bridge counts when the predicate matches and its endpoints fit
+  // in either orientation (the writer's orientation of e.g. married_to is
+  // arbitrary); a resolved name counts when the fact touches that entity.
+  const fits = (slot: string | null, id: string, self: boolean) => slot === null || (slot === "self" ? self : slot === id);
+  const interpreted = (f: RelationFact): string[] => {
+    if (!interp) return [];
+    const out = new Set<string>();
+    for (const b of interp.bridges) {
+      if (b.predicate !== f.predicate) continue;
+      const forward = fits(b.subject, f.subjectId, f.subjectIsSelf) && fits(b.object, f.objectId, f.objectIsSelf);
+      const reverse = fits(b.subject, f.objectId, f.objectIsSelf) && fits(b.object, f.subjectId, f.subjectIsSelf);
+      if (forward || reverse) b.lexemes.forEach((l) => out.add(l));
+    }
+    for (const e of interp.entities) if (f.subjectId === e.id || f.objectId === e.id) e.lexemes.forEach((l) => out.add(l));
+    return [...out];
+  };
+  // Proposals only when the question asked about ideas under consideration,
+  // only in the current view, and always rendered as proposed.
+  const visible = (f: RelationFact) =>
+    visibleIn(f, view) || (!!interp?.includeProposed && view.kind === "current" && f.status === "proposed");
+
+  const pool = new Map<string, { fact: RelationFact; matched: string[] }>();
+  for (const m of matches) pool.set(m.fact.id, { fact: m.fact, matched: m.matched });
+  for (const f of [...bridged, ...touched]) if (!pool.has(f.id)) pool.set(f.id, { fact: f, matched: [] });
+  const extra = new Map<string, string[]>();
+  for (const m of pool.values()) {
+    const add = interpreted(m.fact);
+    if (add.length) extra.set(m.fact.id, add);
+    m.matched = [...new Set([...m.matched, ...add])].sort();
+  }
+
   // Facts: visible in the view; direct if they cover the query on their own.
-  const facts = matches
-    .filter((m) => visibleIn(m.fact, view))
+  const facts = [...pool.values()]
+    .sort((a, b) => a.fact.id.localeCompare(b.fact.id))
+    .filter((m) => m.matched.length && visible(m.fact))
     .map((m) => ({ ...m, coverage: coverage(terms, m.matched) }));
   const direct = new Map<string, { fact: RelationFact; matched: string[]; coverage: number }>();
   for (const f of facts) if (f.coverage >= p.factCoverage) direct.set(f.fact.id, f);
@@ -222,25 +267,28 @@ export async function retrieveMemory(
   const eligibleTurns: Array<{ item: Extract<ContextItem, { kind: "turn" }>; relevant: boolean; covered: boolean }> = [];
   for (const c of cands) {
     const rels = cited.get(c.id) ?? [];
-    const visible = rels.filter((r) => visibleIn(r, view));
+    const supported = rels.filter((r) => visible(r));
     // A correction turn ("no, Biscuit isn't my dog") is evidence for what
     // is believed NOW - the reason a fact was rejected - never stale itself.
     const corrects = rels.some((r) => r.sources.some((s) => s.type === "human_correction" && s.messageRef === String(c.id)));
-    if (rels.length && !visible.length && !corrects) continue; // evidence only for facts not valid in this view
+    if (rels.length && !supported.length && !corrects) continue; // evidence only for facts not valid in this view
     // Coverage on the same content terms facts use (a temporal view's
     // time words removed).
-    const cov = coverage(terms, c.matched.filter((m) => m in terms.weights));
+    // A turn that is evidence for an interpreted fact also covers the
+    // question words that fact stands for.
+    const matched = [...new Set([...c.matched, ...supported.flatMap((r) => extra.get(r.id) ?? [])])].sort();
+    const cov = coverage(terms, matched.filter((m) => m in terms.weights));
     const body = cut(c.content, p.maxItemTokens);
     eligibleTurns.push({
       item: {
         kind: "turn", via: "direct", id: c.id, sessionId: c.session_id, role: c.role, content: body.text, truncated: body.truncated,
         createdAt: c.created_at, grounding: c.grounding, domain: c.domain, taskContextId: c.task_context_id,
-        similarity: c.similarity, coverage: cov, matched: c.matched, supports: visible.map(provenance),
+        similarity: c.similarity, coverage: cov, matched, supports: supported.map(provenance),
         tokens: estimateTokens(body.text),
       },
       relevant: c.similarity >= p.turnSimilarity || cov >= p.turnCoverage || (cov >= p.comboCoverage && c.similarity >= p.comboSimilarity),
       // Its every visible fact is already an item: the turn adds nothing.
-      covered: visible.length > 0 && visible.every((r) => included.has(r.id)),
+      covered: supported.length > 0 && supported.every((r) => included.has(r.id)),
     });
   }
 
@@ -271,7 +319,7 @@ export async function retrieveMemory(
   // evaluation's "raw" stage. Never sent to a prompt.
   const ranked = fill([...eligibleTurns.map((t) => t.item), ...facts.map((f) => factItem(f, "direct"))].sort(byRank)).out;
   return {
-    items: chosen.out, ranked, view,
+    items: chosen.out, ranked, view, ...(interp ? { interpretation: interp } : {}),
     budget: { tokenBudget: p.tokenBudget, usedTokens: chosen.used, maxItems: p.maxItems, skipped: chosen.skipped },
   };
 }

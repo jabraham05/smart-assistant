@@ -131,6 +131,17 @@ export async function relationsMatching(
   return rows.map((r) => ({ fact: toFact(r), matched: r.matched }));
 }
 
+// The user's relations with any of these predicates (the interpretation's
+// bridges; the caller still filters by view and endpoints).
+export async function relationsWithPredicates(db: Queryable, userId: string, predicates: string[]): Promise<RelationFact[]> {
+  if (!predicates.length) return [];
+  const { rows } = await db.query<Row>(
+    `${SELECT_RELATION} WHERE r.user_id = $1 AND r.predicate = ANY ($2::text[]) ORDER BY r.id`,
+    [userId, predicates],
+  );
+  return rows.map(toFact);
+}
+
 // One hop: the user's relations touching any of these entities.
 export async function relationsTouching(db: Queryable, userId: string, entityIds: string[]): Promise<RelationFact[]> {
   if (!entityIds.length) return [];
