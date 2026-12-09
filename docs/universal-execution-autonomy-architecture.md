@@ -853,6 +853,232 @@ restrictive than any one of its parts.
   surface that this might be worth doing, but cannot reach `Attempted`
   for it under current policy.
 
+## The universal execution controller
+
+Status: same as the rest of this document - design only. No
+implementation, Evidence Registry still frozen, no safety-net/retry/
+`usage_limits` changes.
+
+Steps 1-3 established the three foundations this controller consumes:
+the **Capability Contract** (what's being invoked, what it requires, how
+its outcome is verified), the **execution lifecycle** (what actually
+happened, what evidence exists, how execution survives interruption),
+and the **permission and trust model** (what Amy is allowed to do, and
+under what conditions). This section brings them together, without
+absorbing the responsibilities of the planner, the autonomy engine, or
+the capability runtime.
+
+**One decision made explicit before anything else: the controller is a
+policy-enforcing execution engine, not another LLM agent.** The model
+proposes actions, interprets domain information, and suggests
+adaptations. The controller deterministically validates those proposals,
+enforces permissions, manages execution state, evaluates verification
+requirements, and decides whether another action is justified. Nothing
+in the controller's own decision loop is itself a model call - a model
+can feed it structured findings (see responsibility 4 below), but the
+controller's job is to apply policy to those findings, not to reason
+freely itself.
+
+### 1. Task intake and execution requirements
+
+The controller receives a task from either the reactive conversation flow
+or the autonomy engine - the same controller, either way (per "the
+autonomy engine remains separate," above). It needs a normalized
+execution request: goal and original user intent, success criteria,
+required permissions, relevant constraints, available evidence so far,
+contract/capability references, and an execution budget/deadline where
+applicable.
+
+**The controller rejects an execution request that doesn't establish what
+success means**, rather than guessing - it sends the request back to the
+planner or asks for clarification. This is deliberate: every later
+responsibility (evidence assessment, stopping, completion) depends on a
+concrete success criterion existing up front. Without one, "should Amy
+continue" has no answer to check against.
+
+### 2. Plan validation and preflight
+
+Before any operation in a proposed plan executes, the controller checks:
+every operation resolves to a known capability contract; arguments
+satisfy that operation's schema; contract versions are pinned (per the
+lifecycle's dispatch boundary); permission requirements are satisfied
+under the risk-combination rule; a workflow's derived permissions and
+tier are correctly the union/maximum of its steps (per composition,
+above); dependencies between steps are valid; approval requirements are
+resolved (not merely noted); and recovery/idempotency information is
+available for every operation with a side effect.
+
+**The controller never needs to understand the domain-specific
+implementation of any one operation to run this check** - everything it
+checks comes from the contract, not from knowing what `calendar_event`
+or `run_command` actually do internally. This is the same property that
+lets a new capability enter with zero controller changes.
+
+### 3. Execution orchestration
+
+```
+Planner proposes an execution plan
+        │
+        ▼
+Universal execution controller
+  - validates contracts (2)
+  - enforces permissions (permission/trust model)
+  - manages lifecycle state (required → attempted → dispatch-intent →
+    dispatched → completed → verified)
+  - evaluates evidence (4)
+  - manages recovery (5)
+  - decides the next action (4)
+        │
+        ▼
+Capability runtime executes only authorized operations
+        │
+        ▼
+Evidence and execution results return to the controller
+        │
+        ▼
+Controller decides: continue, adapt, recover, or stop
+```
+
+**The controller owns the execution lifecycle; it does not duplicate it.**
+The capability runtime reports what happened (dispatch acknowledgment,
+terminal result); the controller is the only thing that actually performs
+the state transitions the lifecycle section defined. Two components
+writing to the same lifecycle state independently would reintroduce
+exactly the ambiguity that section exists to prevent.
+
+### 4. Adaptive evidence evaluation and stopping
+
+This is the part that directly answers the Nvidia trace. Two decisions
+are kept explicitly separate, not merged into one judgment call:
+
+- **Evidence assessment**: does the available evidence satisfy the
+  task's requirement? This may need semantic interpretation (a model-
+  based evaluator is a legitimate tool here), but whatever assesses it
+  must return *structured findings tied to the original requirement* -
+  not a bare yes/no, and not a free-form judgment the controller has to
+  re-interpret.
+- **Execution decision**: given that assessment, is another action
+  justified? This is the controller applying policy to the structured
+  findings - deterministic, not another model call.
+
+| Decision | Meaning |
+|---|---|
+| **Continue** | A useful requirement remains unmet |
+| **Refine** | Existing evidence reveals a specific, named information gap |
+| **Verify** | Enough evidence exists to attempt independent verification |
+| **Reconcile** | An operation's execution outcome is unknown (lifecycle's reconciliation path) |
+| **Replan** | The current plan is no longer appropriate |
+| **Escalate** | Approval, clarification, or human judgment is required |
+| **Stop** | Success, failure, or an authorized stopping condition is established |
+
+**Another tool call needs a stated reason that traces back to one of
+these decisions** - it must reduce a specific, named uncertainty, satisfy
+a specific unmet requirement, or make progress toward a stated acceptance
+criterion. Re-asking the same question with more keywords (the Nvidia
+trace's calls 3, 5, 6, 7) doesn't name a reducible uncertainty, so it
+doesn't have a `Continue` or `Refine` to attach to - which is what stops
+it, not a call-count limit. A legitimate multi-call research task (or
+dozens of calls in a complex coding task - validation scenario 3 below)
+keeps generating real `Continue`/`Refine` decisions for as long as actual
+gaps remain, so nothing here caps call count directly; the cap is always
+"is there still a named gap," which can legitimately stay yes for a long
+time.
+
+### 5. Failure handling and recovery
+
+Distinct policies, never collapsed into one generic retry: confirmed
+operation failure; unknown execution outcome (routes to `Reconcile`,
+never silently retried); temporary capability unavailability; invalid
+arguments; permission denial; contract-version mismatch; expired
+approval; budget exhaustion; workflow dependency failure. **An unknown
+outcome always requires reconciliation (per the lifecycle's evidence
+requirements) before any side-effecting operation is potentially
+repeated** - this is the same principle as the lifecycle's "never infer
+non-occurrence from a missing record," now stated as the controller's own
+failure-handling rule rather than left only in the lifecycle's prose.
+The existing safety-net retry architecture (`safety_net.py`) stays
+separate and unchanged - it continues to check the final reply text
+after a turn completes; it has no awareness of this controller's own
+state machine, and this controller has no awareness of its checks.
+
+### 6. Completion and handoff
+
+The controller's terminal output is one of: goal achieved; goal
+partially achieved; goal not achieved; outcome unknown; blocked pending
+approval or clarification; stopped due to an execution boundary (budget/
+time/cost - a safety backstop, never the definition of done, per the
+adaptive-controller principle established earlier in this document). It
+preserves the evidence, execution history, unresolved work, and the
+specific reason for stopping - the response-generation step downstream
+can then describe the real outcome, including an honest "partially
+achieved, here's what's still open," rather than being handed a bare
+success/failure bit and having to invent certainty that was never
+established.
+
+### The architectural invariant
+
+**The controller can authorize and coordinate execution. It cannot
+manufacture capability, trust, permission, or evidence.** Those stay with
+separate systems, each with sole authority over its own question:
+
+| Question | Authority |
+|---|---|
+| What should Amy pursue? | Goal / autonomy engine |
+| What might accomplish it? | Planner |
+| What operations exist? | Capability system (Capability Contract v1) |
+| What may Amy execute? | Authorization policy and runtime enforcement (permission/trust model) |
+| What actually happened? | Capability runtime and the durable lifecycle |
+| Did the result satisfy the goal? | Verification responsibility, as defined by the operation's own contract |
+| Should Amy continue? | The universal execution controller - and only this question |
+
+This is what keeps the architecture extensible: a newly generated
+capability enters through the same contract, authorization, and
+execution interfaces as `calendar_event` or `run_command` - the
+controller's own code never grows a special case for it, because every
+row in this table except the last is answered by something other than
+the controller.
+
+### Validation scenarios (to pass on paper before implementation)
+
+1. **Nvidia research** - useful evidence arrives early (calls 1-2-4 in
+   the real trace); the controller recognizes sufficiency via a `Stop`
+   decision and doesn't continue into calls 3/5/6/7's unreducible,
+   increasingly incoherent re-asks.
+2. **Conflicting sources** (the Japan-GDP regression fixture's shape) -
+   the controller identifies a genuinely unresolved disagreement in the
+   evidence and reports the uncertainty (`Escalate` or a terminal
+   `outcome unknown`), rather than looping on more searches that won't
+   resolve a disagreement between sources that have already been found.
+3. **Complex coding task** - dozens of legitimate `run_command` calls are
+   allowed while acceptance criteria remain unmet; the controller keeps
+   issuing `Continue`/`Refine` for as long as real, named gaps exist, with
+   no call-count ceiling substituting for that check.
+4. **Side-effect crash** - the controller reconciles an uncertain dispatch
+   (per the lifecycle's evidence-defined reconciliation) rather than
+   blindly repeating or blindly assuming completion.
+5. **Approval-required operation** - execution cannot cross the dispatch
+   boundary without a durable, attributable approval record, even if the
+   rest of the plan is fully prepared and ready to send.
+6. **New generated capability** - enters with zero controller
+   modification, going through the same intake/preflight/orchestration
+   path as every existing capability.
+7. **Permission revocation mid-workflow** - an already-running workflow
+   cannot continue using authority that's since been revoked; the next
+   preflight check (responsibility 2) catches this before any further
+   dispatch, not after.
+8. **Budget exhaustion** - the controller stops safely (terminal: "stopped
+   due to an execution boundary") without claiming the goal was achieved
+   just because it ran out of budget rather than running out of reasons
+   to continue.
+9. **Proactive task** - the autonomy engine initiates work, but the same
+   controller enforces the same rules as it would for a reactive,
+   in-conversation request - no separate, looser path for autonomously-
+   initiated execution.
+10. **Model proposes an invalid or unauthorized action** - the controller
+    rejects it at preflight regardless of how confidently the model
+    recommends it; confidence in the proposal is not an input to
+    permission or contract validation anywhere in this design.
+
 ## Capabilities are composable and creatable
 
 Amy should not be limited to invoking individual tools. She should be able
@@ -1065,10 +1291,15 @@ capability hasn't separately earned.
    approval mechanics tied to the lifecycle's own states, and
    composition taking the most restrictive tier among a workflow's steps
    (clarification area 4 above, now concrete).
-4. **Universal controller design** - bring 1-3 together into a
-   deterministic execution engine with adaptive stopping criteria. This is
-   the first point at which the Nvidia-trace-level problem actually gets
-   solved, not before.
+4. **Universal controller design** - defined above: six responsibilities
+   (task intake, plan validation, execution orchestration, adaptive
+   evidence evaluation and stopping, failure handling/recovery,
+   completion and handoff), the architectural invariant separating the
+   controller's one question ("should Amy continue") from everything it
+   must never answer itself, and ten validation scenarios to pass on
+   paper before any implementation starts. This is the first point at
+   which the Nvidia-trace-level problem is actually answered, not just
+   described.
 5. **Generated-capability proof of concept** - have Amy create one small
    reusable capability from existing tools, test it, version it, and
    demonstrate rollback, before expanding capability-creation further.
