@@ -1808,12 +1808,19 @@ capability hasn't separately earned.
    single capability spanning a wide risk range - including the
    negative case that shared-device scope alone, without another
    elevated risk dimension, does not force Approval-required.
-6. **Declarative-workflow proof of concept** - have Amy compose one small
-   reusable *workflow* from existing, already-trusted capabilities (the
-   morning-briefing shape), test it, version it, and demonstrate
-   rollback.
-7. **Generated-capability proof of concept** - a separate, later
-   validation: new executable code, sandboxed, entering through the
+6. **Declarative-workflow proof of concept** - scoped implementation
+   plan now written: `docs/poc1-declarative-workflow-implementation-plan.md`.
+   Two real workflows (morning briefing; a deep-research
+   request/status pair, chosen specifically to exercise the persistent
+   gap model against a genuinely asynchronous pipeline), seven
+   acceptance tests, the minimal `agent-service` controller slice this
+   POC needs, durable record shapes, and explicit non-goals (no
+   generated code, Evidence Registry untouched, no real approval-UI
+   flow, no autonomy-engine-initiated execution). Success criterion:
+   Amy can create, validate, execute, resume, and verify a reusable
+   workflow with zero workflow-specific logic added to the controller.
+7. **Generated-capability proof of concept** - only after POC 1 passes, a
+   separate, later validation: new executable code, sandboxed, entering through the
    trust-identity model with no accumulated trust at its own
    environment/version until independently earned there - not assumed
    to be covered by step 6's workflow-composition case.
