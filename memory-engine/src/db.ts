@@ -225,3 +225,17 @@ export async function markMemoryEntriesUngrounded(config: Config, ids: number[])
   );
   return result.rowCount ?? 0;
 }
+
+// Used by the knowledge-model write path to VERIFY a cited chat message
+// (src/memory/provenance.ts): who said it, in which session, for which user.
+export async function getMessageById(
+  config: Config,
+  id: number,
+): Promise<{ role: string; userId: string | null; sessionId: string; content: string } | null> {
+  const result = await getPool(config).query<{ role: string; user_id: string | null; session_id: string; content: string }>(
+    "SELECT role, user_id, session_id, content FROM memory_entries WHERE id = $1",
+    [id],
+  );
+  const row = result.rows[0];
+  return row ? { role: row.role, userId: row.user_id, sessionId: row.session_id, content: row.content } : null;
+}
