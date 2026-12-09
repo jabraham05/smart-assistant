@@ -179,3 +179,93 @@ httpOnly cookie on first load and is never a general login.
   voice, and complex animations.
 - `dashboard_control` stays registered in skills-mcp for the rollback path
   only; agent-service doesn't bind it.
+
+## Live test log and known issues (2026-12-08)
+
+The plan's example conversation was run through Amy (agent-service
+`/webhook`, user `test`, model qwen3.5:9b), with a screenshot from the Pi
+after each message.
+
+| Message | Result |
+|---|---|
+| "Amy, show me the current status of my PC on the display." | Worked first try: `display_show {view: "system"}` |
+| "Add GPU temperature and VRAM usage." | Worked after fixes 1–3: Amy said both were already on screen. One call was rejected first, see issue 2 |
+| "Keep this up while I work." | Worked after fixes 4–6: pinned, but only on a retry |
+| "Clear the display." | Worked on a retry, after fix 5 caught a claim made without a tool call |
+| "Show me the architecture of Amy on the screen as a diagram." | **Failed**: Amy said she'd compose it and never called a tool |
+
+### Failures found, and what was changed
+
+1. **Follow-ups with no display noun ran no tools.** "Add GPU temperature
+   and VRAM usage." was routed to the display tools, but with
+   `multiTurn=false`. The reply promised an update that never happened.
+   Fixed: any turn routed to the display tools runs the tool-capable call
+   (`respond.py`).
+2. **Editing a ready-made view was refused.** `display_update` only
+   edited composed content, so "add X" over the system view failed. Fixed:
+   updating a view turns it into an editable copy that stays live, and
+   anything already on screen isn't added twice. Unbound metrics labelled
+   like a known reading ("VRAM Usage") are bound to it, including when the
+   model uses `caption` or `name` instead of `label`.
+3. **Amy described things that aren't on screen.** She said the system
+   view tracks CPU usage, but it has no CPU card. Fixed: `display_show`,
+   `display_update` and `display_status` results list the components
+   actually on screen.
+4. **"Keep this up while I work" wasn't routed to the display at all**
+   (no group). Fixed: `DISPLAY_FOLLOWUP_INTENT` (keep/leave it up, pin it,
+   take it down, clear it) forces the display tools, but only when the
+   recent conversation was about the display.
+5. **Display claims without a tool call.** Even once routed, the model
+   answered "The screen is now pinned", "I've kept displaying…" and
+   "I'm displaying it continuously" without calling a tool, and the
+   existing "I've done X" check missed each one. Fixed: on display turns,
+   a reply claiming the screen was pinned, cleared or kept up, with no
+   display-changing tool called, counts as a false claim. A plain "X is
+   showing" counts only when no display tool was called at all, so
+   describing the screen after `display_status` is fine. The existing
+   false-claim retry then runs once.
+6. **The pin request was still unreliable.** Added
+   `has_unaddressed_pin_request`: an explicit keep-it-up/pin request where
+   `display_pin` wasn't called retries once with a nudge naming the tool.
+7. **Chart time labels overlapped** on the Pi ("5:35 PM5:36 PM"). Fixed:
+   labels are spaced by their estimated text width.
+
+### Still open (future actions)
+
+- **Diagrams from scratch fail.** For "Show me the architecture of Amy",
+  Amy narrates ("Let me compose this…") and never calls `display_show`.
+  A promise of a future action isn't something the false-claim checks
+  look for. Writing a whole Mermaid diagram is the hardest job for a 9B
+  model, and Amy has no factual source for her own architecture. Next: a
+  ready-made `architecture` view (a maintained diagram, so nothing is
+  made up), and possibly a "promised display action, no tool called"
+  retry, as with the pin request.
+- **Many display actions only work on a retry.** Pinning and clearing
+  usually succeed on the second attempt, which adds a full model call of
+  delay. Measure how often the retries fire (they're recorded as
+  `safety_net_failure` observations, or `kind: retry` in the trace), then
+  try tightening the tool descriptions and the display part of the
+  classifier wording before adding more pattern rules.
+- **Components sent as a JSON string get rejected.** Amy once sent
+  `add_components` as text instead of a list, and the tool rejected it
+  (she retried correctly). Next: let the skills-mcp tool schemas accept
+  JSON-encoded lists. event-bus already accepts them; only the zod
+  layer rejects them.
+- **The stale opener is joined to the real answer.** A `multiTurn` turn
+  first sends an opener ("I'll start fresh with a custom screen…"), then
+  the real answer, which can contradict it. This happens on the general
+  agent-service path, not just the display.
+- **A stray `</think>` tag** leaked into one reply. This is a general
+  agent-service output-cleaning issue.
+- **Answers from chat history:** asking the same thing twice in a session
+  got an answer from history with no tool call, repeating the earlier
+  "CPU" mistake. Display questions should always check `display_status`.
+- **Missing sources:** agent-service logs ("show me the latest logs") and
+  host CPU/RAM have no live source yet. Logs would need read-only Docker
+  access, and CPU/RAM would need a host-side metrics agent.
+- **Calendar:** "Coming up" is empty until the Google Calendar
+  `invalid_grant` sign-in is fixed (this predates the display).
+- **GPU history resets on every event-bus restart**, because it's kept in
+  memory only. That's acceptable for now.
+- **Retry-path test coverage:** `test_run_turn_streaming.py::test_text_reaches_the_client_before_the_attempt_finishes`
+  fails on origin/main too, and is unrelated to this work.
