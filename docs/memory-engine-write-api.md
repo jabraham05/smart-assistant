@@ -1,4 +1,4 @@
-# Memory Engine write API (WP2)
+# Memory Engine write API (WP2, WP3)
 
 > The model proposes knowledge. The Memory Engine validates it. Postgres
 > commits it. Obsidian presents it.
@@ -136,7 +136,9 @@ X-Amy-User-Id: admin
       "properties": { "role": "Engineer" },
       "validFrom": "2026-12-01", "validUntil": null,
       "confidence": 0.95,                    // default 0.8
-      "mode": "add"                          // add | replace | end | retract
+      "mode": "add",                         // add | replace | end | retract | correct
+      "relationId": null,                    // optional: target one exact row (must be this triple)
+      "expectedVersion": null                // optional: optimistic concurrency (see below)
     }
   ]
 }
@@ -150,8 +152,13 @@ X-Amy-User-Id: admin
   - the caller may not act for a user;
   - the source type isn't allowed for this caller;
   - provenance was refused.
-- **409** means the idempotency key was reused with a different request.
-- **422** means a constraint or date inconsistency rolled the proposal back.
+- **409** means the idempotency key was reused with a different request, **or**
+  a stale `expectedVersion` (the whole proposal was rolled back and audited;
+  body is the response with `errorCode: "version_conflict"`).
+- **422** means a constraint or date inconsistency rolled the proposal back
+  (`errorCode: "constraint"`).
+- Retrying a rolled-back proposal with the same idempotency key replays the
+  same 409/422 (with `replayed: true`); it never re-runs and never turns into a 200.
 - **503** means the API is not configured.
 
 ### Audit guarantees (`memory_write_log`)
@@ -198,16 +205,69 @@ held.
 - Refused-provenance attempts are audited **without** taking the key, so a
   caller can retry the same key once it cites a verifiable message.
 
-### Entity resolution (deterministic; the model never picks an id)
+### Entity resolution (deterministic; WP3)
 | Reference | Behavior |
 |---|---|
 | `"me"` / `{self:true}` | The person entity tagged `metadata.selfUserId = <acting user>`, created as "Me" the first time. If there is no acting user, it is `rejected`. |
-| `{id}` | Must exist. Passing an id is how a caller resolves an earlier ambiguity, using a candidate the engine returned. |
-| `{name, type?}` | `memory_name_key(name)` matched against `name_key` **or** `aliases`, excluding knowledge records (`fact`, `preference`, `decision`, `learning`, `mastery_topic`) and self entities. One match: resolved. **Several: `ambiguous` with candidates, never guessed.** None with a type: created. None without a type: `not_found`. |
+| `{id}` | Must exist. A merged entity's id follows its redirect to the survivor (`redirectedFrom` + a warning). |
+| `{name, type?}` | Classified as below. Only **no plausible match** creates an entity. |
+| `{name, type?, resolution: {requestId, choose}}` | A selection answering an earlier `ambiguous` / `needs_resolution` (see below). |
 
-- Entities are never merged.
-- An alias that another entity of the same type already answers to is skipped
-  with a warning.
+A name is matched against live (not merged) entities of the same type,
+excluding knowledge records (`fact`, `preference`, `decision`, `learning`,
+`mastery_topic`) and other users' self entities. The acting user's own self
+entity **is** matchable (by its aliases). Match classes:
+
+| Class | Rule | Outcome |
+|---|---|---|
+| exact | `memory_name_key(name)` = `name_key` (one entity) | `resolved`, `matchedBy: "name"` |
+| alias | the key is one of `aliases` (one entity) | `resolved`, `matchedBy: "alias"` |
+| several exact/alias | | **`ambiguous`**: candidates, never guessed |
+| possible | token containment either way (`"Jordan"` ⊂ `"Jordan Avery"`, `"Priya Natarajan"` ⊃ `"Priya"`, legal suffixes ignored), or a narrow typo (`memory_typo_match`) | **`needs_resolution`**: candidates; nothing created |
+| none | | type given: `created`; no type: `not_found` |
+
+Tokens (`memory_name_tokens`, migration 39) are the normalized name split on
+non-alphanumerics, minus filler and legal-suffix words (the, of, inc, ltd,
+llc, corp, company, group, gmbh, …, me) and minus single **letters**; digits
+are kept, so "Car 1" and "Car 2" stay distinct and a name that is only
+filler ("The Inc") matches nothing. The typo rule needs the same number of
+words with exactly one differing word, that word ≥ 5 characters with no
+digits, edit distance ≤ 1 (≤ 2 at ≥ 10 characters). Tested false positives
+that are **not** matches: Northwind/Northwood-style names, "Zeta City"/"Delta
+City", "Apollo 11"/"Apollo 13", "Mark"/"Mary", cross-type names. Possible
+candidates are capped at 10.
+
+**Selections are validated, not trusted (no LLM call in the engine).** An
+`ambiguous` or `needs_resolution` outcome carries
+`resolution: {requestId, kind, expiresAt, candidates[]}`; each candidate has
+`id, type, name, aliases, description, matchedBy, isSelf` and up to 5 active
+relations as context, so the caller's model can tell them apart. The engine
+stores the exact candidate set it offered (`memory_resolution_requests`, 24 h).
+The caller re-submits the reference with `resolution: {requestId, choose}`:
+
+- `choose` must be one of the offered ids, or `"new"`. Anything else is
+  refused: an arbitrary id, a request from a different caller or acting user,
+  a different name or type, an unknown or expired request.
+- `"new"` creates only if no candidate has appeared since the request;
+  otherwise a fresh request is returned.
+- A chosen entity that was merged meanwhile follows its redirect.
+
+Concurrent creates of overlapping names ("Skyler" and "Skyler Grant") are
+serialized by per-token advisory locks, so they can't both create.
+Typo-only near-matches share no token and aren't serialized; that narrow race
+is accepted.
+
+**Aliases are identity claims; who may add them is policy:**
+- the user's **self** entity: only verified human authority (the user's own
+  verified words, or a logged-in human UI). Inference, tool output,
+  documents and fabricated quotes are refused with a warning;
+- an entity that existed before the proposal: not from inference;
+- an entity created by the same proposal: any authority;
+- an alias another live entity of the same type already answers to is
+  skipped, with a warning suggesting a merge.
+
+`MEMORY_ACTING_USERS` stays empty until the real authenticated chat identity
+is established; the self-alias tests use placeholder users.
 
 ### Relation modes
 | Mode | Existing active (same subject, predicate, object) | Otherwise |
@@ -216,12 +276,64 @@ held.
 | `replace` | Closes every **active** value for the subject and predicate at `validFrom` (default now), inserts the new value, and links `superseded_by`. **Already-ended history is never touched.** A replace that starts before a current value started is **422, fully rolled back**. The chain can only move forward in valid time. | Same. |
 | `end` | Sets superseded with `valid_until` (default now). | **rejected** (nothing to end). |
 | `retract` | Sets **rejected** (a correction); the row and its sources are kept. Verified human authority only. | Retracts a matching proposal if there is one, otherwise **rejected**. |
+| `correct` | **corrected**: the active row was *wrong*. It becomes `rejected` with `corrected_by` → a new row holding `correction` (`object`, `properties` (null deletes a key), `validFrom`, `validUntil`; unspecified fields carry over). Verified human authority only. | With `relationId`, a standalone historical record can be corrected (stays history). Otherwise **rejected**. |
+
+**`correct` vs `replace`.** `replace` (and `end`) record a **change in the
+world**: the old fact *was* true until `valid_until`, then it is `superseded`.
+`correct` records that **Amy's belief was wrong**: the old row keeps its
+original values and sources (plus the correction's source), gets no
+`valid_until`, and is marked `rejected` + `corrected_by`. Valid-time reads
+(`asOf`) then show the corrected value for the whole period; `knownAt` before
+the correction still shows what Amy believed. A row inside a supersession
+chain can't be corrected (that would rewrite neighbouring history; use
+`retract` + `replace`); identical "corrections" are refused. The database
+enforces the link (guard v2, migration 39): `corrected_by` only on rejected
+rows, set once, pointing at an accepted row with the same subject and
+predicate; history may become `rejected` only in the same update that sets
+`corrected_by`.
+
+Transaction time is never rewritten by a correction. Migration 39 replaces
+38's `memory_relations_times` with one change: a superseded (history) row
+that is later rejected keeps its `closed_at`. Without it, correcting a
+history row would move `closed_at` to the correction time and make
+`knownAt` reads claim that history was "believed current" in between, which
+it never was. Tests cover successive corrections of a current fact (each
+`knownAt` window shows the belief of its time, `asOf` always shows the final
+value, earlier rows' times are untouched) and of a historical record. This
+is still **not** a full bitemporal model: "what did Amy believe *about the
+past* at time K" is not a supported read.
+
+### Optimistic concurrency (`expectedVersion`)
+Every relation outcome and read carries the row's `version`. Pass it back as
+`expectedVersion` to say "apply this only if the fact is still what I saw":
+
+- it is checked against the targeted row (the `relationId`, or the active
+  row of the triple; for `replace`, the single current value of the subject
+  and predicate);
+- a mismatch, a missing row, or several current values for a `replace` is a
+  **version conflict**: the WHOLE proposal is rolled back to the savepoint
+  (no partial writes, including entities it created), audited with
+  `errorCode: "version_conflict"`, and returned as **409**;
+- every row that replaces or would replace another continues its version
+  lineage (`max + 1`): `replace`, `correct`, and also the *proposed* rows
+  from a low-trust `replace` or a conflicting `add`, so a writer holding the
+  pre-change version can't match the new row, even if a proposal is accepted
+  later. (`end`, `retract`, enrichment and merge transfers update the row in
+  place and bump its version.) Tested with four concurrent corrections at the same
+  version: exactly one wins.
 
 ### Concurrency
 - Each proposal runs on its **own pooled connection in its own transaction**.
 - Advisory transaction locks are taken in two sorted phases: all entity-name
-  keys (plus `self:<user>`), then all `(subject, predicate)` pairs. Proposals
-  can't deadlock and can't both create the same entity.
+  keys, name tokens (`tok:`), `self:<user>` and every id-referenced entity
+  (`merge:<id>`), then all `(subject, predicate)` pairs. Merges take the same
+  key families in the same two sorted phases (after the same per-caller
+  idempotency key), and row locks in id order, so proposals and merges can't
+  deadlock with each other. Proposals can't both create the same (or an
+  overlapping) entity, and can't attach a fact to an entity mid-merge. A
+  test races opposing and chained merges (A→B and B→A, C→A, C→B, B→C)
+  against id- and name-based proposals over several rounds: no deadlocks, and
+  only clean refusals.
 - `replace` reads the active set **under the `(subject, predicate)` lock** and
   `FOR UPDATE`, so concurrent replaces are serialized. Each sees the previous
   one's result. Undated replaces chain in commit order. Out-of-order dated
@@ -298,21 +410,90 @@ is deliberately not built now.
   leaves the row pending. Re-rendering is idempotent, so at-least-once delivery
   is safe.
 
+## `POST /memory/entities/merge` (WP3; human approval only)
+```jsonc
+{
+  "sourceEntityId": "<duplicate>",           // merged away (row kept, redirected)
+  "targetEntityId": "<survivor>",
+  "source": { "type": "human_correction", "ref": "amy-main", "messageRef": "1802" },
+  "idempotencyKey": "optional"
+}
+```
+A merge is an identity decision, so it is **never automatic**, and its
+authority comes from the **authenticated caller**, never the body: only a
+token whose policy is a logged-in human UI (`chat-ui`, i.e. Amy Lab) may
+merge. The body's `human_correction` source is recorded as provenance and
+grants nothing; `agent-service` is refused (403, audited) even when it cites
+a verified user message asking for the merge, and so is a body that merely
+claims to come from the UI. In one transaction the engine:
+
+1. locks both entities: the same advisory keys proposals use (names,
+   aliases, tokens, self, `merge:<id>`), taken as one sorted batch, then row
+   locks in id order, then the `(subject, predicate)` keys of every affected
+   relation (one sorted batch) and their rows in id order. The keys come
+   from a pre-read of the entities; if their names changed before the locks
+   were granted, the attempt restarts (up to 3 times, then 409) rather than
+   taking an extra lock out of order;
+2. validates the entities (same type, not a knowledge record, neither
+   already merged; the user's own entity can be a target but is never merged
+   away; another user's own entity is never involved);
+3. validates **every** relation transfer before writing: a relation between
+   the two entities (would become a self-relation), or an active fact the
+   target already has, refuses the whole merge with all conflicts listed;
+4. re-points every relation (history included) from source to target, through
+   the guard's merge exception (transaction-local `memory.merge_from` /
+   `memory.merge_into`; any other re-pointing is refused by the database);
+5. adds the source's name and aliases to the target as aliases (skipping any
+   another live entity uses), sets the source's `merged_into` / `merged_at`,
+   and re-points anything previously merged into the source (redirects stay
+   one hop);
+6. writes `memory_entity_merges` (moved relation ids, moved aliases, a
+   snapshot of the source), the `memory_write_log` audit row and outbox rows
+   for every affected entity.
+
+All six steps commit together. A conflict found in step 3 writes nothing;
+any database error after the entity checks rolls back to a savepoint, so no
+transfer, alias, redirect, merge record or outbox row survives, and the
+failure is audited (`rolled_back = true`, 409). A test injects a failure on
+the merge's last write and checks every table.
+
+The source row keeps its id, name, aliases and metadata. Afterwards, lookups
+by its names land on the target and `{id}` references follow the redirect,
+including a stale resolution selection that chose the merged entity (it
+resolves to the survivor; selections still can't cross callers or users).
+The database is the backstop: the guard refuses any relation insert or
+re-point whose subject or object has been merged away.
+
+**Responses:** **200** `{mergeId, writeLogId, status: "merged", movedRelationIds, movedAliases, warnings?}`;
+**400** malformed (including a non-`human_correction` source); **403** the
+caller isn't an authenticated human UI, or may not send `human_correction`;
+**404** entity missing; **409** transfer conflicts (`conflicts[]`), already
+merged, rolled back by the database, names changed during the merge, or
+idempotency key reused with a different request; **422** invalid merge. Every refusal after authentication is audited in `memory_write_log`.
+An unmerge is not implemented; `memory_entity_merges` records what it would
+need.
+
 ## Reads
 - `GET /memory/entities/resolve?name=&type=`: the same deterministic lookup,
-  read-only.
+  read-only: `{candidates, possible}` (exact/alias matches, then possible
+  matches with context).
 - `GET /memory/entities/:id/context?asOf=|knownAt=&includeProposed=&limit=`:
   the entity plus its one-hop relations in both directions. Each relation
-  carries `status`, valid and transaction times, and `sourceCount`. The
+  carries `status`, valid and transaction times, `version`, `supersededBy`,
+  `correctedBy` and `sourceCount`. The
   response names its `view`.
 
 ## Tests
-- `cd memory-engine && npm test` runs 22 unit tests (validation, trust policy,
+- `cd memory-engine && npm test` runs 26 unit tests (validation, trust policy,
   auth, provenance verification). The integration suite skips itself without a
   database.
 - `bash scripts/test-memory-service.sh` starts a throwaway pgvector container.
-  It applies migrations 23, 37 and 38, checks that 38 can be re-applied, rolled
-  back and re-applied, then runs **46 tests** (22 unit + 24 integration). They cover:
+  It applies migrations 23, 37, 38 and 39, checks that 38 and 39 can be
+  re-applied, rolled back (39's rollback restores 37's guard and 38's
+  trigger verbatim, and keeps a pre-existing `fuzzystrmatch`) and
+  re-applied, clones the migrated database once per integration suite, then
+  runs **86 tests** (26 unit + 60 integration: 24 write path, 11 resolution,
+  13 correction/versions, 12 merge). They cover:
   - everything above;
   - fabricated quotes, cross-user messages and Amy-authored "evidence";
   - refused `human_correction`;
@@ -320,7 +501,12 @@ is deliberately not built now.
   - auth (401/403/503);
   - concurrent duplicates;
   - out-of-order replaces;
-  - history protection.
+  - history protection;
+  - WP3: partial names can't silently duplicate, false-positive guards,
+    selections limited to the offered set, self-alias authority, merges
+    impossible without human authority and atomic under conflicts and
+    concurrent writers, corrections preserving history, stale versions
+    unable to overwrite concurrent updates.
 
 ## Deploying (not done in this PR)
 1. Set `MEMORY_API_TOKENS` and `MEMORY_ACTING_USERS` in `.env`. Without
@@ -334,12 +520,35 @@ is deliberately not built now.
 The existing memory-engine endpoints are unchanged and unauthenticated as
 before. Only `/memory/*` requires a token.
 
+## Deploying WP3 (not done in this PR)
+1. Back up `research`, then apply migration 39:
+   `docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U assistant -d postgres < postgres/init/39-memory-entity-resolution.sql`
+   It records in `memory_migration_notes` whether `fuzzystrmatch` already
+   existed (first apply wins), creates it only if missing, and calls
+   `levenshtein` schema-qualified, so a pre-existing install in any schema
+   is used where it is. Rollback:
+   `postgres/rollback/39-memory-entity-resolution.down.sql` restores 37's
+   guard and 38's times trigger verbatim, drops `fuzzystrmatch` **only if 39
+   created it** (and without CASCADE), and refuses once merges or corrections
+   exist. Both cases (pre-existing in a schema off the search_path, and
+   absent) are exercised by the test script. Creating the extension needs a
+   role that may create trusted extensions; the live `assistant` role does.
+2. Rebuild memory-engine only: `docker compose up -d --build --no-deps memory-engine`.
+3. `MEMORY_ACTING_USERS` stays empty until the authenticated chat identity
+   is settled.
+
+## Deliberately not in WP3
+- Caller migration (agent-service still doesn't call `/memory/*`)
+- An LLM call inside the engine (the caller's model chooses; the engine validates)
+- Automatic merges, near-match merges, unmerge
+- Evidence Registry changes, Graphiti retirement, the Obsidian exporter
+
 ## Deliberately not in WP2
-- Model-assisted resolution of ambiguous names
+- Model-assisted resolution of ambiguous names (done in WP3)
 - Callers (WP7). agent-service will need to pass the stored `memory_entries`
   id of the user turn it cites.
 - Retrieval expansion (WP5)
 - The exporter (WP6)
 - Per-service database roles
 - Full bitemporal history
-- Merging entities
+- Merging entities (done in WP3, human-approved only)

@@ -3,6 +3,7 @@ import { Pool } from "pg";
 import "../pg-types.js";
 import type { Config } from "../config.js";
 import { authenticate, type Caller } from "./auth.js";
+import { MergeRefusedError, submitMerge } from "./merge.js";
 import type { MessageLookup } from "./provenance.js";
 import { ProposalError, normalizeType } from "./proposal.js";
 import {
@@ -10,6 +11,7 @@ import {
   ProposalRejectedError,
   ProvenanceRefusedError,
   SourceNotAllowedError,
+  VersionConflictError,
   auditFailureCount,
   getEntityContext,
   submitProposal,
@@ -86,7 +88,8 @@ export function memoryRouter(deps: MemoryRouterDeps): Router {
   //   400 malformed envelope            (not logged)
   //   403 source type not allowed for this caller (not logged), or a
   //       human_correction claim that failed verification (LOGGED)
-  //   409 idempotency key reused by this caller with a different request
+  //   409 idempotency key reused by this caller with a different request,
+  //       or a stale expectedVersion (whole proposal rolled back, LOGGED)
   //   422 rolled back by a constraint   (LOGGED in a separate transaction)
   router.post("/proposals", async (req: AuthedRequest, res: Response) => {
     try {
@@ -97,8 +100,26 @@ export function memoryRouter(deps: MemoryRouterDeps): Router {
       if (e instanceof SourceNotAllowedError) return res.status(403).json({ error: e.message });
       if (e instanceof ProvenanceRefusedError) return res.status(403).json(e.response);
       if (e instanceof IdempotencyConflictError) return res.status(409).json({ error: e.message });
+      if (e instanceof VersionConflictError) return res.status(409).json(e.response);
       if (e instanceof ProposalRejectedError) return res.status(422).json(e.response);
       console.error("memory proposal failed:", e);
+      res.status(500).json({ error: e instanceof Error ? e.message : String(e) });
+    }
+  });
+
+  // POST /memory/entities/merge - human-approved merge (merge.ts).
+  //   200 merged; 400 malformed; 403 not verified human authority (LOGGED);
+  //   404 entity missing, 409 transfer conflicts / already merged,
+  //   422 invalid merge (all LOGGED); 409 idempotency key reuse.
+  router.post("/entities/merge", async (req: AuthedRequest, res: Response) => {
+    try {
+      res.status(200).json(await submitMerge(deps.getPool(), deps.lookupMessage, req.caller!, req.actingUserId ?? null, req.body));
+    } catch (e) {
+      if (e instanceof ProposalError) return res.status(400).json({ error: e.message });
+      if (e instanceof SourceNotAllowedError) return res.status(403).json({ error: e.message });
+      if (e instanceof MergeRefusedError) return res.status(e.httpStatus).json(e.response);
+      if (e instanceof IdempotencyConflictError) return res.status(409).json({ error: e.message });
+      console.error("memory merge failed:", e);
       res.status(500).json({ error: e instanceof Error ? e.message : String(e) });
     }
   });
@@ -116,7 +137,7 @@ export function memoryRouter(deps: MemoryRouterDeps): Router {
     if (!name) return res.status(400).json({ error: "name is required" });
     const type = typeof req.query.type === "string" ? normalizeType(req.query.type) : null;
     try {
-      res.json({ candidates: await resolveEntity(deps.getPool(), name, type) });
+      res.json(await resolveEntity(deps.getPool(), name, type, (req as AuthedRequest).actingUserId ?? null));
     } catch (e) {
       console.error("entity resolve failed:", e);
       res.status(500).json({ error: e instanceof Error ? e.message : String(e) });

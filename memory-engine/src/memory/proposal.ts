@@ -17,7 +17,7 @@ export const SOURCE_TYPES = [
 ] as const;
 export type SourceType = (typeof SOURCE_TYPES)[number];
 
-export const RELATION_MODES = ["add", "replace", "end", "retract"] as const;
+export const RELATION_MODES = ["add", "replace", "end", "retract", "correct"] as const;
 export type RelationMode = (typeof RELATION_MODES)[number];
 
 // Entity types that are knowledge RECORDS (a remembered sentence, a
@@ -48,10 +48,18 @@ const PREDICATE_RE = /^[a-z][a-z0-9_]{0,63}$/;
 const TYPE_RE = /^[a-z][a-z0-9_]{0,39}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+// A resolution SELECTION: the caller's answer to an earlier
+// needs_resolution/ambiguous outcome. `choose` is a candidate id from that
+// request's recorded set, or "new" (none of them - create).
+export interface ResolutionChoice {
+  requestId: string;
+  choose: string; // uuid | "new"
+}
+
 export type EntityRef =
   | { kind: "id"; id: string }
   | { kind: "self" }
-  | { kind: "name"; name: string; type: string | null };
+  | { kind: "name"; name: string; type: string | null; resolution?: ResolutionChoice };
 
 export interface NormalizedSource {
   type: SourceType;
@@ -68,6 +76,16 @@ export interface NormalizedEntity {
   description: string | null;
 }
 
+// mode "correct": what the fact SHOULD have been. Every field optional;
+// omitted fields keep the wrong row's value. A property set to null is
+// removed.
+export interface NormalizedCorrection {
+  object: EntityRef | null;
+  properties: Record<string, unknown> | null;
+  validFrom: string | null | undefined; // undefined = keep
+  validUntil: string | null | undefined;
+}
+
 export interface NormalizedRelation {
   index: number;
   subject: EntityRef;
@@ -78,6 +96,12 @@ export interface NormalizedRelation {
   validUntil: string | null;
   confidence: number;
   mode: RelationMode;
+  correction: NormalizedCorrection | null;
+  // Target a specific existing row (correct/end/retract of history).
+  relationId: string | null;
+  // Optimistic concurrency: the row this item modifies must be at exactly
+  // this version, else the whole proposal is rolled back (409).
+  expectedVersion: number | null;
 }
 
 export interface Rejection {
@@ -150,6 +174,15 @@ export function parseEntityRef(raw: unknown): EntityRef | string {
   }
   if (isSelfMarker(name) && (type === null || type === "person")) return { kind: "self" };
   if (type && RECORD_TYPES.has(type)) return `type '${type}' is a knowledge record; reference it by id`;
+  if (raw.resolution !== undefined) {
+    const r = raw.resolution;
+    if (!isPlainObject(r)) return "resolution must be {requestId, choose}";
+    const requestId = str(r.requestId);
+    const choose = str(r.choose);
+    if (!requestId || !UUID_RE.test(requestId)) return "resolution.requestId must be a uuid";
+    if (!choose || (choose !== "new" && !UUID_RE.test(choose))) return "resolution.choose must be a candidate id or \"new\"";
+    return { kind: "name", name, type, resolution: { requestId: requestId.toLowerCase(), choose: choose.toLowerCase() } };
+  }
   return { kind: "name", name, type };
 }
 
@@ -213,7 +246,8 @@ export function compareProperties(
 function refKey(ref: EntityRef): string {
   if (ref.kind === "id") return `id:${ref.id}`;
   if (ref.kind === "self") return "self";
-  return `name:${ref.type ?? ""}:${ref.name.toLowerCase()}`;
+  const sel = ref.resolution ? `|${ref.resolution.requestId}:${ref.resolution.choose}` : "";
+  return `name:${ref.type ?? ""}:${ref.name.toLowerCase()}${sel}`;
 }
 export { refKey };
 
@@ -301,11 +335,52 @@ export function normalizeProposal(body: unknown): NormalizedProposal {
     if (!(RELATION_MODES as readonly string[]).includes(mode)) return reject(`mode must be one of ${RELATION_MODES.join(", ")}`);
     // Ordinary conversation is not enough to retract an accepted fact; the
     // human_correction claim itself is then verified server-side.
-    if (mode === "retract" && source.type !== "human_correction") {
-      return reject("retract requires a human_correction source");
+    if ((mode === "retract" || mode === "correct") && source.type !== "human_correction") {
+      return reject(`${mode} requires a human_correction source`);
     }
 
-    relations.push({ index, subject, predicate, object, properties, validFrom, validUntil, confidence, mode });
+    let relationId: string | null = null;
+    if (raw.relationId !== undefined) {
+      const id = str(raw.relationId);
+      if (!id || !UUID_RE.test(id)) return reject("relationId must be a uuid");
+      relationId = id.toLowerCase();
+    }
+    let expectedVersion: number | null = null;
+    if (raw.expectedVersion !== undefined) {
+      if (!Number.isInteger(raw.expectedVersion) || (raw.expectedVersion as number) < 1) {
+        return reject("expectedVersion must be a positive integer");
+      }
+      expectedVersion = raw.expectedVersion as number;
+    }
+
+    let correction: NormalizedCorrection | null = null;
+    if (mode === "correct") {
+      const c = raw.correction;
+      if (!isPlainObject(c)) return reject("correct needs a correction object");
+      let cObject: EntityRef | null = null;
+      if (c.object !== undefined) {
+        const o = parseEntityRef(c.object);
+        if (typeof o === "string") return reject(`correction.object: ${o}`);
+        if (refKey(o) === refKey(subject)) return reject("correction.object is the subject");
+        cObject = o;
+      }
+      let cProps: Record<string, unknown> | null = null;
+      if (c.properties !== undefined) {
+        if (!isPlainObject(c.properties)) return reject("correction.properties must be an object");
+        cProps = c.properties;
+      }
+      const has = (k: string) => Object.prototype.hasOwnProperty.call(c, k);
+      const cFrom = has("validFrom") ? parseDate(c.validFrom) : undefined;
+      const cUntil = has("validUntil") ? parseDate(c.validUntil) : undefined;
+      if (cFrom === "invalid" || cUntil === "invalid") return reject("correction dates must be ISO dates");
+      if (!cObject && !cProps && cFrom === undefined && cUntil === undefined) return reject("correction changes nothing");
+      correction = { object: cObject, properties: cProps, validFrom: cFrom, validUntil: cUntil };
+    }
+
+    relations.push({
+      index, subject, predicate, object, properties, validFrom, validUntil, confidence, mode,
+      correction, relationId, expectedVersion,
+    });
   });
 
   return {

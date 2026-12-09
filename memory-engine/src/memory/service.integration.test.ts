@@ -34,7 +34,7 @@ const ui: Caller = { name: "chat-ui", policy: CALLER_POLICIES["chat-ui"] };
 describe("memory write path (integration)", { skip }, () => {
   let pool: Pool;
   before(() => {
-    pool = new Pool({ host: "127.0.0.1", port: Number(port), database: "research", user: "assistant", password: "test", max: 20 });
+    pool = new Pool({ host: "127.0.0.1", port: Number(port), database: "research_service", user: "assistant", password: "test", max: 20 });
   });
   after(async () => {
     await pool?.end();
@@ -113,7 +113,7 @@ describe("memory write path (integration)", { skip }, () => {
     const r3 = await propose({ source: conv(), entities: [{ name: "Never Heard Of It" }] });
     assert.equal(r3.entities[0].outcome, "not_found");
     assert.equal(await count("SELECT count(*) n FROM entities WHERE name = 'Never Heard Of It'"), 0);
-    const cands = await resolveEntity(pool, "contoso", null);
+    const cands = (await resolveEntity(pool, "contoso", null)).candidates;
     assert.equal(cands.length, 1);
     assert.equal(cands[0].matchedBy, "alias");
   });
@@ -130,7 +130,7 @@ describe("memory write path (integration)", { skip }, () => {
 
   test("knowledge records are never matched by name", async () => {
     await pool.query("INSERT INTO entities (type, name) VALUES ('fact', 'Postgres')");
-    const cands = await resolveEntity(pool, "Postgres", null);
+    const cands = (await resolveEntity(pool, "Postgres", null)).candidates;
     assert.ok(cands.every((c) => c.type !== "fact"));
     assert.equal(cands.length, 1);
   });
@@ -252,10 +252,10 @@ describe("memory write path (integration)", { skip }, () => {
     await assert.rejects(() => propose(body), ProposalRejectedError);
     assert.equal(await count("SELECT count(*) n FROM entities"), before, "the new entity from the same proposal was rolled back");
     assert.equal(await count("SELECT count(*) n FROM memory_write_log WHERE status = 'rejected' AND rolled_back AND idempotency_key = 'rollback-1'"), 1);
-    // The same key + same body replays the recorded rejection instead of retrying.
-    const replay = await propose(body);
-    assert.equal(replay.replayed, true);
-    assert.equal(replay.rolledBack, true);
+    // The same key + same body replays the recorded rejection (as the same
+    // error) instead of retrying.
+    await assert.rejects(() => propose(body), (e: unknown) =>
+      e instanceof ProposalRejectedError && e.response.replayed === true && e.response.rolledBack === true);
   });
 
   test("end closes a fact; retract needs a verified correction; history and sources survive", async () => {
