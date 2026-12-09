@@ -17,8 +17,21 @@
 //                          oracle temporal parse (reported separately: production
 //                          does not parse time from the question yet)
 //        --no-facts        leave the relation store empty (what live has today)
+//        --dump-first-pass <file>
+//                          v2: write each query's first-pass items (rendered as
+//                          agent-service renders them), the user's predicate
+//                          vocabulary and the corpus "today" - the input the
+//                          Planner benchmark (agent-service/scripts/
+//                          interpret_corpus.py) feeds to the real classifier
+//        --interpretations <file>
+//                          v2: that script's output. Each query then runs the
+//                          production flow: first pass -> the classifier's
+//                          memoryQuery through the engine's real parser and
+//                          grounding -> guided search -> agent-service's
+//                          routing rule; the FINAL prompt set is scored, and
+//                          interpretation quality is reported separately
 import { execFileSync } from "node:child_process";
-import { mkdirSync, writeFileSync, existsSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { performance } from "node:perf_hooks";
 import pg from "pg";
@@ -30,7 +43,9 @@ import { loadEmbeddings } from "./embeddings.js";
 import { loadFacts } from "./facts-loader.js";
 import { coverage, memoryCandidates, queryTerms } from "../src/retrieval/candidates.js";
 import { relationsCitingTurns, relationsMatching, visibleIn, type View } from "../src/retrieval/evidence.js";
-import { DEFAULT_POLICY, retrieveMemory, retrievalMode } from "../src/retrieval/retrieve.js";
+import { DEFAULT_POLICY, retrieveMemory, retrievalMode, type ContextItem, type RetrievalResult } from "../src/retrieval/retrieve.js";
+import { InterpretationError, parseInterpretation, predicateVocabulary, type MemoryInterpretation } from "../src/retrieval/interpretation.js";
+import { interpretationQuality, type InterpretedQuery } from "./interpretation-quality.js";
 import { gateDrift, isRelevantMemory, readProductionGate } from "./gate.js";
 import { RESULT_FORMAT } from "./check.js";
 import { readDenylist } from "./pii.js";
@@ -72,6 +87,22 @@ async function main() {
   const oracleTime = flag("--oracle-time");
   const noFacts = flag("--no-facts");
   if ((oracleTime || noFacts) && mode !== "v2") throw new Error("--oracle-time and --no-facts apply to --mode v2");
+  const firstPassPath = opt("--dump-first-pass");
+  const interpretationsPath = opt("--interpretations");
+  if ((firstPassPath || interpretationsPath) && mode !== "v2") throw new Error("--dump-first-pass and --interpretations apply to --mode v2");
+  if (interpretationsPath && oracleTime) throw new Error("--interpretations and --oracle-time are different time sources; pick one");
+  // One classifier result per query (agent-service/scripts/interpret_corpus.py).
+  interface ClassifierEntry { memoryQuery: Record<string, unknown> | null; multiTurn: boolean | null; error: string | null }
+  const interpretationsFile = interpretationsPath
+    ? (JSON.parse(readFileSync(interpretationsPath, "utf8")) as { meta: Record<string, unknown>; queries: Record<string, ClassifierEntry> })
+    : null;
+  if (interpretationsFile && interpretationsFile.meta?.corpusVersion !== corpus.manifest.corpusVersion) {
+    throw new Error(`--interpretations is for corpus ${String(interpretationsFile.meta?.corpusVersion)}, not ${corpus.manifest.corpusVersion}`);
+  }
+  // The corpus has no declared "now": the day after its last turn, so every
+  // turn is in the past and relative time ("last summer") resolves the way
+  // the oracle labels do.
+  const corpusToday = new Date(Math.max(...corpus.turns.map((t) => Date.parse(t.createdAt))) + 86_400_000).toISOString().slice(0, 10);
   if (writeBaseline && (mode !== "legacy")) throw new Error("--write-baseline records the legacy retrieval; v2 is compared against it");
   if (writeBaseline && dirty.length) {
     throw new Error(`--write-baseline needs a clean checkout so the baseline names an exact commit; uncommitted:\n  ${dirty.join("\n  ")}`);
@@ -169,23 +200,86 @@ async function main() {
   // One retrieval for a query, in the mode under test: the items scored
   // before (raw) and after (gated) agent-service's gate, a stable ordering
   // key (to detect unstable results) and per-item detail for the run file.
-  interface Retrieved { key: string; raw: ReturnedItem[]; gated: ReturnedItem[]; results: unknown[] }
+  interface Retrieved { key: string; raw: ReturnedItem[]; gated: ReturnedItem[]; results: unknown[]; interpreted?: InterpretedQuery }
   const memReader = new pg.Pool({ host: target.host, port: target.port, database: "memory", user: target.readerUser, password: target.readerPassword, max: 1 });
   const resReader = new pg.Pool({ host: target.host, port: target.port, database: "research", user: target.readerUser, password: target.readerPassword, max: 1 });
   await assertReaderCannotWrite(resReader, "research");
   const viewFor = (q: (typeof corpus.queries)[number]): View =>
     oracleTime && q.asOf ? { kind: "asOf", at: q.asOf } : oracleTime && q.knownAt ? { kind: "knownAt", at: q.knownAt } : { kind: "current" };
+  const itemKey = (it: ContextItem) => (it.kind === "turn" ? `t${it.id}` : `f${it.provenance.factId}`);
+  // A returned item by corpus id: a turn id, or the fact id the relation was loaded from.
+  const corpusIdOf = (it: ContextItem) =>
+    it.kind === "turn" ? turnId(it.id) : (factLoad.factOfRelation.get(it.provenance.factId) ?? it.provenance.factId);
+  const toReturned = (list: ContextItem[]): ReturnedItem[] => list.map((it) => it.kind === "turn"
+    ? { turn: turnId(it.id), tokens: it.tokens }
+    : { fact: factLoad.factOfRelation.get(it.provenance.factId) ?? it.provenance.factId, owner: it.provenance.userId, tokens: it.tokens });
+  // agent-service's rendering of a v2 item (memory_client._parse_results).
+  const rendered = (it: ContextItem) => (it.kind === "fact" ? `Recorded fact: ${it.text}` : it.content);
+
+  // The production flow for one query with the classifier's memoryQuery:
+  // first pass (no interpretation; what the quick reply saw) -> the
+  // engine's parser -> guided search -> agent-service's routing rule
+  // (context_builder.apply_memory_interpretation). Returns the FINAL
+  // prompt set: guided items only when they added evidence.
+  const interpret = async (q: (typeof corpus.queries)[number]) => {
+    const entry = interpretationsFile!.queries[q.id];
+    if (!entry) throw new Error(`--interpretations has no entry for ${q.id}`);
+    const vec = emb.query.get(q.id)!;
+    const first = await retrieveMemory(memReader, resReader, vec, q.text, { userId: q.user, policy: { maxItems: topK } });
+    let route = "not_memory";
+    let reason: string | null = null;
+    let parsed: MemoryInterpretation | null = null;
+    let guided: RetrievalResult | null = null;
+    const mq = entry.memoryQuery;
+    if (mq && mq.fromMemory === true) {
+      try {
+        parsed = parseInterpretation(mq);
+      } catch (e) {
+        if (!(e instanceof InterpretationError)) throw e;
+        route = "guided_rejected";
+        reason = e.message;
+      }
+      if (parsed) {
+        guided = await retrieveMemory(memReader, resReader, vec, q.text, { userId: q.user, interpretation: parsed, policy: { maxItems: topK } });
+        const seen = new Set(first.items.map(itemKey));
+        const fresh = guided.items.filter((i) => !seen.has(itemKey(i)));
+        route = fresh.length ? "agent_guided" : entry.multiTurn ? "agent_classifier" : "quick";
+      }
+    }
+    const final = route === "agent_guided" ? guided!.items : first.items;
+    const interpreted: InterpretedQuery = {
+      id: q.id,
+      memoryQuery: mq,
+      classifierMultiTurn: entry.multiTurn,
+      classifierError: entry.error,
+      route,
+      path: route === "agent_guided" || route === "agent_classifier" || entry.multiTurn ? "agent" : "quick",
+      parserRejection: reason,
+      grounding: guided?.interpretation
+        ? {
+          view: guided.interpretation.view, includeProposed: guided.interpretation.includeProposed,
+          bridges: guided.interpretation.bridges, entities: guided.interpretation.entities, ignored: guided.interpretation.ignored,
+        }
+        : null,
+      firstPass: first.items.map(corpusIdOf),
+      guided: guided ? guided.items.map(corpusIdOf) : null,
+      final: final.map(corpusIdOf),
+    };
+    return { final, ranked: guided ? guided.ranked : first.ranked, interpreted };
+  };
+
   const retrieve = async (q: (typeof corpus.queries)[number]): Promise<Retrieved> => {
     if (mode === "v2") {
-      const r = await retrieveMemory(memReader, resReader, emb.query.get(q.id)!, q.text, { userId: q.user, view: viewFor(q), policy: { maxItems: topK } });
-      const toReturned = (list: typeof r.items): ReturnedItem[] => list.map((it) => it.kind === "turn"
-        ? { turn: turnId(it.id), tokens: it.tokens }
-        : { fact: factLoad.factOfRelation.get(it.provenance.factId) ?? it.provenance.factId, owner: it.provenance.userId, tokens: it.tokens });
+      const viaInterp = interpretationsFile ? await interpret(q) : null;
+      const r = viaInterp
+        ? { items: viaInterp.final, ranked: viaInterp.ranked }
+        : await retrieveMemory(memReader, resReader, emb.query.get(q.id)!, q.text, { userId: q.user, view: viewFor(q), policy: { maxItems: topK } });
       const items = toReturned(r.items);
       return {
-        key: r.items.map((it) => (it.kind === "turn" ? `t${it.id}` : `f${it.provenance.factId}`)).join(","),
+        key: `${viaInterp?.interpreted.route ?? ""}:${r.items.map(itemKey).join(",")}`,
         raw: toReturned(r.ranked), // ranked eligible candidates, before the engine's relevance decision
         gated: items, // v2: memory-engine decided relevance; agent-service passes engine-decided items through
+        ...(viaInterp ? { interpreted: viaInterp.interpreted } : {}),
         results: r.items.map((it, i) => {
           const c = "fact" in items[i] ? classifyFact(q, items[i] as ReturnedFact) : classifyTurn(corpus, q, (items[i] as { turn: string }).turn);
           return {
@@ -221,6 +315,7 @@ async function main() {
   const latencies: number[] = [];
   const queryCounts: number[] = [];
   const unstable: string[] = [];
+  const interpretedQueries: InterpretedQuery[] = [];
   for (const q of corpus.queries) {
     dbQueries = 0;
     const t0 = performance.now();
@@ -230,6 +325,7 @@ async function main() {
     const again = await retrieve(q);
     const stable = got.key === again.key;
     if (!stable) unstable.push(q.id);
+    if (got.interpreted) interpretedQueries.push(got.interpreted);
     const score: QueryScore = {
       id: q.id, category: q.category, polarity: q.polarity, user: q.user,
       raw: scoreStage(corpus, q, got.raw, k, { factItems: mode === "v2" && !noFacts }),
@@ -247,6 +343,7 @@ async function main() {
       id: q.id, category: q.category, polarity: q.polarity, user: q.user, stable,
       ...(oracleTime && (q.asOf || q.knownAt) ? { view: viewFor(q) } : {}),
       latencyMs: Math.round(latencyMs * 100) / 100, dbQueries: count,
+      ...(got.interpreted ? { interpretation: got.interpreted } : {}),
       results: got.results,
       raw: stage(score.raw),
       gated: stage(score.gated),
@@ -255,6 +352,30 @@ async function main() {
   pg.Pool.prototype.query = origQuery;
   await memReader.end();
   await resReader.end();
+
+  // --dump-first-pass: the classifier benchmark's input.
+  if (firstPassPath) {
+    const memR = new pg.Pool({ host: target.host, port: target.port, database: "memory", user: target.readerUser, password: target.readerPassword, max: 1 });
+    const resR = new pg.Pool({ host: target.host, port: target.port, database: "research", user: target.readerUser, password: target.readerPassword, max: 1 });
+    const out: Array<Record<string, unknown>> = [];
+    const vocab = new Map<string, string[]>();
+    for (const q of corpus.queries) {
+      if (!vocab.has(q.user)) vocab.set(q.user, await predicateVocabulary(resR, q.user));
+      const first = await retrieveMemory(memR, resR, emb.query.get(q.id)!, q.text, { userId: q.user, policy: { maxItems: topK } });
+      out.push({
+        id: q.id, user: q.user, text: q.text,
+        firstPass: first.items.map((it) => ({ content: rendered(it), grounding: it.kind === "turn" ? it.grounding : "user_stated", kind: it.kind })),
+        vocabulary: vocab.get(q.user),
+      });
+    }
+    await memR.end();
+    await resR.end();
+    writeFileSync(firstPassPath, JSON.stringify({
+      kind: "memory-first-pass", corpusVersion: corpus.manifest.corpusVersion, relationStore: noFacts ? "empty" : "loaded",
+      today: corpusToday, queries: out,
+    }, null, 2) + "\n");
+    console.log(`wrote first-pass items for ${out.length} queries to ${firstPassPath}`);
+  }
 
   // Analysis only (--dump-candidates <file>): every v2 candidate's signals
   // and label, for setting the relevance rule from data. Not a scored run.
@@ -312,6 +433,7 @@ async function main() {
       retrieval: {
         mode,
         ...(mode === "v2" ? { oracleTime, relationStore: noFacts ? "empty" : "loaded", policy: DEFAULT_POLICY } : {}),
+        ...(interpretationsFile ? { interpretation: { source: interpretationsPath, classifier: interpretationsFile.meta, corpusToday } } : {}),
         implementation: mode === "v2" ? "memory-engine src/retrieval/retrieve.ts retrieveMemory" : corpus.manifest.retrieval.implementation,
         topK,
         candidateLimit: Math.max(topK * 4, 20),
@@ -332,6 +454,7 @@ async function main() {
         replayAdjustments: factLoad.adjustments,
       },
     },
+    ...(interpretationsFile ? { interpretationQuality: interpretationQuality(corpus, interpretedQueries, corpusToday) } : {}),
     summary: {
       ...summarize(scores),
       performance: {
