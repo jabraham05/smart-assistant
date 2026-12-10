@@ -202,6 +202,38 @@ def test_normalize_output_does_not_force_media_for_an_ordinary_informational_que
     assert result.multi_turn is False
 
 
+# Real, live-verified gap (Checkpoint 3, Workstream 2 baseline, 2026-12-10):
+# "What's the weather right now?" got zero tool calls, and "What's the
+# weather in Seattle today?" called knowledge_lookup instead of
+# weather_get - the scheduling/media fix above never covered the info
+# group. Regression tests for the exact phrasings from that baseline, plus
+# a positive test that mentioning "weather" in an unrelated informational
+# question still takes the fast path.
+def test_normalize_output_forces_info_and_multi_turn_for_weather_right_now():
+    result = _normalize_output(
+        _output(multiTurn=False, toolsNeeded=[]), "What's the weather right now?", None
+    )
+    assert "info" in result.relevant_groups
+    assert result.multi_turn is True
+    assert "weather_get" in result.relevant_tools
+
+
+def test_normalize_output_forces_info_and_multi_turn_for_weather_in_a_city():
+    result = _normalize_output(
+        _output(multiTurn=False, toolsNeeded=[]), "What's the weather in Seattle today?", None
+    )
+    assert "info" in result.relevant_groups
+    assert result.multi_turn is True
+
+
+def test_normalize_output_does_not_force_info_for_an_unrelated_mention_of_weather():
+    result = _normalize_output(
+        _output(multiTurn=False, toolsNeeded=[]), "What's the history of weather forecasting?", None
+    )
+    assert "info" not in result.relevant_groups
+    assert result.multi_turn is False
+
+
 def test_normalize_output_unknown_group_filtered_out():
     result = _normalize_output(
         _output(multiTurn=True, toolsNeeded=["media", "not-a-real-group"]), "play music", None

@@ -189,6 +189,21 @@ MEDIA_ACTION_INTENT = re.compile(
     r"\b(play|pause|resume|skip|stop)\b.{0,20}\b(music|song|track|spotify|playlist)\b",
     re.IGNORECASE,
 )
+
+# Real, live-verified gap (Checkpoint 3, Workstream 2 baseline, 2026-12-10):
+# the model's own multiTurn judgment skipped weather_get entirely for
+# "What's the weather right now?" (zero tool calls) and called the wrong
+# tool (knowledge_lookup) for "What's the weather in Seattle today?" - the
+# scheduling/media fix above never covered the info group. Narrow by
+# design: only an actual weather request shape, not every passing mention
+# of the word "weather" (e.g. "the history of weather forecasting" must
+# not force this).
+WEATHER_INTENT = re.compile(
+    r"\bwhat'?s\s+the\s+weather\b|\bhow'?s\s+the\s+weather\b|"
+    r"\bweather\s+(right\s+now|today|tomorrow|outside|here|currently|"
+    r"this\s+(morning|afternoon|evening|weekend))\b|\bweather\s+in\s+\w+",
+    re.IGNORECASE,
+)
 NEEDS_CURRENT_INFO_INTENT = re.compile(
     r"\b(latest|newest|most\s+recent|current)\s+(\w+\s+)?(version|release|price|update|model|edition)\b",
     re.IGNORECASE,
@@ -716,6 +731,10 @@ def _normalize_output(
 
     if MEDIA_ACTION_INTENT.search(chat_input) and "media" not in relevant_groups:
         relevant_groups.append("media")
+        multi_turn = True
+
+    if WEATHER_INTENT.search(chat_input) and "info" not in relevant_groups:
+        relevant_groups.append("info")
         multi_turn = True
 
     explicit_research = bool(EXPLICIT_RESEARCH_REQUEST.search(chat_input))
