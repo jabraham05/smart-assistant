@@ -36,6 +36,40 @@ class MemorySearchResult:
     # 'ungrounded' if memory-engine ever omits it (shouldn't happen post-
     # migration, but never trust-by-default on a missing field).
     grounding: str = "ungrounded"
+    # memory-engine retrieval v2 already decided this item is relevant
+    # (coverage/similarity/status/time/budget, per user). The legacy score
+    # gate (is_relevant_memory) must not second-guess it - its thresholds
+    # were set for legacy RRF scores, not v2's.
+    engine_decided: bool = False
+    # 'turn' (a stored conversation turn) | 'fact' (a stored relation,
+    # rendered with its status/validity, e.g. "(proposed)").
+    kind: str = "turn"
+
+
+def _parse_results(raw: list[dict]) -> list[MemorySearchResult]:
+    out: list[MemorySearchResult] = []
+    for r in raw:
+        is_fact = r.get("role") == "fact"
+        out.append(
+            MemorySearchResult(
+                # A fact item reads as what it is - a recorded fact, not a
+                # chat line - so the model can't mistake it for either side
+                # of an old conversation.
+                content=f"Recorded fact: {r['content']}" if is_fact else r["content"],
+                role=r["role"],
+                session_id=r["sessionId"],
+                domain=r.get("domain"),
+                task_context_id=r.get("taskContextId"),
+                created_at=r["createdAt"],
+                score=r["score"],
+                keyword_overlap_count=r["keywordOverlapCount"],
+                query_lexeme_count=r["queryLexemeCount"],
+                grounding=r.get("grounding", "ungrounded"),
+                engine_decided=bool(r.get("engineDecided")),
+                kind="fact" if is_fact else "turn",
+            )
+        )
+    return out
 
 
 async def search_memory(config: Config, query: str, user_id: str, top_k: int = 5) -> list[MemorySearchResult]:
@@ -53,22 +87,7 @@ async def search_memory(config: Config, query: str, user_id: str, top_k: int = 5
             )
             if not res.is_success:
                 return []
-            results = res.json().get("results") or []
-            return [
-                MemorySearchResult(
-                    content=r["content"],
-                    role=r["role"],
-                    session_id=r["sessionId"],
-                    domain=r.get("domain"),
-                    task_context_id=r.get("taskContextId"),
-                    created_at=r["createdAt"],
-                    score=r["score"],
-                    keyword_overlap_count=r["keywordOverlapCount"],
-                    query_lexeme_count=r["queryLexemeCount"],
-                    grounding=r.get("grounding", "ungrounded"),
-                )
-                for r in results
-            ]
+            return _parse_results(res.json().get("results") or [])
     except Exception:
         logger.exception("memory-engine search failed")
         return []

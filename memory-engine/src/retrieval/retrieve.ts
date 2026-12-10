@@ -142,6 +142,22 @@ export function contentTerms(terms: QueryTerms, view: View): QueryTerms {
   return { weights };
 }
 
+// Equal rank: decided by the data, never by a random id - a relation's
+// UUID differs between databases holding the same facts, so a UUID
+// tie-break made the cut at maxItems arbitrary. Facts before turns; the
+// more recently accepted fact first, then the fact's text; turns oldest
+// first (insertion order). Ids only as the last resort. Plain code-unit
+// comparison, not localeCompare (locale-independent).
+const cmp = (x: string, y: string) => (x < y ? -1 : x > y ? 1 : 0);
+export function tieBreak(a: ContextItem, b: ContextItem): number {
+  if (a.kind !== b.kind) return a.kind === "fact" ? -1 : 1;
+  if (a.kind === "fact" && b.kind === "fact") {
+    const at = (i: typeof a) => (i.provenance.acceptedAt ? Date.parse(i.provenance.acceptedAt) : 0);
+    return at(b) - at(a) || cmp(a.text, b.text) || cmp(a.provenance.factId, b.provenance.factId);
+  }
+  return (a as { id: number }).id - (b as { id: number }).id;
+}
+
 function cut(text: string, maxTokens: number): { text: string; truncated: boolean } {
   const maxChars = maxTokens * 4;
   if (text.length <= maxChars) return { text, truncated: false };
@@ -245,8 +261,7 @@ export async function retrieveMemory(
   }
 
   const rank = (i: ContextItem) => i.coverage + (i.kind === "turn" ? i.similarity : p.factRankSimilarity);
-  const key = (i: ContextItem) => (i.kind === "turn" ? `t${String(i.id).padStart(20, "0")}` : `f${i.provenance.factId}`);
-  const byRank = (a: ContextItem, b: ContextItem) => rank(b) - rank(a) || key(a).localeCompare(key(b));
+  const byRank = (a: ContextItem, b: ContextItem) => rank(b) - rank(a) || tieBreak(a, b);
   const turns = eligibleTurns.filter((t) => t.relevant && !t.covered).map((t) => t.item);
   const directItems = [...[...direct.values()].map((f) => factItem(f, "direct")), ...turns].sort(byRank);
   const expansionItems = [...expansion.values()].map((f) => factItem(f, "expansion", f.pivot)).sort(byRank);

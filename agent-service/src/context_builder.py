@@ -203,9 +203,12 @@ async def build_context(
     )
     logger.debug("TIMING context-gather session=%s took=%.2fs", session_id, time.monotonic() - _t)
 
+    # A v2 item's relevance was already decided by memory-engine; the legacy
+    # score gate (unchanged) applies only to legacy results.
     relevant_memory_results = [
         m for m in memory_results
-        if memory_client.is_relevant_memory(m, config.memory_min_relevance_score, config.memory_min_keyword_overlap)
+        if m.engine_decided
+        or memory_client.is_relevant_memory(m, config.memory_min_relevance_score, config.memory_min_keyword_overlap)
     ]
     relevant_knowledge_results = [
         k for k in knowledge_results
