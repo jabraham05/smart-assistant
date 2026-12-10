@@ -39,6 +39,12 @@ ACTION_TOOLS = [
     "task_context_manage",
     "project_complete",
     "learning_mode_control",
+    # Checkpoint 3, Workstream 2 baseline (2026-12-10): "Forget that I told
+    # you my favorite color is teal" got "Got it, sir." with zero tool
+    # calls - memory_forget was never in this list, so is_confabulated_action
+    # could not flag it regardless of phrasing. A scoping gap, not an
+    # untested one.
+    "memory_forget",
 ]
 
 _CLAIMS_COMPLETED_ACTION = re.compile(

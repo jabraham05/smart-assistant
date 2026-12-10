@@ -63,6 +63,33 @@ def test_is_confabulated_action_does_not_flag_bare_confirmation_when_tool_actual
     assert is_confabulated_action("Music started, sir.", ["spotify_control"], ["spotify_control"]) is False
 
 
+# Checkpoint 3, Workstream 2 baseline (2026-12-10): memory_forget was never
+# in ACTION_TOOLS, so a confabulated "forgot that" claim could not be
+# flagged regardless of phrasing - a scoping gap, not an untested one.
+# Regression test for a phrasing the EXISTING claim regexes already
+# recognize, now that the tool is in scope.
+def test_is_confabulated_action_flags_memory_forget_claim_with_no_matching_call():
+    assert is_confabulated_action("I've removed that from memory, sir.", ["memory_forget"], []) is True
+
+
+def test_is_confabulated_action_does_not_flag_memory_forget_when_actually_called():
+    assert is_confabulated_action(
+        "I've removed that from memory, sir.", ["memory_forget"], ["memory_forget"]
+    ) is False
+
+
+# Known, documented limitation left out of scope here: Amy's actual
+# confirmation voice for forget requests ("Understood, sir.", "Got it,
+# sir.") is a bare acknowledgment with no action verb at all, so it still
+# isn't caught by any existing regex even with memory_forget now in
+# ACTION_TOOLS - widening the claim regexes to catch bare acknowledgments
+# would risk false-flagging ordinary agreeable replies unrelated to any
+# action. Documented as a separate, not-yet-authorized follow-up, not
+# silently expanded into this fix.
+def test_is_confabulated_action_does_not_yet_catch_a_bare_acknowledgment_forget_reply():
+    assert is_confabulated_action("Understood, sir.", ["memory_forget"], []) is False
+
+
 # The fast-path "No events are scheduled, sir." case from the same battery
 # is a DIFFERENT failure mode (see has_unsupported_negative_state_claim
 # below) - a negative claim, not a claimed completed action - and must not
