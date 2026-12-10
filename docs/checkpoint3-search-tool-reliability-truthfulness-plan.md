@@ -133,6 +133,48 @@ provider changes were made or are authorized by it. Acceptance criteria
 for this workstream are not met - a fix is not yet scoped or authorized;
 that remains a separate, later decision.
 
+**Review of this baseline**: three things stand out. First, the central
+failure is epistemic, not simply retrieval-related - the Nobel result was
+genuinely retrieved, but the reply promoted an incomplete search result
+into a definitive current-world claim; search did its job, the claim
+built on top of it didn't distinguish "what I found" from "what is true."
+Second, grounding has to operate at claim level, not answer level - the
+NVIDIA answer shows why: most of its figures were supported, but one
+fabricated attribution ("Morningstar $132.35") and one unflagged
+self-contradiction (the dividend-yield claim) undermine the answer
+despite the majority of it being correctly grounded. Third, the positive
+control matters on its own terms: the JWST response shows Amy CAN
+communicate uncertainty while still providing useful, evidence-backed
+information - the failure mode elsewhere isn't an inability to hedge, it's
+not choosing to when the evidence doesn't support precision.
+
+The Bitcoin and SpaceX examples also deserve separate attention because
+they expose two distinct failures, not one: Bitcoin is a case of
+selecting explicitly stale evidence over fresher evidence that was
+retrieved in the same turn; SpaceX is a case of denying access to
+information immediately after retrieving it. These are different
+failures with likely different fixes, not two instances of the same bug.
+
+**One recommendation before any implementation planning**: keep the
+investigation focused on the existing retrieval-to-response boundary.
+Don't prematurely assume that adding another regex to
+`has_ungrounded_specifics` solves this - the findings above suggest at
+least four separable questions, which may need different enforcement
+mechanisms and should not be conflated into one fix:
+- Claim-to-source traceability (NVIDIA's fabricated attribution).
+- Evidence freshness (the Nobel Prize's unhedged staleness).
+- Conflict resolution (Bitcoin's backward resolution of a conflict it
+  correctly noticed).
+- Honest representation of tool availability and execution (SpaceX's
+  denial of access immediately after a real, successful call).
+
+**Checkpoint status: Workstream 1 baseline complete; acceptance not met;
+implementation not authorized.** This measurement, the review above, and
+`checkpoint3_baseline_results.json` as its raw evidence are preserved
+as-is - no further investigation is needed before recording this
+baseline. Workstreams 2 and 3 remain independently pending, per this
+document's own non-combination rule.
+
 **Explicit non-goals**: not a search-provider swap, not a new search tool,
 not a RAG/retrieval architecture redesign, not a change to
 `knowledge_lookup`'s/`web_search`'s own truncation caps (already tuned this
