@@ -473,3 +473,15 @@ verb. This is an observation, not a fix: tuning on this set is not allowed.
   - both flags stay off; WP5 acceptance is still not met;
   - no tuning against this set; if anything changes, the next measurement
     needs a new held-out version.
+
+## Decision (2026-12-10)
+
+- **Disabled by default.** PR #131 is kept as an **experimental capability,
+  disabled**. Both flags stay off, and it is not production-ready.
+- **What it established:** the interpretation approach (this model, prompt and
+  contract) fails its acceptance test. It also isolated a separate retrieval
+  weakness: plain v2 returns wrong-direction facts on lexical match (H08, H09).
+- **No more prompt work on mq-2.** No model, sampling or extra-call changes
+  either. WP5 acceptance remains open.
+- **Next engineering effort:** retrieval directionality, measured on the
+  existing gates. Any later interpretation change needs a new held-out version.
