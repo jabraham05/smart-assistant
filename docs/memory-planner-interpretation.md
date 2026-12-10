@@ -355,3 +355,121 @@ Interpretation **consistency** (agreement between two identical runs):
   - proposals vs current facts;
   - abstention;
   - consistency over repeated identical questions.
+
+## Held-out evaluation: planner-heldout-v1 (2026-12-10)
+
+- **Set:** 30 cases authored by the user from the authoring pack only, with
+  no v1 questions, labels or results (`evaluation/planner-heldout/v1/SPEC.md`).
+- **Encoding:** `cases.json` holds each case's expected interpretation in
+  contract terms. One premise was corrected: in H13 the user's Fabrikam team
+  is Data Platform; "logistics data" was the Contoso team.
+- **Runs:** three identical runs on the frozen implementation: `qwen3.5:9b`
+  (digest `56671c2a…`), instructions mq-2, constrained decoding, production
+  sampling.
+- **Reproduce:** `run.ts --questions` (first pass, then the real classifier,
+  then the engine parser, guided search and routing), then
+  `evaluation/heldout-score.ts`.
+- **Full report:** `evaluation/planner-heldout/v1/runs/2026-12-10-qwen3.5-9b-mq-2-x3.json`.
+
+### Interpretation (scored against expected fields; retrieval never changes it)
+
+| dimension | score | applicable (case × run) |
+|---|---|---|
+| memory intent (fromMemory) | 1.00 | 90 |
+| entity resolution | 0.93 | 84 |
+| predicate / relationship meaning | 0.47 | 90 |
+| **subject-object direction** | **0.04** | 82 |
+| temporal view: all cases / the 8 time cases | 0.81 / **0.38** | 90 / 24 |
+| temporal precision: all cases / the 8 time cases | 0.87 / 0.58 | 90 / 24 |
+| proposed status | 0.99 | 90 |
+| abstention where required | 0.88 | 48 |
+
+- **Fully correct cases:** none in every run; 5 of 30 in at least one run.
+- **Critical failures:** 48 across 90 case-runs.
+
+| critical failure | count |
+|---|---|
+| reversed direction, mostly the user put on the object side | 16 |
+| unsupported predicate chosen to fill the schema (e.g. `allergic_to` for "Am I vegan?", `has_anniversary` for "Is Biscuit my dog?") | 16 |
+| asOf / knownAt confused | 8 |
+| a time constraint invented on a current question | 3 |
+| a superseded fact reaching the prompt as evidence (from invented or wrong time views) | 3 |
+| a person's marriage assigned to the user (H01) | 1 |
+| cross-user leakage | **0** |
+
+**Direction is the dominant failure.** Of the 79 direction failures:
+- 31 put the user on the object side: "Where was I living…" became
+  `lives_in(?, user)`, and "Who is my current manager?" became
+  `reports_to(?, user)`;
+- 33 gave no predicate;
+- 15 left both sides open.
+
+The mq-2 instructions' only direction example is "who coaches me → object
+user". The model appears to generalise "me" to object regardless of the
+verb. This is an observation, not a fix: tuning on this set is not allowed.
+
+**Time (the 8 time cases):**
+- the view was right on 9 of 24 runs;
+- "what had Amy recorded by June 1" (H19) was right in all three runs;
+- "who was **actually** my manager on September 5" (H21) was never `asOf`;
+- whenever a date was given, its precision matched the question.
+
+### Repeatability (3 runs)
+
+| agreement | |
+|---|---|
+| exact interpretation | 10% |
+| fromMemory | 100% |
+| entities | 90% |
+| predicates with direction / predicates only | 10% / 13% |
+| time view / view with date | 73% / 70% |
+| includeProposed | 97% |
+| abstention outcome | 90% |
+| whole score vector | 23% |
+| route | 53% |
+| final prompt items | 90% |
+
+### Retrieval (separate)
+
+- **Expected facts reached the prompt:** 34 of 84.
+- **Forbidden facts in the prompt:** 9, with 0 cross-user.
+  - 6 came from the first pass, plain v2 with no interpretation, on the quick
+    path: H08 ("Who does Project Lumen sponsor?") got "Morgan Lee sponsors
+    Project Lumen", and H09 ("Who reports to me?") got "the user reports to
+    Morgan Lee". Plain v2 matches the reversed fact on its words. This is an
+    existing retrieval behaviour, independent of interpretation.
+  - 3 came from wrong time views (H18, H24).
+- **Routes:** 62 quick, 24 agent (classifier), 4 agent (guided).
+
+### Not attributable to the model
+
+- **Engine: an exact name is ambiguous when it's part of a longer name.** For
+  `eval-u1`, "Fabrikam" isn't offered (H13), because the store also holds
+  "Fabrikam Riverton office" and the resolver treats a name contained in
+  another as ambiguous, even when it is exactly one entity's whole name.
+  Frozen and reported, not changed.
+- **Contract: the two-hop case can't be expressed.** H05, "my sister" →
+  Jamie Rivera → works_at, needs a chain. Relations are independent hints and
+  Jamie isn't named in the message. Its entity and direction are scored N/A.
+- **Fixture: partial person names aren't offered.** H16's "Jamie" isn't
+  offered because the v1 fixture types every entity "thing". Its entity is
+  scored N/A.
+
+### Reading
+
+- **This model, prompt and contract don't interpret memory questions well
+  enough to enable.**
+  - Direction, the property grounding relies on, is almost never right.
+  - The model fills required slots with plausible but wrong predicates rather
+    than abstaining.
+  - The asOf/knownAt distinction is unreliable even with explicit wording
+    ("actually", "believe").
+- **The safeguards held.** There was no cross-user leakage. Every refused or
+  ungrounded part was reported. Wrong interpretations mostly made retrieval
+  return nothing extra rather than wrong evidence.
+- **The first pass is fallible too.** Its wrong-direction lexical matches
+  (H08, H09) reach the prompt without any interpretation, on the quick path.
+- **Status unchanged:**
+  - both flags stay off; WP5 acceptance is still not met;
+  - no tuning against this set; if anything changes, the next measurement
+    needs a new held-out version.

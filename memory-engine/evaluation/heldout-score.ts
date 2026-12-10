@@ -71,6 +71,17 @@ function score(c: Case, rc: RunCase) {
     d.predicate = wrong.length ? 0 : hit || e.abstainOk ? 1 : 0;
     for (const p of wrong) critical.push(`unsupported predicate ${p}`);
     const matching = mq.relations.filter((r) => allowed.has(r.predicate));
+    // Any reversal is critical (SPEC), not only the hand-listed patterns:
+    // an expected predicate in exactly the mirror of every accepted
+    // orientation. Symmetric predicates have no reversal.
+    const SYMMETRIC = new Set(["married_to", "sibling_of", "neighbor_of", "met_with", "knows"]);
+    for (const r of matching) {
+      if (SYMMETRIC.has(r.predicate) || (r.subject === "" && r.object === "")) continue;
+      const fits = e.relation.orientations.some(([s, o]) => slotMatch(s, r.subject) && slotMatch(o, r.object));
+      const mirrored = e.relation.orientations.some(([s, o]) => slotMatch(o, r.subject) && slotMatch(s, r.object));
+      const listed = e.critical.some((p) => slotMatch(p.predicate, r.predicate) && slotMatch(p.subject, r.subject) && slotMatch(p.object, r.object));
+      if (!fits && mirrored && !listed) critical.push(`${r.predicate}(${r.subject || "?"}, ${r.object || "?"}): reverses direction`);
+    }
     if (matching.length && !(unreachableEntity && c.id === "H05")) {
       d.direction = matching.every((r) => e.relation!.orientations.some(([s, o]) => slotMatch(s, r.subject) && slotMatch(o, r.object))) ? 1 : 0;
     } else if (!matching.length && !e.abstainOk) {
