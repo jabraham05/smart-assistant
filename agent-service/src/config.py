@@ -94,6 +94,13 @@ class Config:
     knowledge_min_relevance_score: float
     knowledge_min_keyword_overlap: int
     knowledge_strong_relevance_score: float
+    # The Planner's memory interpretation (respond.py MEMORY_QUERY_*): the
+    # judgment call also reads the question for memory, and a guided second
+    # search runs before any reply is sent. Off unless exactly "true", and
+    # inert unless memory-engine itself runs retrieval v2 (/predicates
+    # reports its mode). Off = the classifier's schema and prompt are
+    # byte-identical to before.
+    memory_interpretation_enabled: bool = False
 
 
 # Real incident this exists to prevent: live-testing this session wrote
@@ -197,4 +204,5 @@ def load_config(env: dict[str, str] | None = None) -> Config:
         knowledge_min_relevance_score=_float_env(env, "KNOWLEDGE_MIN_RELEVANCE_SCORE", 0.02),
         knowledge_min_keyword_overlap=_int_env(env, "KNOWLEDGE_MIN_KEYWORD_OVERLAP", 1),
         knowledge_strong_relevance_score=_float_env(env, "KNOWLEDGE_STRONG_RELEVANCE_SCORE", 0.02),
+        memory_interpretation_enabled=env.get("MEMORY_INTERPRETATION_ENABLED") == "true",
     )

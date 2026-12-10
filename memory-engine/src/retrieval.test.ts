@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { visibleIn } from "./retrieval/evidence.js";
-import { contentTerms, renderFact, retrievalMode, retrieveMemory } from "./retrieval/retrieve.js";
+import { contentTerms, renderFact, retrievalMode, retrieveMemory, tieBreak } from "./retrieval/retrieve.js";
 
 const fact = (o: Partial<Parameters<typeof visibleIn>[0]>) => ({
   status: "active", validFrom: null, validUntil: null, acceptedAt: "2025-01-01T00:00:00Z", closedAt: null, ...o,
@@ -50,6 +50,24 @@ test("mode flag: legacy by default, v2 on request, anything else refused", () =>
   assert.equal(retrievalMode(undefined), "legacy");
   assert.equal(retrievalMode("v2"), "v2");
   assert.throws(() => retrievalMode("V2 "));
+});
+
+test("equal rank is broken by the data, never by a database-generated id", () => {
+  const fact = (factId: string, text: string, acceptedAt: string | null) => ({
+    kind: "fact" as const, via: "direct" as const, subject: "s", predicate: "p", object: "o", properties: {}, text, coverage: 1, matched: [],
+    provenance: { factId, userId: "u1", status: "active", validFrom: null, validUntil: null, acceptedAt, closedAt: null, sources: [] }, tokens: 5,
+  });
+  const turn = (id: number) => ({
+    kind: "turn" as const, via: "direct" as const, id, sessionId: "s", role: "user", content: "c", truncated: false, createdAt: new Date(0),
+    grounding: "user_stated", domain: null, taskContextId: null, similarity: 0, coverage: 1, matched: [], supports: [], tokens: 5,
+  });
+  const older = fact("ffff", "b fact", "2025-01-01T00:00:00Z"), newer = fact("0000", "z fact", "2026-01-01T00:00:00Z");
+  assert.ok(tieBreak(newer, older) < 0, "more recently accepted first, whatever the ids");
+  // The same two facts with ids swapped (another database): same order.
+  assert.ok(tieBreak(fact("0000", "a", "2025-01-01T00:00:00Z"), fact("ffff", "b", "2025-01-01T00:00:00Z")) < 0);
+  assert.ok(tieBreak(fact("ffff", "a", "2025-01-01T00:00:00Z"), fact("0000", "b", "2025-01-01T00:00:00Z")) < 0, "text before id");
+  assert.ok(tieBreak(older, turn(1)) < 0 && tieBreak(turn(1), older) > 0, "facts before turns");
+  assert.ok(tieBreak(turn(3), turn(7)) < 0, "turns in insertion order");
 });
 
 test("v2 refuses to run without a user", async () => {

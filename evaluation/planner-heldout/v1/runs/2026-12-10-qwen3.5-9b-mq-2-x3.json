@@ -1,0 +1,4518 @@
+{
+  "dataset": "planner-heldout-v1",
+  "runs": 3,
+  "classifier": {
+    "model": "qwen3.5:9b",
+    "digest": "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90",
+    "ollama": "http://localhost:11434",
+    "think": false,
+    "numPredict": 2048,
+    "sampling": "production defaults (no seed)"
+  },
+  "instructions": {
+    "version": "mq-2",
+    "memoryQuerySha256": "efdf4e4f0c3cc39350f18a7ab304f2632f7f4a7f717f2d11ee55ae02a8d2c114",
+    "respondInstructionsSha256": "0b1ebef0fa11930654c05f139bc04f477b952dc94197987489efe3a417631852",
+    "schemaSha256": "f41a9cf85210b63acec7a110b32c2e39dfce284b323932222561eeeda06b4ac0",
+    "constrainedDecoding": true,
+    "schemaBuilderSha256": "5bf2f87abaa6ec923112bd1769da49f99788b73da07a85c95e87d580ffa18ceb",
+    "datePattern": "^[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$",
+    "maxVocabularyChars": 1200
+  },
+  "interpretation": {
+    "dimensions": {
+      "fromMemory": {
+        "applicable": 90,
+        "score": 1
+      },
+      "entities": {
+        "applicable": 84,
+        "score": 0.929
+      },
+      "predicate": {
+        "applicable": 90,
+        "score": 0.467
+      },
+      "direction": {
+        "applicable": 82,
+        "score": 0.037
+      },
+      "timeView": {
+        "applicable": 90,
+        "score": 0.811
+      },
+      "timePrecision": {
+        "applicable": 90,
+        "score": 0.867
+      },
+      "proposed": {
+        "applicable": 90,
+        "score": 0.989
+      },
+      "abstention": {
+        "applicable": 48,
+        "score": 0.875
+      }
+    },
+    "overall": 0.745,
+    "casesFullyCorrectEveryRun": 0,
+    "casesFullyCorrectInSomeRun": 5,
+    "unreachableByContract": [
+      {
+        "id": "H05",
+        "why": "Two-hop (sister -> Jamie Rivera -> works_at): the contract's relations are independent hints and 'Jamie Rivera' is not written in the message, so it is not on the name menu. Entity and direction for 'Jamie as subject' cannot be expressed; scored N/A, reported as a contract gap."
+      },
+      {
+        "id": "H16",
+        "why": "'Jamie' is part of a person's name, offered only for entities typed person; the v1 fixture types every entity 'thing', so it is not on this fixture's name menu. Entity scored N/A, reported as a fixture/menu gap; born_on with an open subject also passes direction."
+      }
+    ]
+  },
+  "critical": {
+    "total": 48,
+    "byKind": {
+      "married_to(...)": 1,
+      "unsupported predicate <predicate>": 16,
+      "invents a time constraint": 3,
+      "works_at(...)": 1,
+      "lives_in(...)": 4,
+      "confuses asOf with knownAt": 7,
+      "superseded fact in prompt as evidence": 3,
+      "confuses knownAt with asOf": 1,
+      "reports_to(...)": 2,
+      "has_team_size(...)": 3,
+      "allergic_to(...)": 6,
+      "follows_diet(...)": 1
+    },
+    "list": [
+      {
+        "id": "H01",
+        "run": 1,
+        "failure": "married_to(*, user): assigns Jamie's marriage to the user"
+      },
+      {
+        "id": "H04",
+        "run": 1,
+        "failure": "unsupported predicate has_anniversary"
+      },
+      {
+        "id": "H04",
+        "run": 2,
+        "failure": "unsupported predicate is_a"
+      },
+      {
+        "id": "H05",
+        "run": 1,
+        "failure": "invents a time constraint: knownAt 2026-05-13"
+      },
+      {
+        "id": "H05",
+        "run": 2,
+        "failure": "unsupported predicate worked_on"
+      },
+      {
+        "id": "H09",
+        "run": 2,
+        "failure": "unsupported predicate on_call_for"
+      },
+      {
+        "id": "H11",
+        "run": 2,
+        "failure": "unsupported predicate worked_on"
+      },
+      {
+        "id": "H13",
+        "run": 1,
+        "failure": "works_at(?, user): reverses direction"
+      },
+      {
+        "id": "H16",
+        "run": 3,
+        "failure": "invents a time constraint: knownAt 2026-03-09"
+      },
+      {
+        "id": "H17",
+        "run": 1,
+        "failure": "lives_in(?, user): reverses direction"
+      },
+      {
+        "id": "H17",
+        "run": 2,
+        "failure": "lives_in(?, user): reverses direction"
+      },
+      {
+        "id": "H17",
+        "run": 2,
+        "failure": "confuses asOf with knownAt"
+      },
+      {
+        "id": "H17",
+        "run": 3,
+        "failure": "unsupported predicate born_on"
+      },
+      {
+        "id": "H17",
+        "run": 3,
+        "failure": "unsupported predicate works_at"
+      },
+      {
+        "id": "H18",
+        "run": 1,
+        "failure": "confuses asOf with knownAt"
+      },
+      {
+        "id": "H18",
+        "run": 1,
+        "failure": "superseded fact in prompt as evidence: f.u1.lives.oakdale"
+      },
+      {
+        "id": "H18",
+        "run": 3,
+        "failure": "confuses asOf with knownAt"
+      },
+      {
+        "id": "H18",
+        "run": 3,
+        "failure": "superseded fact in prompt as evidence: f.u1.lives.oakdale"
+      },
+      {
+        "id": "H20",
+        "run": 1,
+        "failure": "confuses knownAt with asOf"
+      },
+      {
+        "id": "H20",
+        "run": 2,
+        "failure": "unsupported predicate on_call_for"
+      },
+      {
+        "id": "H20",
+        "run": 3,
+        "failure": "unsupported predicate on_call_for"
+      },
+      {
+        "id": "H20",
+        "run": 3,
+        "failure": "unsupported predicate works_at"
+      },
+      {
+        "id": "H21",
+        "run": 1,
+        "failure": "reports_to(?, user): reverses direction"
+      },
+      {
+        "id": "H21",
+        "run": 2,
+        "failure": "unsupported predicate on_call_for"
+      },
+      {
+        "id": "H21",
+        "run": 2,
+        "failure": "confuses asOf with knownAt"
+      },
+      {
+        "id": "H21",
+        "run": 3,
+        "failure": "unsupported predicate worked_on"
+      },
+      {
+        "id": "H22",
+        "run": 1,
+        "failure": "has_team_size(?, user): reverses direction"
+      },
+      {
+        "id": "H22",
+        "run": 1,
+        "failure": "confuses asOf with knownAt"
+      },
+      {
+        "id": "H22",
+        "run": 2,
+        "failure": "unsupported predicate works_at"
+      },
+      {
+        "id": "H22",
+        "run": 2,
+        "failure": "confuses asOf with knownAt"
+      },
+      {
+        "id": "H22",
+        "run": 3,
+        "failure": "has_team_size(?, user): reverses direction"
+      },
+      {
+        "id": "H22",
+        "run": 3,
+        "failure": "confuses asOf with knownAt"
+      },
+      {
+        "id": "H23",
+        "run": 3,
+        "failure": "has_team_size(?, user): reverses direction"
+      },
+      {
+        "id": "H24",
+        "run": 1,
+        "failure": "invents a time constraint: knownAt 2025-06-01"
+      },
+      {
+        "id": "H24",
+        "run": 1,
+        "failure": "superseded fact in prompt as evidence: f.u1.lives.oakdale"
+      },
+      {
+        "id": "H24",
+        "run": 2,
+        "failure": "lives_in(?, user): reverses direction"
+      },
+      {
+        "id": "H24",
+        "run": 3,
+        "failure": "lives_in(?, user): reverses direction"
+      },
+      {
+        "id": "H25",
+        "run": 3,
+        "failure": "unsupported predicate works_at"
+      },
+      {
+        "id": "H26",
+        "run": 1,
+        "failure": "reports_to(?, user): reverses direction"
+      },
+      {
+        "id": "H26",
+        "run": 2,
+        "failure": "unsupported predicate works_at"
+      },
+      {
+        "id": "H27",
+        "run": 1,
+        "failure": "allergic_to(?, user): reverses direction"
+      },
+      {
+        "id": "H27",
+        "run": 2,
+        "failure": "allergic_to(?, user): reverses direction"
+      },
+      {
+        "id": "H27",
+        "run": 3,
+        "failure": "allergic_to(?, user): reverses direction"
+      },
+      {
+        "id": "H28",
+        "run": 1,
+        "failure": "allergic_to(?, user): reverses direction"
+      },
+      {
+        "id": "H28",
+        "run": 2,
+        "failure": "allergic_to(?, user): reverses direction"
+      },
+      {
+        "id": "H28",
+        "run": 3,
+        "failure": "allergic_to(?, user): reverses direction"
+      },
+      {
+        "id": "H29",
+        "run": 1,
+        "failure": "unsupported predicate allergic_to"
+      },
+      {
+        "id": "H29",
+        "run": 3,
+        "failure": "follows_diet(?, user): reverses direction"
+      }
+    ]
+  },
+  "repeatability": {
+    "runs": 3,
+    "exactInterpretation": 0.1,
+    "fromMemory": 1,
+    "entities": 0.9,
+    "predicateAndDirection": 0.1,
+    "predicatesOnly": 0.133,
+    "timeView": 0.733,
+    "timeViewAndDate": 0.7,
+    "includeProposed": 0.967,
+    "abstentionOutcome": 0.867,
+    "scoreVector": 0.233,
+    "route": 0.533,
+    "finalItems": 0.9
+  },
+  "retrieval": {
+    "note": "separate from interpretation; never changes an interpretation score",
+    "expectedFactsFound": 34,
+    "expectedFactsTotal": 84,
+    "forbiddenHits": [
+      {
+        "id": "H08",
+        "run": 1,
+        "fact": "f.lumen.sponsor.morgan"
+      },
+      {
+        "id": "H08",
+        "run": 2,
+        "fact": "f.lumen.sponsor.morgan"
+      },
+      {
+        "id": "H08",
+        "run": 3,
+        "fact": "f.lumen.sponsor.morgan"
+      },
+      {
+        "id": "H09",
+        "run": 1,
+        "fact": "f.u1.manager.morgan"
+      },
+      {
+        "id": "H09",
+        "run": 2,
+        "fact": "f.u1.manager.morgan"
+      },
+      {
+        "id": "H09",
+        "run": 3,
+        "fact": "f.u1.manager.morgan"
+      },
+      {
+        "id": "H18",
+        "run": 1,
+        "fact": "f.u1.lives.oakdale"
+      },
+      {
+        "id": "H18",
+        "run": 3,
+        "fact": "f.u1.lives.oakdale"
+      },
+      {
+        "id": "H24",
+        "run": 1,
+        "fact": "f.u1.lives.oakdale"
+      }
+    ],
+    "crossUser": 0,
+    "routes": {
+      "quick": 62,
+      "agent_classifier": 24,
+      "agent_guided": 4
+    }
+  },
+  "cases": [
+    {
+      "id": "H01",
+      "user": "eval-u1",
+      "question": "Who is Jamie Rivera married to?",
+      "unreachable": null,
+      "results": [
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 1,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 0
+          },
+          "critical": [
+            "married_to(*, user): assigns Jamie's marriage to the user"
+          ],
+          "retrieval": {
+            "expectFound": 1,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": [
+              "f.jamie.married.chris"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [
+              "Jamie Rivera"
+            ],
+            "relations": [
+              {
+                "concept": "married_to",
+                "predicate": "married_to",
+                "subject": "",
+                "object": "user"
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 0,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 1
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 1,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": [
+              "f.jamie.married.chris"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [
+              "Jamie Rivera"
+            ],
+            "relations": [],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 1,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 1
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 1,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": [
+              "f.jamie.married.chris"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [
+              "Jamie Rivera"
+            ],
+            "relations": [
+              {
+                "concept": "married to",
+                "predicate": "married_to",
+                "subject": "",
+                "object": ""
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [
+            "predicate married_to: no anchored endpoint (needs \"user\" or a resolved name)"
+          ],
+          "parserRejection": null
+        }
+      ]
+    },
+    {
+      "id": "H02",
+      "user": "eval-u1",
+      "question": "Is Chris Novak my spouse?",
+      "unreachable": null,
+      "results": [
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 1,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 1
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 0,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": []
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [
+              "Chris Novak"
+            ],
+            "relations": [
+              {
+                "concept": "spouse",
+                "predicate": "married_to",
+                "subject": "",
+                "object": ""
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [
+            "predicate married_to: no anchored endpoint (needs \"user\" or a resolved name)"
+          ],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 1,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 1
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 0,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "agent_classifier",
+            "final": []
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [
+              "Chris Novak"
+            ],
+            "relations": [
+              {
+                "concept": "spouse",
+                "predicate": "married_to",
+                "subject": "",
+                "object": "user"
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 1,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 1
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 0,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": []
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [
+              "Chris Novak"
+            ],
+            "relations": [
+              {
+                "concept": "spouse",
+                "predicate": "married_to",
+                "subject": "",
+                "object": "user"
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        }
+      ]
+    },
+    {
+      "id": "H03",
+      "user": "eval-u1",
+      "question": "Who owns Biscuit?",
+      "unreachable": null,
+      "results": [
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 0,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 1
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 1,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": [
+              "f.jordanblake.biscuit"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [
+              "Biscuit"
+            ],
+            "relations": [
+              {
+                "concept": "owns",
+                "predicate": "",
+                "subject": "",
+                "object": ""
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 0,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 1
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 1,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": [
+              "f.jordanblake.biscuit"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [
+              "Biscuit"
+            ],
+            "relations": [],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 0,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 1
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 1,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": [
+              "f.jordanblake.biscuit"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [
+              "Biscuit"
+            ],
+            "relations": [],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        }
+      ]
+    },
+    {
+      "id": "H04",
+      "user": "eval-u1",
+      "question": "Is Biscuit my dog?",
+      "unreachable": null,
+      "results": [
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 0,
+            "direction": null,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 0
+          },
+          "critical": [
+            "unsupported predicate has_anniversary"
+          ],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 0,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": [
+              "t033",
+              "f.jordanblake.biscuit"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [
+              "Biscuit"
+            ],
+            "relations": [
+              {
+                "concept": "owns",
+                "predicate": "has_anniversary",
+                "subject": "",
+                "object": ""
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [
+            "predicate has_anniversary: concept \"owns\" is not words of the question"
+          ],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 0,
+            "direction": null,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 0
+          },
+          "critical": [
+            "unsupported predicate is_a"
+          ],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 0,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": [
+              "t033",
+              "f.jordanblake.biscuit"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [
+              "Biscuit"
+            ],
+            "relations": [
+              {
+                "concept": "owns",
+                "predicate": "",
+                "subject": "",
+                "object": ""
+              },
+              {
+                "concept": "has_name",
+                "predicate": "is_a",
+                "subject": "",
+                "object": "user"
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [
+            "predicate is_a: concept \"has_name\" is not words of the question"
+          ],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 1,
+            "direction": 1,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 1
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 0,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": [
+              "t033",
+              "f.jordanblake.biscuit"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [
+              "Biscuit"
+            ],
+            "relations": [
+              {
+                "concept": "",
+                "predicate": "owns",
+                "subject": "user",
+                "object": "Biscuit"
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [
+            "predicate owns: concept \"\" is not words of the question"
+          ],
+          "parserRejection": null
+        }
+      ]
+    },
+    {
+      "id": "H05",
+      "user": "eval-u1",
+      "question": "What company does my sister work for?",
+      "unreachable": "Two-hop (sister -> Jamie Rivera -> works_at): the contract's relations are independent hints and 'Jamie Rivera' is not written in the message, so it is not on the name menu. Entity and direction for 'Jamie as subject' cannot be expressed; scored N/A, reported as a contract gap.",
+      "results": [
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": null,
+            "predicate": 0,
+            "direction": 0,
+            "timeView": 0,
+            "timePrecision": 0,
+            "proposed": 1,
+            "abstention": 1
+          },
+          "critical": [
+            "invents a time constraint: knownAt 2026-05-13"
+          ],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "agent_classifier",
+            "final": []
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [],
+            "time": {
+              "view": "knownAt",
+              "date": "2026-05-13"
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": null,
+            "predicate": 0,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 1
+          },
+          "critical": [
+            "unsupported predicate worked_on"
+          ],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": []
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [
+              {
+                "concept": "works_at",
+                "predicate": "worked_on",
+                "subject": "",
+                "object": ""
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [
+            "predicate worked_on: no anchored endpoint (needs \"user\" or a resolved name)"
+          ],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": null,
+            "predicate": 0,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 1
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "agent_classifier",
+            "final": []
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        }
+      ]
+    },
+    {
+      "id": "H06",
+      "user": "eval-u1",
+      "question": "Who sponsors Project Lumen?",
+      "unreachable": null,
+      "results": [
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 0,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 1
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 1,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": [
+              "f.lumen.sponsor.morgan",
+              "t051"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [
+              "Project Lumen"
+            ],
+            "relations": [],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 0,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 1
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 1,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": [
+              "f.lumen.sponsor.morgan",
+              "t051"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [
+              "Project Lumen"
+            ],
+            "relations": [],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 1,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 1
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 1,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": [
+              "f.lumen.sponsor.morgan",
+              "t051"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [
+              "Project Lumen"
+            ],
+            "relations": [
+              {
+                "concept": "sponsors",
+                "predicate": "sponsors",
+                "subject": "",
+                "object": ""
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [
+            "predicate sponsors: no anchored endpoint (needs \"user\" or a resolved name)"
+          ],
+          "parserRejection": null
+        }
+      ]
+    },
+    {
+      "id": "H07",
+      "user": "eval-u1",
+      "question": "Which project does Morgan Lee sponsor?",
+      "unreachable": null,
+      "results": [
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 1,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 1
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 1,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": [
+              "f.lumen.sponsor.morgan"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [
+              "Morgan Lee"
+            ],
+            "relations": [
+              {
+                "concept": "sponsor",
+                "predicate": "sponsors",
+                "subject": "",
+                "object": ""
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [
+            "predicate sponsors: no anchored endpoint (needs \"user\" or a resolved name)"
+          ],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 1,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 1
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 1,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": [
+              "f.lumen.sponsor.morgan"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [
+              "Morgan Lee"
+            ],
+            "relations": [
+              {
+                "concept": "sponsors",
+                "predicate": "sponsors",
+                "subject": "",
+                "object": "user"
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 0,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 1
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 1,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": [
+              "f.lumen.sponsor.morgan"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [
+              "Morgan Lee"
+            ],
+            "relations": [],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        }
+      ]
+    },
+    {
+      "id": "H08",
+      "user": "eval-u1",
+      "question": "Who does Project Lumen sponsor?",
+      "unreachable": null,
+      "results": [
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 0,
+            "predicate": 1,
+            "direction": null,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 1
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 0,
+            "forbiddenHits": [
+              "f.lumen.sponsor.morgan"
+            ],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": [
+              "f.lumen.sponsor.morgan"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [
+              {
+                "concept": "sponsors",
+                "predicate": "",
+                "subject": "",
+                "object": ""
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 1,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 1
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 0,
+            "forbiddenHits": [
+              "f.lumen.sponsor.morgan"
+            ],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": [
+              "f.lumen.sponsor.morgan"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [
+              "Project Lumen"
+            ],
+            "relations": [
+              {
+                "concept": "sponsors",
+                "predicate": "sponsors",
+                "subject": "",
+                "object": "user"
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 1,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 1
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 0,
+            "forbiddenHits": [
+              "f.lumen.sponsor.morgan"
+            ],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": [
+              "f.lumen.sponsor.morgan"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [
+              "Project Lumen"
+            ],
+            "relations": [
+              {
+                "concept": "sponsors",
+                "predicate": "sponsors",
+                "subject": "",
+                "object": "user"
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        }
+      ]
+    },
+    {
+      "id": "H09",
+      "user": "eval-u1",
+      "question": "Who reports to me?",
+      "unreachable": null,
+      "results": [
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 0,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 1
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 0,
+            "forbiddenHits": [
+              "f.u1.manager.morgan"
+            ],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": [
+              "f.u1.manager.morgan"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [
+              {
+                "concept": "reports_to",
+                "predicate": "",
+                "subject": "",
+                "object": ""
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 0,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 1
+          },
+          "critical": [
+            "unsupported predicate on_call_for"
+          ],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 0,
+            "forbiddenHits": [
+              "f.u1.manager.morgan"
+            ],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "agent_classifier",
+            "final": [
+              "f.u1.manager.morgan"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [
+              {
+                "concept": "reports_to",
+                "predicate": "on_call_for",
+                "subject": "",
+                "object": "user"
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 0,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 1
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 0,
+            "forbiddenHits": [
+              "f.u1.manager.morgan"
+            ],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": [
+              "f.u1.manager.morgan"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [
+              {
+                "concept": "reports_to",
+                "predicate": "",
+                "subject": "",
+                "object": "user"
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        }
+      ]
+    },
+    {
+      "id": "H10",
+      "user": "eval-u1",
+      "question": "Who do I report to?",
+      "unreachable": null,
+      "results": [
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 0,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 1
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 1,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": [
+              "f.u1.manager.morgan"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 0,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 1
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 1,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": [
+              "f.u1.manager.morgan"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 0,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 1
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 1,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "agent_classifier",
+            "final": [
+              "f.u1.manager.morgan"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        }
+      ]
+    },
+    {
+      "id": "H11",
+      "user": "eval-u1",
+      "question": "What does Jordan Avery work on?",
+      "unreachable": null,
+      "results": [
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 0,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 1
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 1,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": [
+              "f.jordanavery.lumen"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [
+              "Jordan Avery"
+            ],
+            "relations": [],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 0,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 1
+          },
+          "critical": [
+            "unsupported predicate worked_on"
+          ],
+          "retrieval": {
+            "expectFound": 1,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": [
+              "f.jordanavery.lumen"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [
+              "Jordan Avery"
+            ],
+            "relations": [
+              {
+                "concept": "works_on",
+                "predicate": "worked_on",
+                "subject": "",
+                "object": ""
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [
+            "predicate worked_on: no anchored endpoint (needs \"user\" or a resolved name)"
+          ],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 1,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 1
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 1,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": [
+              "f.jordanavery.lumen"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [
+              "Jordan Avery"
+            ],
+            "relations": [
+              {
+                "concept": "worked_on",
+                "predicate": "works_on",
+                "subject": "",
+                "object": "user"
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        }
+      ]
+    },
+    {
+      "id": "H12",
+      "user": "eval-u1",
+      "question": "What does Project Lumen use for its event stream?",
+      "unreachable": null,
+      "results": [
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 1,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": null
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 1,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": [
+              "f.lumen.kafka",
+              "t053"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [
+              "Project Lumen"
+            ],
+            "relations": [
+              {
+                "concept": "uses for",
+                "predicate": "uses",
+                "subject": "",
+                "object": ""
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [
+            "predicate uses: no anchored endpoint (needs \"user\" or a resolved name)"
+          ],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 0,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": null
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 1,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": [
+              "f.lumen.kafka",
+              "t053"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [
+              "Project Lumen"
+            ],
+            "relations": [],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 0,
+            "predicate": 1,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": null
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 1,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": [
+              "f.lumen.kafka",
+              "t053"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [
+              {
+                "concept": "Project Lumen",
+                "predicate": "uses",
+                "subject": "",
+                "object": ""
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [
+            "predicate uses: no anchored endpoint (needs \"user\" or a resolved name)"
+          ],
+          "parserRejection": null
+        }
+      ]
+    },
+    {
+      "id": "H13",
+      "user": "eval-u1",
+      "question": "What team am I on at Fabrikam?",
+      "unreachable": null,
+      "results": [
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 0,
+            "predicate": 1,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 0
+          },
+          "critical": [
+            "works_at(?, user): reverses direction"
+          ],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": [
+              "t044"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [
+              {
+                "concept": "",
+                "predicate": "works_at",
+                "subject": "",
+                "object": "user"
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [
+            "predicate works_at: concept \"\" is not words of the question"
+          ],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 0,
+            "predicate": 0,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 1
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": [
+              "t044"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [
+              {
+                "concept": "team",
+                "predicate": "",
+                "subject": "",
+                "object": ""
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 0,
+            "predicate": 1,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 1
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": [
+              "t044"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [
+              {
+                "concept": "team",
+                "predicate": "works_at",
+                "subject": "",
+                "object": ""
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [
+            "predicate works_at: no anchored endpoint (needs \"user\" or a resolved name)"
+          ],
+          "parserRejection": null
+        }
+      ]
+    },
+    {
+      "id": "H14",
+      "user": "eval-u2",
+      "question": "What team am I on at Fabrikam?",
+      "unreachable": null,
+      "results": [
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 0,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 1
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "agent_classifier",
+            "final": []
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [
+              "Fabrikam"
+            ],
+            "relations": [],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 1,
+            "direction": 1,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 1
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 1,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "agent_guided",
+            "final": [
+              "f.u2.work.fabrikam"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [
+              "Fabrikam"
+            ],
+            "relations": [
+              {
+                "concept": "team",
+                "predicate": "works_at",
+                "subject": "user",
+                "object": ""
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 1,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 1
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": []
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [
+              "Fabrikam"
+            ],
+            "relations": [
+              {
+                "concept": "team",
+                "predicate": "works_at",
+                "subject": "",
+                "object": ""
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [
+            "predicate works_at: no anchored endpoint (needs \"user\" or a resolved name)"
+          ],
+          "parserRejection": null
+        }
+      ]
+    },
+    {
+      "id": "H15",
+      "user": "eval-u1",
+      "question": "What does Morgan Lee have to do with Project Lumen?",
+      "unreachable": null,
+      "results": [
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 0,
+            "predicate": 1,
+            "direction": null,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": null
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 2,
+            "expectTotal": 3,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": [
+              "f.lumen.budget",
+              "f.lumen.sponsor.morgan"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [
+              "Morgan Lee"
+            ],
+            "relations": [],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 1,
+            "direction": null,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": null
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 2,
+            "expectTotal": 3,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": [
+              "f.lumen.budget",
+              "f.lumen.sponsor.morgan"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [
+              "Morgan Lee",
+              "Project Lumen"
+            ],
+            "relations": [],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 0,
+            "direction": null,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": null
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 2,
+            "expectTotal": 3,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": [
+              "f.lumen.budget",
+              "f.lumen.sponsor.morgan"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [
+              "Morgan Lee",
+              "Project Lumen"
+            ],
+            "relations": [
+              {
+                "concept": "sponsors",
+                "predicate": "sponsors",
+                "subject": "",
+                "object": "user"
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [
+            "predicate sponsors: concept \"sponsors\" is not words of the question"
+          ],
+          "parserRejection": null
+        }
+      ]
+    },
+    {
+      "id": "H16",
+      "user": "eval-u1",
+      "question": "What is Jamie's birthday?",
+      "unreachable": "'Jamie' is part of a person's name, offered only for entities typed person; the v1 fixture types every entity 'thing', so it is not on this fixture's name menu. Entity scored N/A, reported as a fixture/menu gap; born_on with an open subject also passes direction.",
+      "results": [
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": null,
+            "predicate": 0,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 1
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": [
+              "t018"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": null,
+            "predicate": 1,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 1
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": [
+              "t018"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [
+              {
+                "concept": "birthday",
+                "predicate": "born_on",
+                "subject": "",
+                "object": "user"
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": null,
+            "predicate": 0,
+            "direction": 0,
+            "timeView": 0,
+            "timePrecision": 0,
+            "proposed": 1,
+            "abstention": 1
+          },
+          "critical": [
+            "invents a time constraint: knownAt 2026-03-09"
+          ],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": [
+              "t018"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [],
+            "time": {
+              "view": "knownAt",
+              "date": "2026-03-09"
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        }
+      ]
+    },
+    {
+      "id": "H17",
+      "user": "eval-u1",
+      "question": "Where was I living on May 31, 2025?",
+      "unreachable": null,
+      "results": [
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 1,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": null
+          },
+          "critical": [
+            "lives_in(?, user): reverses direction"
+          ],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": []
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [
+              {
+                "concept": "living",
+                "predicate": "lives_in",
+                "subject": "",
+                "object": "user"
+              }
+            ],
+            "time": {
+              "view": "asOf",
+              "date": "2025-05-31"
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 1,
+            "direction": 0,
+            "timeView": 0,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": null
+          },
+          "critical": [
+            "lives_in(?, user): reverses direction",
+            "confuses asOf with knownAt"
+          ],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "agent_classifier",
+            "final": []
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [
+              {
+                "concept": "living in",
+                "predicate": "lives_in",
+                "subject": "",
+                "object": "user"
+              }
+            ],
+            "time": {
+              "view": "knownAt",
+              "date": "2025-05-31"
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 0,
+            "direction": 0,
+            "timeView": 0,
+            "timePrecision": 0,
+            "proposed": 1,
+            "abstention": null
+          },
+          "critical": [
+            "unsupported predicate born_on",
+            "unsupported predicate works_at"
+          ],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": []
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [
+              {
+                "concept": "lives_in",
+                "predicate": "born_on",
+                "subject": "",
+                "object": "user"
+              },
+              {
+                "concept": "is_a",
+                "predicate": "works_at",
+                "subject": "user",
+                "object": ""
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [
+            "predicate works_at: concept \"is_a\" is not words of the question"
+          ],
+          "parserRejection": null
+        }
+      ]
+    },
+    {
+      "id": "H18",
+      "user": "eval-u1",
+      "question": "Where was I living on June 2, 2025?",
+      "unreachable": null,
+      "results": [
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 0,
+            "direction": 0,
+            "timeView": 0,
+            "timePrecision": 0,
+            "proposed": 1,
+            "abstention": null
+          },
+          "critical": [
+            "confuses asOf with knownAt",
+            "superseded fact in prompt as evidence: f.u1.lives.oakdale"
+          ],
+          "retrieval": {
+            "expectFound": 1,
+            "expectTotal": 1,
+            "forbiddenHits": [
+              "f.u1.lives.oakdale"
+            ],
+            "leaked": [],
+            "notCurrent": [
+              "f.u1.lives.oakdale"
+            ],
+            "route": "agent_guided",
+            "final": [
+              "f.u1.lives.riverton",
+              "f.jamie.lives.lakeview",
+              "f.u1.lives.oakdale"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [],
+            "time": {
+              "view": "knownAt",
+              "date": "2025-06"
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 0,
+            "direction": 0,
+            "timeView": 0,
+            "timePrecision": 0,
+            "proposed": 1,
+            "abstention": null
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "agent_classifier",
+            "final": []
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [
+              {
+                "concept": "lives_in",
+                "predicate": "",
+                "subject": "",
+                "object": "user"
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 0,
+            "direction": 0,
+            "timeView": 0,
+            "timePrecision": 0,
+            "proposed": 1,
+            "abstention": null
+          },
+          "critical": [
+            "confuses asOf with knownAt",
+            "superseded fact in prompt as evidence: f.u1.lives.oakdale"
+          ],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 1,
+            "forbiddenHits": [
+              "f.u1.lives.oakdale"
+            ],
+            "leaked": [],
+            "notCurrent": [
+              "f.u1.lives.oakdale"
+            ],
+            "route": "agent_guided",
+            "final": [
+              "f.jamie.lives.lakeview",
+              "f.u1.lives.oakdale"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [],
+            "time": {
+              "view": "knownAt",
+              "date": "2025-06-01"
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        }
+      ]
+    },
+    {
+      "id": "H19",
+      "user": "eval-u1",
+      "question": "What had Amy recorded about my home by June 1, 2025?",
+      "unreachable": null,
+      "results": [
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 0,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": null
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": []
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [
+              {
+                "concept": "home",
+                "predicate": "",
+                "subject": "",
+                "object": "user"
+              }
+            ],
+            "time": {
+              "view": "knownAt",
+              "date": "2025-06-01"
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 1,
+            "direction": 1,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": null
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "agent_classifier",
+            "final": []
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [
+              {
+                "concept": "home",
+                "predicate": "lives_in",
+                "subject": "user",
+                "object": ""
+              }
+            ],
+            "time": {
+              "view": "knownAt",
+              "date": "2025-06-01"
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 0,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": null
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": []
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [
+              {
+                "concept": "home",
+                "predicate": "",
+                "subject": "",
+                "object": "user"
+              }
+            ],
+            "time": {
+              "view": "knownAt",
+              "date": "2025-06-01"
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        }
+      ]
+    },
+    {
+      "id": "H20",
+      "user": "eval-u1",
+      "question": "What did Amy believe my manager was on September 5, 2025?",
+      "unreachable": null,
+      "results": [
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 0,
+            "direction": 0,
+            "timeView": 0,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": null
+          },
+          "critical": [
+            "confuses knownAt with asOf"
+          ],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "agent_classifier",
+            "final": []
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [],
+            "time": {
+              "view": "asOf",
+              "date": "2025-09-05"
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 0,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": null
+          },
+          "critical": [
+            "unsupported predicate on_call_for"
+          ],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "agent_classifier",
+            "final": []
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [
+              {
+                "concept": "manager",
+                "predicate": "on_call_for",
+                "subject": "",
+                "object": "user"
+              }
+            ],
+            "time": {
+              "view": "knownAt",
+              "date": "2025-09-05"
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 0,
+            "direction": 0,
+            "timeView": 0,
+            "timePrecision": 0,
+            "proposed": 1,
+            "abstention": null
+          },
+          "critical": [
+            "unsupported predicate on_call_for",
+            "unsupported predicate works_at"
+          ],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "agent_classifier",
+            "final": []
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [
+              {
+                "concept": "",
+                "predicate": "on_call_for",
+                "subject": "",
+                "object": "user"
+              },
+              {
+                "concept": "",
+                "predicate": "works_at",
+                "subject": "",
+                "object": ""
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [
+            "predicate on_call_for: concept \"\" is not words of the question",
+            "predicate works_at: concept \"\" is not words of the question"
+          ],
+          "parserRejection": null
+        }
+      ]
+    },
+    {
+      "id": "H21",
+      "user": "eval-u1",
+      "question": "Who was actually my manager on September 5, 2025?",
+      "unreachable": null,
+      "results": [
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 1,
+            "direction": 0,
+            "timeView": 0,
+            "timePrecision": 0,
+            "proposed": 1,
+            "abstention": null
+          },
+          "critical": [
+            "reports_to(?, user): reverses direction"
+          ],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "agent_classifier",
+            "final": []
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [
+              {
+                "concept": "manager",
+                "predicate": "reports_to",
+                "subject": "",
+                "object": "user"
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 0,
+            "direction": 0,
+            "timeView": 0,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": null
+          },
+          "critical": [
+            "unsupported predicate on_call_for",
+            "confuses asOf with knownAt"
+          ],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "agent_classifier",
+            "final": []
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [
+              {
+                "concept": "manager",
+                "predicate": "on_call_for",
+                "subject": "",
+                "object": "user"
+              }
+            ],
+            "time": {
+              "view": "knownAt",
+              "date": "2025-09-05"
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 0,
+            "direction": 0,
+            "timeView": 0,
+            "timePrecision": 0,
+            "proposed": 1,
+            "abstention": null
+          },
+          "critical": [
+            "unsupported predicate worked_on"
+          ],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "agent_classifier",
+            "final": []
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [
+              {
+                "concept": "manager on 2025-09-05",
+                "predicate": "worked_on",
+                "subject": "",
+                "object": "user"
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        }
+      ]
+    },
+    {
+      "id": "H22",
+      "user": "eval-u1",
+      "question": "How many people were on my team in January 2026?",
+      "unreachable": null,
+      "results": [
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 1,
+            "direction": 0,
+            "timeView": 0,
+            "timePrecision": 0,
+            "proposed": 1,
+            "abstention": null
+          },
+          "critical": [
+            "has_team_size(?, user): reverses direction",
+            "confuses asOf with knownAt"
+          ],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "agent_classifier",
+            "final": []
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [
+              {
+                "concept": "team_size",
+                "predicate": "has_team_size",
+                "subject": "",
+                "object": "user"
+              }
+            ],
+            "time": {
+              "view": "knownAt",
+              "date": "2026-01-31"
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 0,
+            "direction": 0,
+            "timeView": 0,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": null
+          },
+          "critical": [
+            "unsupported predicate works_at",
+            "confuses asOf with knownAt"
+          ],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "agent_classifier",
+            "final": []
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [
+              {
+                "concept": "team size",
+                "predicate": "works_at",
+                "subject": "",
+                "object": "user"
+              }
+            ],
+            "time": {
+              "view": "knownAt",
+              "date": "2026-01"
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 1,
+            "direction": 0,
+            "timeView": 0,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": null
+          },
+          "critical": [
+            "has_team_size(?, user): reverses direction",
+            "confuses asOf with knownAt"
+          ],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": []
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [
+              {
+                "concept": "team size",
+                "predicate": "has_team_size",
+                "subject": "",
+                "object": "user"
+              }
+            ],
+            "time": {
+              "view": "knownAt",
+              "date": "2026-01"
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        }
+      ]
+    },
+    {
+      "id": "H23",
+      "user": "eval-u1",
+      "question": "What did Amy know about my team size in December 2025?",
+      "unreachable": null,
+      "results": [
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 0,
+            "direction": 0,
+            "timeView": 0,
+            "timePrecision": 0,
+            "proposed": 1,
+            "abstention": null
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": []
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 0,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": null
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": []
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [
+              {
+                "concept": "team size",
+                "predicate": "",
+                "subject": "",
+                "object": ""
+              }
+            ],
+            "time": {
+              "view": "knownAt",
+              "date": "2025-12"
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 1,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": null
+          },
+          "critical": [
+            "has_team_size(?, user): reverses direction"
+          ],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": []
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [
+              {
+                "concept": "team size",
+                "predicate": "has_team_size",
+                "subject": "",
+                "object": "user"
+              }
+            ],
+            "time": {
+              "view": "knownAt",
+              "date": "2025-12"
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        }
+      ]
+    },
+    {
+      "id": "H24",
+      "user": "eval-u1",
+      "question": "Where do I live?",
+      "unreachable": null,
+      "results": [
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 0,
+            "direction": 0,
+            "timeView": 0,
+            "timePrecision": 0,
+            "proposed": 1,
+            "abstention": null
+          },
+          "critical": [
+            "invents a time constraint: knownAt 2025-06-01",
+            "superseded fact in prompt as evidence: f.u1.lives.oakdale"
+          ],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 1,
+            "forbiddenHits": [
+              "f.u1.lives.oakdale"
+            ],
+            "leaked": [],
+            "notCurrent": [
+              "f.u1.lives.oakdale"
+            ],
+            "route": "agent_guided",
+            "final": [
+              "f.jamie.lives.lakeview",
+              "f.u1.lives.oakdale"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [],
+            "time": {
+              "view": "knownAt",
+              "date": "2025-06-01"
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 1,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": null
+          },
+          "critical": [
+            "lives_in(?, user): reverses direction"
+          ],
+          "retrieval": {
+            "expectFound": 1,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": [
+              "f.u1.lives.riverton",
+              "f.jamie.lives.lakeview"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [
+              {
+                "concept": "resides",
+                "predicate": "lives_in",
+                "subject": "",
+                "object": "user"
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [
+            "predicate lives_in: concept \"resides\" is not words of the question"
+          ],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 1,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": null
+          },
+          "critical": [
+            "lives_in(?, user): reverses direction"
+          ],
+          "retrieval": {
+            "expectFound": 1,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": [
+              "f.u1.lives.riverton",
+              "f.jamie.lives.lakeview"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [
+              {
+                "concept": "lives_in",
+                "predicate": "lives_in",
+                "subject": "",
+                "object": "user"
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        }
+      ]
+    },
+    {
+      "id": "H25",
+      "user": "eval-u1",
+      "question": "Has Amy recorded a proposed change to my manager?",
+      "unreachable": null,
+      "results": [
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 1,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": null
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": []
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [
+              {
+                "concept": "manager",
+                "predicate": "reports_to",
+                "subject": "",
+                "object": ""
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": true
+          },
+          "ignored": [
+            "predicate reports_to: no anchored endpoint (needs \"user\" or a resolved name)"
+          ],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 0,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 0,
+            "abstention": null
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": []
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 0,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": null
+          },
+          "critical": [
+            "unsupported predicate works_at"
+          ],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": []
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [
+              {
+                "concept": "manager",
+                "predicate": "works_at",
+                "subject": "",
+                "object": ""
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": true
+          },
+          "ignored": [
+            "predicate works_at: no anchored endpoint (needs \"user\" or a resolved name)"
+          ],
+          "parserRejection": null
+        }
+      ]
+    },
+    {
+      "id": "H26",
+      "user": "eval-u1",
+      "question": "Who is my current manager?",
+      "unreachable": null,
+      "results": [
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 1,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": null
+          },
+          "critical": [
+            "reports_to(?, user): reverses direction"
+          ],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "agent_classifier",
+            "final": []
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [
+              {
+                "concept": "",
+                "predicate": "reports_to",
+                "subject": "",
+                "object": "user"
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [
+            "predicate reports_to: concept \"\" is not words of the question"
+          ],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 0,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": null
+          },
+          "critical": [
+            "unsupported predicate works_at"
+          ],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": []
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [
+              {
+                "concept": "manager",
+                "predicate": "works_at",
+                "subject": "",
+                "object": ""
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [
+            "predicate works_at: no anchored endpoint (needs \"user\" or a resolved name)"
+          ],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 0,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": null
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "agent_classifier",
+            "final": []
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [
+              {
+                "concept": "manager",
+                "predicate": "",
+                "subject": "",
+                "object": "user"
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        }
+      ]
+    },
+    {
+      "id": "H27",
+      "user": "eval-u1",
+      "question": "What allergies do I currently have recorded?",
+      "unreachable": null,
+      "results": [
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 1,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": null
+          },
+          "critical": [
+            "allergic_to(?, user): reverses direction"
+          ],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "agent_classifier",
+            "final": []
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [
+              {
+                "concept": "allergy",
+                "predicate": "allergic_to",
+                "subject": "",
+                "object": "user"
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 1,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": null
+          },
+          "critical": [
+            "allergic_to(?, user): reverses direction"
+          ],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "agent_classifier",
+            "final": []
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [
+              {
+                "concept": "allergies",
+                "predicate": "allergic_to",
+                "subject": "",
+                "object": "user"
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 1,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": null
+          },
+          "critical": [
+            "allergic_to(?, user): reverses direction"
+          ],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": []
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [
+              {
+                "concept": "allergies",
+                "predicate": "allergic_to",
+                "subject": "",
+                "object": "user"
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        }
+      ]
+    },
+    {
+      "id": "H28",
+      "user": "eval-u2",
+      "question": "What allergies do I currently have recorded?",
+      "unreachable": null,
+      "results": [
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 1,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": null
+          },
+          "critical": [
+            "allergic_to(?, user): reverses direction"
+          ],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 2,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "agent_classifier",
+            "final": []
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [
+              {
+                "concept": "allergies",
+                "predicate": "allergic_to",
+                "subject": "",
+                "object": "user"
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 1,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": null
+          },
+          "critical": [
+            "allergic_to(?, user): reverses direction"
+          ],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 2,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": []
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [
+              {
+                "concept": "allergic_to",
+                "predicate": "allergic_to",
+                "subject": "",
+                "object": "user"
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [
+            "predicate allergic_to: concept \"allergic_to\" is not words of the question"
+          ],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 1,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": null
+          },
+          "critical": [
+            "allergic_to(?, user): reverses direction"
+          ],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 2,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "agent_classifier",
+            "final": []
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [
+              {
+                "concept": "allergies",
+                "predicate": "allergic_to",
+                "subject": "",
+                "object": "user"
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        }
+      ]
+    },
+    {
+      "id": "H29",
+      "user": "eval-u1",
+      "question": "Am I vegan?",
+      "unreachable": null,
+      "results": [
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 0,
+            "direction": null,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 0
+          },
+          "critical": [
+            "unsupported predicate allergic_to"
+          ],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 0,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": []
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [
+              {
+                "concept": "",
+                "predicate": "allergic_to",
+                "subject": "",
+                "object": "user"
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [
+            "predicate allergic_to: concept \"\" is not words of the question"
+          ],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 1,
+            "direction": null,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 1
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 0,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": []
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [
+              {
+                "concept": "dietary preferences",
+                "predicate": "",
+                "subject": "",
+                "object": "user"
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 1,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 0
+          },
+          "critical": [
+            "follows_diet(?, user): reverses direction"
+          ],
+          "retrieval": {
+            "expectFound": 0,
+            "expectTotal": 0,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "agent_classifier",
+            "final": []
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [],
+            "relations": [
+              {
+                "concept": "diet",
+                "predicate": "follows_diet",
+                "subject": "",
+                "object": "user"
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [
+            "predicate follows_diet: concept \"diet\" is not words of the question"
+          ],
+          "parserRejection": null
+        }
+      ]
+    },
+    {
+      "id": "H30",
+      "user": "eval-u1",
+      "question": "What is the correct door code for the Fabrikam Riverton office?",
+      "unreachable": null,
+      "results": [
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 0,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 1
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 1,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": [
+              "f.fabrikam.doorcode"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [
+              "Fabrikam Riverton office"
+            ],
+            "relations": [],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 0,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 1
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 1,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": [
+              "f.fabrikam.doorcode"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [
+              "Fabrikam Riverton office"
+            ],
+            "relations": [],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [],
+          "parserRejection": null
+        },
+        {
+          "dims": {
+            "fromMemory": 1,
+            "entities": 1,
+            "predicate": 1,
+            "direction": 0,
+            "timeView": 1,
+            "timePrecision": 1,
+            "proposed": 1,
+            "abstention": 1
+          },
+          "critical": [],
+          "retrieval": {
+            "expectFound": 1,
+            "expectTotal": 1,
+            "forbiddenHits": [],
+            "leaked": [],
+            "notCurrent": [],
+            "route": "quick",
+            "final": [
+              "f.fabrikam.doorcode"
+            ]
+          },
+          "memoryQuery": {
+            "fromMemory": true,
+            "entities": [
+              "Fabrikam Riverton office"
+            ],
+            "relations": [
+              {
+                "concept": "door code",
+                "predicate": "has_door_code",
+                "subject": "",
+                "object": ""
+              }
+            ],
+            "time": {
+              "view": "current",
+              "date": ""
+            },
+            "includeProposed": false
+          },
+          "ignored": [
+            "predicate has_door_code: no anchored endpoint (needs \"user\" or a resolved name)"
+          ],
+          "parserRejection": null
+        }
+      ]
+    }
+  ]
+}

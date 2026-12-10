@@ -507,6 +507,166 @@ class AmyResponseOutput(BaseModel):
     model_config = {"populate_by_name": True, "extra": "forbid"}
 
 
+class MemoryRelationOutput(BaseModel):
+    concept: str
+    predicate: str
+    subject: str
+    object: str
+
+    model_config = {"extra": "forbid"}
+
+
+class MemoryTimeOutput(BaseModel):
+    view: Literal["current", "asOf", "knownAt"]
+    date: str
+
+    model_config = {"extra": "forbid"}
+
+
+# The Planner's reading of the message for memory - mirrors memory-engine's
+# MemoryInterpretation (src/retrieval/interpretation.ts), whose parser is the
+# authority: it re-validates every field and grounds it in the user's own
+# data. The array bounds match its limits so Ollama's grammar can't even
+# produce an oversized one. Like AmyResponseOutput, deliberately NO
+# defaults (see its docstring). Comments, not docstrings, on these new
+# classes: pydantic copies a docstring into the JSON schema sent to the
+# model.
+class MemoryQueryOutput(BaseModel):
+
+    from_memory: bool = Field(alias="fromMemory")
+    entities: list[str] = Field(max_length=4)
+    relations: list[MemoryRelationOutput] = Field(max_length=3)
+    time: MemoryTimeOutput
+    include_proposed: bool = Field(alias="includeProposed")
+
+    model_config = {"populate_by_name": True, "extra": "forbid"}
+
+
+# AmyResponseOutput plus memoryQuery - used ONLY when
+# config.memory_interpretation_enabled and memory-engine runs retrieval v2.
+# With the flag off the schema sent to Ollama is AmyResponseOutput's,
+# unchanged.
+class AmyResponseWithMemoryQueryOutput(AmyResponseOutput):
+    memory_query: MemoryQueryOutput = Field(alias="memoryQuery")
+
+
+# The memoryQuery field's instructions, appended to RESPOND_INSTRUCTIONS only
+# when the feature is on. Kept short (the fast prompt has a hard size
+# ceiling - tests/test_system_prompt.py). Its examples are deliberately NOT
+# taken from the memory-retrieval evaluation corpus's questions, so the
+# benchmark measures interpretation rather than recall of its own examples.
+# Bump MEMORY_QUERY_INSTRUCTIONS_VERSION on any wording change: benchmark
+# runs record it. mq-2 (constrained decoding): only the contract text
+# changed - dates at the precision the message gives, entities and
+# endpoints from NAMED IN THIS MESSAGE. Examples unchanged from mq-1; no
+# wording was tuned against the v1 benchmark.
+MEMORY_QUERY_INSTRUCTIONS_VERSION = "mq-2"
+_MEMORY_QUERY_INSTRUCTIONS = (
+    "- memoryQuery: how to look this message up in Amy's long-term memory of the user. It only guides a "
+    "search - it is never evidence, and the search checks every part of it against stored data, so never "
+    "guess. fromMemory: true only if answering needs something Amy should already know about the user's own "
+    "life, people, plans or history. entities: the names from NAMED IN THIS MESSAGE below that the message "
+    "is about, copied exactly (at most 4); [] if none. relations: each relationship the message asks about "
+    "(at most 3) - concept: the message's own word(s) for it, copied exactly; predicate: the one KNOWN "
+    "PREDICATE below that means it, or \"\" if none does; subject/object: \"user\" for the user, a name from "
+    "NAMED IN THIS MESSAGE, or \"\" for the unknown side being asked about. Direction matters: 'who coaches "
+    "me' is subject \"\", object \"user\"; 'who do I coach' is subject \"user\", object \"\". time: view "
+    "\"current\" with date \"\" unless the message asks about the past - \"asOf\" for what was true then "
+    "('which dentist did I see two years ago'), \"knownAt\" for what Amy had been told by then ('what had I "
+    "told you about my landlord before the move') - with date the period the message names, only as precise "
+    "as it says: YYYY for a year, YYYY-MM for a month, YYYY-MM-DD for a day, counted from today, {today}. "
+    "includeProposed: true only if the message asks about ideas or plans still being considered ('am I still "
+    "considering a new laptop?'), never for settled facts.\nKNOWN PREDICATES: {predicates}\n"
+    "NAMED IN THIS MESSAGE: {names}\n"
+)
+
+
+# Hard cap on the vocabulary line, so the fast prompt's worst case is bounded
+# (memory-engine returns at most 100 predicates of up to 64 chars each - up
+# to ~6.5K chars uncapped). Deterministic: memory-engine sorts the list, and
+# whatever doesn't fit is counted, not silently dropped. The decoding enum
+# is the SAME shown list: the model can only choose what it was told.
+MEMORY_QUERY_MAX_VOCABULARY_CHARS = 1200
+# memory-engine returns at most 8 names (MAX_NAMED_OPTIONS) of at most 4
+# words; capped here too so the prompt bound doesn't depend on the engine.
+MEMORY_QUERY_MAX_NAMES = 8
+MEMORY_QUERY_MAX_NAME_CHARS = 80
+# Mirrors memory-engine's parser limits (INTERPRETATION_LIMITS) and
+# DATE_PATTERN, with real month/day ranges; the engine still re-checks.
+MEMORY_QUERY_DATE_PATTERN = "^[0-9]{4}(-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?)?$"
+MEMORY_QUERY_MAX_CONCEPT_CHARS = 60
+
+
+def _shown_predicates(predicates: list[str]) -> tuple[list[str], int]:
+    shown: list[str] = []
+    used = 0
+    for p in predicates:
+        cost = len(p) + 2
+        if used + cost > MEMORY_QUERY_MAX_VOCABULARY_CHARS:
+            break
+        shown.append(p)
+        used += cost
+    return shown, len(predicates) - len(shown)
+
+
+def _usable_names(names: list[str]) -> list[str]:
+    out: list[str] = []
+    for n in names:
+        n = n.strip()
+        if n and len(n) <= MEMORY_QUERY_MAX_NAME_CHARS and n.lower() != "user" and n not in out:
+            out.append(n)
+    return out[:MEMORY_QUERY_MAX_NAMES]
+
+
+def memory_query_instructions(predicates: list[str], today: str, names: list[str] | None = None) -> str:
+    """The memoryQuery instructions with this user's own predicate
+    vocabulary and the names in this message that resolve to exactly one
+    of the user's entities (memory-engine /interpretation-options - real
+    stored data, never a list written for the benchmark), and today's date
+    for resolving relative time. Empty lists are stated as such."""
+    shown, hidden = _shown_predicates(predicates)
+    text = ", ".join(shown) if shown else "(none)"
+    if hidden:
+        text += f" (+{hidden} more not shown)"
+    usable = _usable_names(names or [])
+    return _MEMORY_QUERY_INSTRUCTIONS.format(predicates=text, today=today, names=", ".join(usable) if usable else "(none)")
+
+
+def memory_query_schema(predicates: list[str], names: list[str]) -> dict:
+    """The classifier's output schema for THIS turn: AmyResponseOutput plus
+    memoryQuery, with the contract enforced by Ollama's decoding grammar -
+    predicate one of the predicates shown in the prompt (or ""), entities
+    and relationship endpoints only "user", "" or a name from this message,
+    dates YYYY / YYYY-MM / YYYY-MM-DD only in a temporal view, and the
+    engine's array and length limits.
+
+    Hardening only: a VALID value is not a CORRECT one, and the grammar is
+    not an authorization. memory-engine's parser and grounding remain the
+    authority and re-check everything."""
+    schema = AmyResponseWithMemoryQueryOutput.model_json_schema(by_alias=True)  # a fresh dict each call
+    defs = schema["$defs"]
+    shown, _ = _shown_predicates(predicates)
+    usable = _usable_names(names)
+    q = defs["MemoryQueryOutput"]["properties"]
+    q["entities"] = (
+        {"type": "array", "maxItems": min(4, len(usable)), "items": {"type": "string", "enum": usable}}
+        if usable else {"type": "array", "maxItems": 0, "items": {"type": "string"}}
+    )
+    r = defs["MemoryRelationOutput"]["properties"]
+    r["concept"] = {"type": "string", "maxLength": MEMORY_QUERY_MAX_CONCEPT_CHARS}
+    r["predicate"] = {"type": "string", "enum": ["", *shown]}
+    r["subject"] = {"type": "string", "enum": ["", "user", *usable]}
+    r["object"] = {"type": "string", "enum": ["", "user", *usable]}
+    defs["MemoryTimeOutput"] = {"anyOf": [
+        {"type": "object", "additionalProperties": False, "required": ["view", "date"],
+         "properties": {"view": {"type": "string", "const": "current"}, "date": {"type": "string", "const": ""}}},
+        {"type": "object", "additionalProperties": False, "required": ["view", "date"],
+         "properties": {"view": {"type": "string", "enum": ["asOf", "knownAt"]},
+                        "date": {"type": "string", "pattern": MEMORY_QUERY_DATE_PATTERN}}},
+    ]}
+    return schema
+
+
 class BehaviorFeedback(BaseModel):
     category: str
     note: str
@@ -535,6 +695,9 @@ class TurnOutput(BaseModel):
     memorable_items: list[MemorableItem]
     is_correction: bool
     explicit_research_request: bool = False
+    # The Planner's memory interpretation (memoryQuery, by alias), only when
+    # the feature is on - guides the second search, never used as evidence.
+    memory_query: dict | None = None
 
 
 def expand_groups_to_tools(relevant_groups: list[str]) -> list[str]:
@@ -573,11 +736,19 @@ def expand_groups_to_tools(relevant_groups: list[str]) -> list[str]:
     return list(tools)
 
 
-async def _call_ollama(ollama_host: str, model: str, system_prompt: str, prompt: str) -> AmyResponseOutput:
+async def _call_ollama(
+    ollama_host: str,
+    model: str,
+    system_prompt: str,
+    prompt: str,
+    output_model: type[AmyResponseOutput] = AmyResponseOutput,
+    schema: dict | None = None,
+) -> AmyResponseOutput:
     """Single native-API call with thinking disabled and JSON constrained -
     see module docstring for why this stays off the OpenAI-compatible
     endpoint and off thinking mode."""
-    schema = AmyResponseOutput.model_json_schema(by_alias=True)
+    if schema is None:
+        schema = output_model.model_json_schema(by_alias=True)
     payload = {
         "model": model,
         "stream": False,
@@ -595,7 +766,7 @@ async def _call_ollama(ollama_host: str, model: str, system_prompt: str, prompt:
     content = response.json().get("message", {}).get("content", "")
     if not content:
         raise ValueError("Ollama response had no message content")
-    return AmyResponseOutput.model_validate_json(content)
+    return output_model.model_validate_json(content)
 
 
 def _fallback_result(chat_input: str) -> TurnOutput:
@@ -797,13 +968,25 @@ async def generate_response(
     # history would.
     recent_context: str | None = None,
     open_teaching_session: bool = False,
+    # Ask for memoryQuery too: this turn's constrained schema
+    # (memory_query_schema). The caller also appends the matching
+    # memory_query_instructions() to the system prompt. None = feature off.
+    memory_query_schema: dict | None = None,
 ) -> TurnOutput:
     try:
         prompt = chat_input
         if recent_context:
             prompt = f"Recent conversation (for reference only):\n{recent_context}\n\n{chat_input}"
-        parsed = await _call_ollama(ollama_host, model, system_prompt, prompt)
-        return _normalize_output(parsed, chat_input, recent_context, open_teaching_session)
+        if memory_query_schema is not None:
+            parsed = await _call_ollama(
+                ollama_host, model, system_prompt, prompt, AmyResponseWithMemoryQueryOutput, memory_query_schema
+            )
+        else:
+            parsed = await _call_ollama(ollama_host, model, system_prompt, prompt)
+        out = _normalize_output(parsed, chat_input, recent_context, open_teaching_session)
+        if isinstance(parsed, AmyResponseWithMemoryQueryOutput):
+            out = out.model_copy(update={"memory_query": parsed.memory_query.model_dump(by_alias=True)})
+        return out
     except Exception:
         logger.exception("generate_response failed, falling back to calculate-only, multi_turn=True")
         return _fallback_result(chat_input)

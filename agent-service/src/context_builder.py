@@ -32,6 +32,7 @@ import logging
 import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 from . import context_budget, event_bus_client, growth_db, honcho_client, knowledge_client, memory_client, session_memory, skills_discovery
 from .config import Config
@@ -39,7 +40,15 @@ from .db import get_active_instruction_skills, get_persona_system_prompt
 from .event_bus_client import GoalSummary, TaskContextSummary
 from .knowledge_client import KnowledgeSearchResult, OpenProjectSummary
 from .memory_client import MemorySearchResult
-from .respond import RESPOND_INSTRUCTIONS, TurnOutput, generate_response
+from .respond import (
+    MEMORY_QUERY_INSTRUCTIONS_VERSION,
+    RESPOND_INSTRUCTIONS,
+    TurnOutput,
+    expand_groups_to_tools,
+    generate_response,
+    memory_query_instructions,
+    memory_query_schema,
+)
 from .system_prompt import (
     OpenProject,
     OpenTask,
@@ -54,6 +63,40 @@ from .system_prompt import (
 logger = logging.getLogger(__name__)
 
 
+# The status line sent (as the "ack") when guided memory evidence reroutes a
+# turn to the agent: the classifier's own draft was an ANSWER written
+# without that evidence, so it must never be shown.
+MEMORY_REROUTE_ACK = "Let me check what I have on that."
+
+
+@dataclass(frozen=True)
+class MemoryRoute:
+    """What the Planner's memory interpretation did this turn - logged on
+    every interpreted turn (and recorded by the benchmark).
+
+    decision:
+      'not_memory'      - the interpretation said memory isn't needed (or
+                          there was none); nothing changed.
+      'guided_rejected' / 'guided_unavailable'
+                        - memory-engine refused the interpretation, or the
+                          search failed; nothing changed (reason says why).
+      'quick'           - guided retrieval found nothing the quick reply
+                          hadn't already seen; the quick reply stays eligible.
+      'agent_guided'    - guided retrieval found evidence the quick reply
+                          never saw; that draft is discarded and the agent
+                          answers from the guided evidence.
+      'agent_classifier'- the classifier already chose the agent path and
+                          guided retrieval added nothing new.
+    """
+
+    decision: str
+    instructions_version: str
+    interpretation: dict | None = None
+    reason: str | None = None
+    applied: dict | None = None  # memory-engine's grounding report
+    new_evidence: int = 0
+
+
 @dataclass
 class TurnContext:
     turn_output: TurnOutput
@@ -66,6 +109,7 @@ class TurnContext:
     relevant_knowledge_results: list[KnowledgeSearchResult]
     user_card: list[str] = field(default_factory=list)
     user_card_for_amy: list[str] = field(default_factory=list)
+    memory_route: MemoryRoute | None = None
 
 
 def _approx_memory_cost(m: MemorySearchResult) -> str:
@@ -133,6 +177,7 @@ def _build_prompt(
     knowledge_strong_relevance_score: float,
     budget: str,
     planning_needed: bool,
+    memory_query_text: str = "",
 ) -> str:
     return build_system_prompt(
         SystemPromptInput(
@@ -171,8 +216,73 @@ def _build_prompt(
             ),
             needs_planning_nudge=planning_needed,
             budget=budget,
-            respond_instructions=RESPOND_INSTRUCTIONS if budget == "fast" else "",
+            # memory_query_text is "" unless the interpretation feature is
+            # on, so the flag-off prompt is byte-identical to before.
+            respond_instructions=(RESPOND_INSTRUCTIONS + memory_query_text) if budget == "fast" else "",
         )
+    )
+
+
+async def _memory_options(config: Config, user_id: str, chat_input: str) -> tuple[str, list[str], list[str]]:
+    # No request at all with the feature off.
+    if not config.memory_interpretation_enabled:
+        return "legacy", [], []
+    return await memory_client.get_interpretation_options(config, user_id, chat_input)
+
+
+async def apply_memory_interpretation(
+    config: Config,
+    user_id: str,
+    chat_input: str,
+    turn_output: TurnOutput,
+    relevant_memory_results: list[MemorySearchResult],
+    seen_by_quick_reply: list[MemorySearchResult],
+) -> tuple[TurnOutput, list[MemorySearchResult], MemoryRoute]:
+    """The guided second search and the routing rule. Runs BEFORE
+    build_context returns - i.e. before main.py can send any reply - so a
+    quick reply is never sent ahead of the guided search.
+
+    - The interpretation only guides the search; memory-engine re-validates
+      and grounds it, and its items pass the same per-user authorization,
+      status, time, relevance and budget rules as any v2 search.
+    - Nothing new (every guided item was already in what the quick reply
+      saw): the turn is unchanged - the quick reply stays eligible.
+    - New evidence: the guided results REPLACE the preliminary ones (never
+      merged - the two were selected under different rules), the drafted
+      reply is discarded for a neutral status line, and the turn goes to
+      the agent, which answers from the guided evidence.
+    - Rejected/unavailable: unchanged, with the reason recorded.
+    """
+    mq = turn_output.memory_query
+    if not mq or not mq.get("fromMemory"):
+        return turn_output, relevant_memory_results, MemoryRoute("not_memory", MEMORY_QUERY_INSTRUCTIONS_VERSION, mq)
+    guided = await memory_client.guided_search(config, chat_input, user_id, mq)
+    if guided.status != "ok":
+        return turn_output, relevant_memory_results, MemoryRoute(
+            f"guided_{guided.status}", MEMORY_QUERY_INSTRUCTIONS_VERSION, mq, reason=guided.reason
+        )
+    seen = {m.content for m in seen_by_quick_reply}
+    new = [m for m in guided.results if m.content not in seen]
+    if not new:
+        decision = "agent_classifier" if turn_output.multi_turn else "quick"
+        return turn_output, relevant_memory_results, MemoryRoute(
+            decision, MEMORY_QUERY_INSTRUCTIONS_VERSION, mq, applied=guided.applied
+        )
+    groups = list(turn_output.relevant_groups)
+    if "info" not in groups:
+        groups.append("info")  # recalling facts about the user (respond.py's own category)
+    rerouted = turn_output.model_copy(
+        update={
+            "multi_turn": True,
+            # An existing agent-path ack is a status line, never an answer -
+            # keep it. A quick-path draft IS an answer: never show it.
+            "response": turn_output.response if turn_output.multi_turn else MEMORY_REROUTE_ACK,
+            "relevant_groups": groups,
+            "relevant_tools": expand_groups_to_tools(groups),
+        }
+    )
+    return rerouted, list(guided.results), MemoryRoute(
+        "agent_guided", MEMORY_QUERY_INSTRUCTIONS_VERSION, mq, applied=guided.applied, new_evidence=len(new)
     )
 
 
@@ -190,6 +300,7 @@ async def build_context(
         relevant_goals,
         open_projects,
         open_teaching_session,
+        (memory_engine_mode, memory_predicates, memory_names),
     ) = await asyncio.gather(
         get_persona_system_prompt(config),
         get_active_instruction_skills(config),
@@ -200,12 +311,29 @@ async def build_context(
         event_bus_client.match_goals(config, chat_input),
         knowledge_client.list_open_projects(config),
         growth_db.get_open_teaching_session(config, session_id),
+        _memory_options(config, user_id, chat_input),
     )
+    # Interpretation only when asked for AND memory-engine would use it.
+    interpretation_on = config.memory_interpretation_enabled and memory_engine_mode == "v2"
+    memory_query_text = (
+        memory_query_instructions(
+            memory_predicates, datetime.now(ZoneInfo("America/Los_Angeles")).date().isoformat(), memory_names
+        )
+        if interpretation_on
+        else ""
+    )
+    # The decoding schema offers exactly the predicates and names the
+    # instructions show. Hardening, not authorization: memory-engine
+    # re-parses and grounds whatever comes back.
+    turn_memory_schema = memory_query_schema(memory_predicates, memory_names) if interpretation_on else None
     logger.debug("TIMING context-gather session=%s took=%.2fs", session_id, time.monotonic() - _t)
 
+    # A v2 item's relevance was already decided by memory-engine; the legacy
+    # score gate (unchanged) applies only to legacy results.
     relevant_memory_results = [
         m for m in memory_results
-        if memory_client.is_relevant_memory(m, config.memory_min_relevance_score, config.memory_min_keyword_overlap)
+        if m.engine_decided
+        or memory_client.is_relevant_memory(m, config.memory_min_relevance_score, config.memory_min_keyword_overlap)
     ]
     relevant_knowledge_results = [
         k for k in knowledge_results
@@ -250,13 +378,25 @@ async def build_context(
         skills_catalog_text=skills_catalog_text, memory_results=fast_memories, knowledge_results=fast_knowledge,
         open_tasks=fast_tasks, relevant_goals=fast_goals, open_projects=open_projects,
         open_teaching_session=open_teaching_session, knowledge_strong_relevance_score=config.knowledge_strong_relevance_score,
-        budget="fast", planning_needed=False,
+        budget="fast", planning_needed=False, memory_query_text=memory_query_text,
     )
 
     turn_output = await generate_response(
         config.ollama_host, config.classifier_model, chat_input, fast_prompt, recent_context,
         open_teaching_session=bool(open_teaching_session),
+        memory_query_schema=turn_memory_schema,
     )
+
+    memory_route: MemoryRoute | None = None
+    if interpretation_on:
+        turn_output, relevant_memory_results, memory_route = await apply_memory_interpretation(
+            config, user_id, chat_input, turn_output, relevant_memory_results, fast_memories
+        )
+        logger.info(
+            "memory interpretation session=%s decision=%s new=%d reason=%s ignored=%s",
+            session_id, memory_route.decision, memory_route.new_evidence, memory_route.reason,
+            (memory_route.applied or {}).get("ignored"),
+        )
 
     system_prompt = fast_prompt
     if turn_output.multi_turn:
@@ -293,4 +433,5 @@ async def build_context(
         relevant_knowledge_results=relevant_knowledge_results,
         user_card=user_card,
         user_card_for_amy=user_card_for_amy,
+        memory_route=memory_route,
     )
