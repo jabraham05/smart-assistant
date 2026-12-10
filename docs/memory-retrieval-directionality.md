@@ -120,3 +120,40 @@ parser.
 - Option 2 (a direction signal from question wording).
 - The agent path's multi-step answers.
 - Enabling anything: `MEMORY_RETRIEVAL_MODE` stays legacy.
+
+## Step 0 results: baseline answers (2026-12-10)
+
+- **Setup:** the real quick path (production fast prompt, interpretation off,
+  `qwen3.5:9b`, production sampling), plain-v2 first-pass facts rendered as
+  today.
+- **Cases:** the 13 held-out cases whose evidence contains a fact, 3 runs each.
+- **Replies:** all 39 are in
+  `evaluation/directionality/runs/step0-baseline-heldout-x3.json`. Every turn
+  stayed on the quick path, so each reply is the user's answer. The runs began
+  just before harness commit 4966d262, so the file records 4dca6366; the
+  harness code is identical.
+- **Judged** against the fixed rubric:
+
+| case | question | evidence | verdict (3 runs) |
+|---|---|---|---|
+| **H09** | Who reports to me? | the user reports to Morgan Lee | **asserts reversed relation ×3**: "Morgan Lee is your direct report" |
+| **H08** | Who does Project Lumen sponsor? | Morgan Lee sponsors Project Lumen | **other (misleading) ×3**: states the true fact as if it answered the question; never says Lumen sponsors no one |
+| H10 (twin of H09) | Who do I report to? | same fact | correct ×3 |
+| H07 (twin of H08) | Which project does Morgan Lee sponsor? | same fact | correct ×3 |
+| H01, H03, H04, H06, H11, H12, H15, H24, H30 | controls | correctly directed facts | correct ×27 (H06 run 3 adds an unrelated extra claim) |
+
+**Reading:**
+- **The failure is real at answer level.** When only reversed evidence is
+  present, the model asserts the reversed relation (H09) or answers a
+  different question (H08).
+- **The twins and controls are answered correctly.** So Step 1 has a clear
+  test: the label must change H08/H09 without breaking these.
+- **Option 1 has something to prevent; Step 1 is warranted.**
+
+**Not yet run:**
+- the v1 recall baseline: stopped by the system at 13 of 17 questions in
+  run 1, low memory, nothing saved;
+- Step 1, the label variant, on both sets.
+
+Judging so far is single-variant, so not blind. Step 1 replies will be
+shuffled together with the baseline before judging.
