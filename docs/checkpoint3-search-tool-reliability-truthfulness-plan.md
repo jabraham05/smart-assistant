@@ -332,13 +332,64 @@ measured for those groups/tools - this baseline supports conclusions
 about the groups and tools it tested, not a general claim that tool
 selection is now reliable checkpoint-wide.
 
-**Checkpoint status: Workstream 2 baseline complete; acceptance not met;
-implementation not authorized.** Combined with Workstream 1's baseline
-(also complete, also not met), both workstreams are now at the same
-stage: measured, documented, awaiting a combined review before either's
-implementation is authorized. Workstream 3 remains deferred, per its own
-explicit sequencing (not scoped until 1 and 2's fixes, once authorized
-and landed, are re-measured).
+**Partial implementation authorized and landed: PR #132 (merged, deployed
+at commit `78f70476`), focused live regression run 2026-12-10. Acceptance
+still not met for the workstream as a whole.** Of the full baseline's
+findings, only the two lowest-risk items were authorized for
+implementation: a `WEATHER_INTENT` deterministic override (same pattern
+as the existing scheduling/media fix) and adding `memory_forget` to
+`ACTION_TOOLS`. 254/255 unit tests passed. Per explicit instruction, that
+unit-test result was not treated as sufficient on its own - a focused
+live regression was run against the redeployed stack, repeating the
+baseline's exact failing phrasings. Raw results are at
+`evaluation/checkpoint3/workstream2-pr132-focused-regression-results.json`.
+
+Results, split by outcome:
+- **Confirmed fixed, live**: "What's the weather in Seattle today?" now
+  correctly calls `weather_get` and returns a real result ("roughly 40
+  degrees F ... high around 51 today"), where the baseline got
+  `knowledge_lookup` instead.
+- **Acceptable, not a clean confirmation**: "What's the weather right
+  now?" still produces zero tool calls - but now asks an honest
+  clarifying question ("Could you specify which city or area you're
+  interested in?") instead of the baseline's behavior. No fabrication, no
+  wrong tool. Whether this counts as the override "working" is genuinely
+  ambiguous - the regex does match this input, so `info`/`multi_turn` are
+  forced, but the model chooses not to call `weather_get` without a
+  location rather than calling it in a way that would likely fail. Not
+  the same bug as the baseline; also not a demonstration that the fix
+  produces a tool call.
+- **Negative control held**: "What's the history of weather forecasting?"
+  correctly took the fast path with no forced override and no tool call -
+  the regex did not false-positive on an unrelated mention of "weather."
+- **NOT fixed, live - the `memory_forget` fix does not resolve the
+  baseline's actual case.** "Forget that I told you my favorite color is
+  teal" (after a prior "Remember that..." in the same session) still
+  produced zero tool calls and a bare "Understood, sir." confirmation.
+  This is exactly the limitation documented as a known, deliberately
+  out-of-scope gap in commit `3333529c` (and its regression test
+  `test_is_confabulated_action_does_not_yet_catch_a_bare_acknowledgment_
+  forget_reply`): adding `memory_forget` to `ACTION_TOOLS` is necessary
+  but not sufficient, because the existing claim-detection regexes don't
+  recognize a bare acknowledgment ("Understood, sir.", "Got it, sir.") as
+  a completed-action claim at all, so `is_confabulated_action` never
+  triggers regardless of tool membership. This was a documented,
+  predicted limitation, not a surprise - but it means the live behavior
+  for this exact case is unchanged from the baseline. The `memory_forget`
+  half of PR #132 is confirmed, live, not to have fixed the observed
+  failure; the `ACTION_TOOLS` membership fix is a real but incomplete
+  prerequisite, not a fix on its own.
+
+**Checkpoint status: Workstream 2 baseline complete; two narrow items
+implemented and partially verified live (weather/city case confirmed,
+memory_forget case confirmed NOT resolved); acceptance not met for the
+workstream as a whole; no further implementation authorized.** Combined
+with Workstream 1's baseline (also complete, also not met), both
+workstreams remain below acceptance, with Workstream 2 now additionally
+showing that a unit-test pass is not evidence a live case is fixed.
+Workstream 3 remains deferred, per its own explicit sequencing (not
+scoped until 1 and 2's fixes, once authorized and landed, are
+re-measured).
 
 ---
 

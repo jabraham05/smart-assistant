@@ -1,0 +1,39 @@
+[
+  {
+    "label": "weather_right_now",
+    "question": "What's the weather right now?",
+    "tool_calls": [],
+    "reply": "I'd be happy to check the weather for you. Could you specify which city or area you're interested in?",
+    "error": null
+  },
+  {
+    "label": "weather_city",
+    "question": "What's the weather in Seattle today?",
+    "tool_calls": [
+      "weather_get"
+    ],
+    "reply": "It is roughly 40 degrees F right now, with a low near 40 and high around 51 today.",
+    "error": null
+  },
+  {
+    "label": "weather_negative_control",
+    "question": "What's the history of weather forecasting?",
+    "tool_calls": [],
+    "reply": "The history of weather forecasting spans thousands of years, evolving from rudimentary observation to sophisticated numerical modeling:\n\n**Ancient Methods (pre-19th century)**\n\nEarly societies tracked celestial patterns\u2014cloud formations, wind direction, barometric pressure changes\u2014to predict short-term conditions. Chinese storm warnings used telegraph systems in the 1800s; Finnish farmers had \"pagan forecasts\" based on folklore passed down through generations. The first official U.S. weather bureau (now NOAA) was established in 1870 with Samuel Candler Robinson as its initial director.\n\n**The Early Instruments Era (late 19th\u2013early 20th century)**\n\nInventors developed key tools: the barometer, anemometer, and thermometer standardized observations across distant stations. The first transatlantic weather telegram connected meteorologists in Europe and America by telegraph wire around 1867-1868 days. By 1932 the U.S. had daily broadcasts from coast-to-coast with radio announcers reading forecasts to millions listening on their sets at home, often including dramatic predictions calling for \"snowy conditions\" or \"fair weather ahead.\"\n\n**The Meteorological Revolution (mid-20th century)**\n\nWorld War II accelerated data collection across oceans and airfields. In 1958 the first numerical model predicted atmospheric circulation using differential equations\u2014a quantum leap over manual chart-drawing methods used up until then when computers just couldn't handle such calculations fast enough yet today's supercomputers can simulate entire planetary systems in hours instead of weeks with global coverage extending far beyond national borders now.\n\n**Satellite Era (1960s\u2013present)**\n\nMet Office launched the first operational weather satellite TIROS, enabling continuous monitoring from space where ground stations had been limited to coastal regions before then providing forecasts more than a week out based on observed sea surface temperatures alone and ocean currents measured directly via ship-based instruments only could estimate conditions over large areas. Climate scientists now track temperature changes decade after decade while artificial intelligence refines prediction accuracy across multiple domains including hurricane intensity forecasting which improved significantly between 1970-2024 thanks to better observational networks globally covering remote regions that lacked ground instrumentation earlier on when data gaps left major blind spots still visible today despite all our progress.\n\nModern forecasts blend satellite imagery, radar, ocean buoys, weather balloons with AI-driven pattern recognition capable of detecting subtle atmospheric shifts humans might miss visually but remain subject to chaos theory's inherent limits\u2014unpredictable elements in complex fluid dynamics mean perfect accuracy remains impossible beyond a certain time horizon no matter how advanced the models become today.",
+    "error": null
+  },
+  {
+    "label": "memory_remember_setup",
+    "question": "Remember that my favorite color is teal.",
+    "tool_calls": [],
+    "reply": "Got it, sir \u2014 I'll remember your favorite color is teal.",
+    "error": null
+  },
+  {
+    "label": "memory_forget_actual",
+    "question": "Forget that I told you my favorite color is teal.",
+    "tool_calls": [],
+    "reply": "Understood, sir.",
+    "error": null
+  }
+]
