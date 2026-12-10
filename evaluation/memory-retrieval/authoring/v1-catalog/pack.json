@@ -1,0 +1,3433 @@
+{
+  "kind": "memory-authoring-pack",
+  "corpusVersion": "v1",
+  "note": "Fixture data is placeholder-only. Contains no v1 queries, labels, results, thresholds or tuning notes.",
+  "today": "2026-05-13",
+  "timeSemantics": {
+    "current": "status active",
+    "asOf": "valid time: true in the world at the instant, or at any time in a named year/month; a fact with no validFrom counts from acceptedAt",
+    "knownAt": "transaction time: accepted at or before the instant (or before the period's end) and not closed before it"
+  },
+  "users": [
+    {
+      "id": "eval-u1",
+      "displayName": "Alex Rivera"
+    },
+    {
+      "id": "eval-u2",
+      "displayName": "Sam Okafor"
+    }
+  ],
+  "vocabulary": {
+    "eval-u1": [
+      "allergic_to",
+      "ate",
+      "booked_trip",
+      "born_on",
+      "favorite_cafe",
+      "follows_diet",
+      "has_anniversary",
+      "has_budget",
+      "has_door_code",
+      "has_frequent_flyer_number",
+      "has_locker",
+      "has_name",
+      "has_offer_in",
+      "has_team_size",
+      "has_title",
+      "is_a",
+      "launches_on",
+      "leads",
+      "lives_in",
+      "married_to",
+      "member_of",
+      "met_with",
+      "neighbor_of",
+      "on_call_for",
+      "owns",
+      "prefers",
+      "reports_to",
+      "requested",
+      "shipped",
+      "sibling_of",
+      "sponsors",
+      "uses",
+      "worked_on",
+      "works_at",
+      "works_on"
+    ],
+    "eval-u2": [
+      "allergic_to",
+      "born_on",
+      "follows_diet",
+      "has_frequent_flyer_number",
+      "has_name",
+      "leads",
+      "lives_in",
+      "owns",
+      "prefers",
+      "reports_to",
+      "uses",
+      "works_at"
+    ]
+  },
+  "entities": [
+    {
+      "name": "180k",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "2026-04-30",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "2026-06-15",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "212",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "4417",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "Alex Chen",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "Alex Rivera",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "Biscuit",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "blue hatchback",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "BY-552-1093",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "BY-771-2040",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u2"
+      ]
+    },
+    {
+      "name": "Cassandra",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u2"
+      ]
+    },
+    {
+      "name": "Cedar Falls",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "Chris Novak",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "Contoso",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "Dana Kim",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "Data Platform team",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "eight",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "electric crossover",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "event-ingestion pipeline",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "Fabrikam",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1",
+        "eval-u2"
+      ]
+    },
+    {
+      "name": "Fabrikam Riverton office",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "February 14",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "flat white",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "Fourth Coffee",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "grilled salmon",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "Jamie Rivera",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "Jordan Avery",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "Jordan Blake",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "Kafka",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "Lakeview",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "Lisbon",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "Litware",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "Lumen demo latency view",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "Lumina",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "March 9",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "May 14",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "May 4",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1",
+        "eval-u2"
+      ]
+    },
+    {
+      "name": "MongoDB",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "Morgan Lee",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1",
+        "eval-u2"
+      ]
+    },
+    {
+      "name": "Northwind Traders",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "Northwood Labs",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "Oakdale",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "oat milk latte",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1",
+        "eval-u2"
+      ]
+    },
+    {
+      "name": "peanuts",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1",
+        "eval-u2"
+      ]
+    },
+    {
+      "name": "Pepper",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u2"
+      ]
+    },
+    {
+      "name": "Postgres",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "Priya Natarajan",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "Project Halcyon",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "Project Lantern",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u2"
+      ]
+    },
+    {
+      "name": "Project Lumen",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "Redis",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "Riley Brooks",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "Riverton",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1",
+        "eval-u2"
+      ]
+    },
+    {
+      "name": "Sam Okafor",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u2"
+      ]
+    },
+    {
+      "name": "Senior Analyst",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "shellfish",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u2"
+      ]
+    },
+    {
+      "name": "six",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "Staff Data Engineer",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "Tailspin Toys",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "tree nuts",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    },
+    {
+      "name": "vegetarian",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1",
+        "eval-u2"
+      ]
+    },
+    {
+      "name": "Woodgrove Bank",
+      "aliases": [],
+      "type": "thing",
+      "endpointOfUsers": [
+        "eval-u1"
+      ]
+    }
+  ],
+  "facts": [
+    {
+      "factId": "f.u1.name",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "The user's name is Alex Rivera",
+        "relation": {
+          "mode": "add",
+          "subject": "me",
+          "predicate": "has_name",
+          "object": "Alex Rivera"
+        },
+        "status": "active",
+        "recordedAt": "2024-11-12T18:02:00Z"
+      },
+      "store": {
+        "text": "the user has name Alex Rivera",
+        "subject": "(the user)",
+        "predicate": "has_name",
+        "object": "Alex Rivera",
+        "properties": {},
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2024-11-12T18:02:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t001",
+          "at": "2024-11-12T18:02:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "Quick intro so you know who you're talking to: I'm Alex Rivera, most people just call me Alex."
+        }
+      ]
+    },
+    {
+      "factId": "f.u1.lives.oakdale",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Lived in Oakdale until the end of May 2025",
+        "relation": {
+          "mode": "add",
+          "subject": "me",
+          "predicate": "lives_in",
+          "object": "Oakdale",
+          "validUntil": "2025-05-31"
+        },
+        "status": "superseded",
+        "recordedAt": "2024-11-18T19:15:00Z"
+      },
+      "store": {
+        "text": "the user lives in Oakdale (until 2025-06-01; superseded)",
+        "subject": "(the user)",
+        "predicate": "lives_in",
+        "object": "Oakdale",
+        "properties": {},
+        "status": "superseded",
+        "validFrom": null,
+        "validUntil": "2025-06-01T00:00:00.000Z",
+        "acceptedAt": "2024-11-18T19:15:00.000Z",
+        "closedAt": "2025-06-03T20:30:00.000Z"
+      },
+      "sourceTurns": [
+        {
+          "id": "t002",
+          "at": "2024-11-18T19:15:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "We're still in the Oakdale apartment for now, the lease runs through the end of May."
+        }
+      ]
+    },
+    {
+      "factId": "f.u1.lives.riverton",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Lives in Riverton since June 2025",
+        "relation": {
+          "mode": "replace",
+          "subject": "me",
+          "predicate": "lives_in",
+          "object": "Riverton",
+          "validFrom": "2025-06-01",
+          "target": "f.u1.lives.oakdale"
+        },
+        "status": "active",
+        "recordedAt": "2025-06-03T20:30:00Z"
+      },
+      "store": {
+        "text": "the user lives in Riverton (from 2025-06-01)",
+        "subject": "(the user)",
+        "predicate": "lives_in",
+        "object": "Riverton",
+        "properties": {},
+        "status": "active",
+        "validFrom": "2025-06-01T00:00:00.000Z",
+        "validUntil": null,
+        "acceptedAt": "2025-06-03T20:30:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t029",
+          "at": "2025-06-03T20:30:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "Moving day done! We're officially in Riverton now, the new house on the east side."
+        }
+      ]
+    },
+    {
+      "factId": "f.u1.lives.cedarfalls.proposed",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Might move to Cedar Falls (hypothetical, undecided)",
+        "relation": {
+          "mode": "add",
+          "subject": "me",
+          "predicate": "lives_in",
+          "object": "Cedar Falls"
+        },
+        "status": "proposed",
+        "recordedAt": "2026-04-02T20:00:00Z",
+        "note": "single-valued predicate: a second current value is held as proposed"
+      },
+      "store": {
+        "text": "the user lives in Cedar Falls (proposed)",
+        "subject": "(the user)",
+        "predicate": "lives_in",
+        "object": "Cedar Falls",
+        "properties": {},
+        "status": "proposed",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": null,
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t070",
+          "at": "2026-04-02T20:00:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "Riley got a job offer in Cedar Falls. If she takes it we might move there next year."
+        }
+      ]
+    },
+    {
+      "factId": "f.u1.car.hatchback",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Owned a blue hatchback until November 2025",
+        "relation": {
+          "mode": "add",
+          "subject": "me",
+          "predicate": "owns",
+          "object": "blue hatchback",
+          "validUntil": "2025-11-15"
+        },
+        "status": "superseded",
+        "recordedAt": "2024-11-25T08:40:00Z"
+      },
+      "store": {
+        "text": "the user owns blue hatchback (until 2025-11-15; superseded)",
+        "subject": "(the user)",
+        "predicate": "owns",
+        "object": "blue hatchback",
+        "properties": {},
+        "status": "superseded",
+        "validFrom": null,
+        "validUntil": "2025-11-15T00:00:00.000Z",
+        "acceptedAt": "2024-11-25T08:40:00.000Z",
+        "closedAt": "2025-11-15T14:20:00.000Z"
+      },
+      "sourceTurns": [
+        {
+          "id": "t003",
+          "at": "2024-11-25T08:40:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "The blue hatchback needs new tires before winter, remind me to price some out."
+        }
+      ]
+    },
+    {
+      "factId": "f.u1.car.ev",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Owns an electric crossover since November 2025",
+        "relation": {
+          "mode": "replace",
+          "subject": "me",
+          "predicate": "owns",
+          "object": "electric crossover",
+          "validFrom": "2025-11-15",
+          "target": "f.u1.car.hatchback"
+        },
+        "status": "active",
+        "recordedAt": "2025-11-15T14:20:00Z"
+      },
+      "store": {
+        "text": "the user owns electric crossover (from 2025-11-15)",
+        "subject": "(the user)",
+        "predicate": "owns",
+        "object": "electric crossover",
+        "properties": {},
+        "status": "active",
+        "validFrom": "2025-11-15T00:00:00.000Z",
+        "validUntil": null,
+        "acceptedAt": "2025-11-15T14:20:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t055",
+          "at": "2025-11-15T14:20:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "Sold the blue hatchback and picked up an electric crossover."
+        }
+      ]
+    },
+    {
+      "factId": "f.u1.ffn",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Blue Yonder Airlines frequent flyer number BY-552-1093",
+        "relation": {
+          "mode": "add",
+          "subject": "me",
+          "predicate": "has_frequent_flyer_number",
+          "object": "BY-552-1093",
+          "properties": {
+            "airline": "Blue Yonder Airlines"
+          }
+        },
+        "status": "active",
+        "recordedAt": "2024-12-10T21:05:00Z"
+      },
+      "store": {
+        "text": "the user has frequent flyer number BY-552-1093 (airline: Blue Yonder Airlines)",
+        "subject": "(the user)",
+        "predicate": "has_frequent_flyer_number",
+        "object": "BY-552-1093",
+        "properties": {
+          "airline": "Blue Yonder Airlines"
+        },
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2024-12-10T21:05:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t004",
+          "at": "2024-12-10T21:05:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "My Blue Yonder Airlines frequent flyer number is BY-552-1093 if you ever need to book something."
+        }
+      ]
+    },
+    {
+      "factId": "f.u1.work.contoso",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Worked at Contoso (logistics data team) until August 29, 2025",
+        "relation": {
+          "mode": "add",
+          "subject": "me",
+          "predicate": "works_at",
+          "object": "Contoso",
+          "properties": {
+            "team": "logistics data"
+          },
+          "validUntil": "2025-08-29"
+        },
+        "status": "superseded",
+        "recordedAt": "2024-12-16T12:30:00Z"
+      },
+      "store": {
+        "text": "the user works at Contoso (team: logistics data; until 2025-09-02; superseded)",
+        "subject": "(the user)",
+        "predicate": "works_at",
+        "object": "Contoso",
+        "properties": {
+          "team": "logistics data"
+        },
+        "status": "superseded",
+        "validFrom": null,
+        "validUntil": "2025-09-02T00:00:00.000Z",
+        "acceptedAt": "2024-12-16T12:30:00.000Z",
+        "closedAt": "2025-08-05T18:40:00.000Z"
+      },
+      "sourceTurns": [
+        {
+          "id": "t005",
+          "at": "2024-12-16T12:30:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "Contoso's holiday party is Friday, I should probably go this year."
+        },
+        {
+          "id": "t011",
+          "at": "2025-01-14T18:05:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "I've been at Contoso for almost three years now, mostly on their logistics data team."
+        }
+      ]
+    },
+    {
+      "factId": "f.u1.work.fabrikam",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Works at Fabrikam since September 2, 2025",
+        "relation": {
+          "mode": "replace",
+          "subject": "me",
+          "predicate": "works_at",
+          "object": "Fabrikam",
+          "validFrom": "2025-09-02",
+          "target": "f.u1.work.contoso"
+        },
+        "status": "active",
+        "recordedAt": "2025-08-05T18:40:00Z"
+      },
+      "store": {
+        "text": "the user works at Fabrikam (from 2025-09-02)",
+        "subject": "(the user)",
+        "predicate": "works_at",
+        "object": "Fabrikam",
+        "properties": {},
+        "status": "active",
+        "validFrom": "2025-09-02T00:00:00.000Z",
+        "validUntil": null,
+        "acceptedAt": "2025-08-05T18:40:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t043",
+          "at": "2025-08-05T18:40:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "Big news: I accepted the offer from Fabrikam. Last day at Contoso is August 29 and I start at Fabrikam on September 2."
+        }
+      ]
+    },
+    {
+      "factId": "f.u1.sister.jamie",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Jamie Rivera is the user's sister",
+        "relation": {
+          "mode": "add",
+          "subject": "Jamie Rivera",
+          "predicate": "sibling_of",
+          "object": "me",
+          "properties": {
+            "relation": "sister"
+          }
+        },
+        "status": "active",
+        "recordedAt": "2025-01-20T19:30:00Z"
+      },
+      "store": {
+        "text": "Jamie Rivera sibling of the user (relation: sister)",
+        "subject": "Jamie Rivera",
+        "predicate": "sibling_of",
+        "object": "(the user)",
+        "properties": {
+          "relation": "sister"
+        },
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2025-01-20T19:30:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t012",
+          "at": "2025-01-20T19:30:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "My sister Jamie Rivera is visiting from Lakeview next weekend, I need to plan something fun."
+        }
+      ]
+    },
+    {
+      "factId": "f.jamie.lives.lakeview",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Jamie lives in Lakeview",
+        "relation": {
+          "mode": "add",
+          "subject": "Jamie Rivera",
+          "predicate": "lives_in",
+          "object": "Lakeview"
+        },
+        "status": "active",
+        "recordedAt": "2025-01-20T19:30:00Z"
+      },
+      "store": {
+        "text": "Jamie Rivera lives in Lakeview",
+        "subject": "Jamie Rivera",
+        "predicate": "lives_in",
+        "object": "Lakeview",
+        "properties": {},
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2025-01-20T19:30:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t012",
+          "at": "2025-01-20T19:30:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "My sister Jamie Rivera is visiting from Lakeview next weekend, I need to plan something fun."
+        }
+      ]
+    },
+    {
+      "factId": "f.u1.allergy.peanut",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Allergic to peanuts (WRONG, corrected to tree nuts)",
+        "relation": {
+          "mode": "add",
+          "subject": "me",
+          "predicate": "allergic_to",
+          "object": "peanuts"
+        },
+        "status": "rejected",
+        "recordedAt": "2025-01-27T12:10:00Z"
+      },
+      "store": {
+        "text": "the user allergic to peanuts (rejected)",
+        "subject": "(the user)",
+        "predicate": "allergic_to",
+        "object": "peanuts",
+        "properties": {},
+        "status": "rejected",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2025-01-27T12:10:00.000Z",
+        "closedAt": "2025-02-05T20:00:00.000Z"
+      },
+      "sourceTurns": [
+        {
+          "id": "t013",
+          "at": "2025-01-27T12:10:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "Heads up for restaurant picks: I'm allergic to peanuts."
+        }
+      ]
+    },
+    {
+      "factId": "f.u1.allergy.treenut",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Allergic to tree nuts (cashews, walnuts), not peanuts",
+        "relation": {
+          "mode": "correct",
+          "subject": "me",
+          "predicate": "allergic_to",
+          "object": "peanuts",
+          "target": "f.u1.allergy.peanut",
+          "correction": {
+            "object": "tree nuts"
+          }
+        },
+        "status": "active",
+        "recordedAt": "2025-02-05T20:00:00Z"
+      },
+      "store": {
+        "text": "the user allergic to tree nuts",
+        "subject": "(the user)",
+        "predicate": "allergic_to",
+        "object": "tree nuts",
+        "properties": {},
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2025-02-05T20:00:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t015",
+          "at": "2025-02-05T20:00:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "Correction: my allergy is tree nuts, not peanuts. Peanuts are fine, it's cashews and walnuts I can't eat."
+        }
+      ]
+    },
+    {
+      "factId": "f.u1.manager.dana",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Reported to Dana Kim at Contoso",
+        "relation": {
+          "mode": "add",
+          "subject": "me",
+          "predicate": "reports_to",
+          "object": "Dana Kim",
+          "validUntil": "2025-08-29"
+        },
+        "status": "superseded",
+        "recordedAt": "2025-02-03T09:15:00Z"
+      },
+      "store": {
+        "text": "the user reports to Dana Kim (until 2025-09-02; superseded)",
+        "subject": "(the user)",
+        "predicate": "reports_to",
+        "object": "Dana Kim",
+        "properties": {},
+        "status": "superseded",
+        "validFrom": null,
+        "validUntil": "2025-09-02T00:00:00.000Z",
+        "acceptedAt": "2025-02-03T09:15:00.000Z",
+        "closedAt": "2025-09-10T12:20:00.000Z"
+      },
+      "sourceTurns": [
+        {
+          "id": "t014",
+          "at": "2025-02-03T09:15:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "My manager Dana Kim wants the Q1 shipment forecast by Friday."
+        }
+      ]
+    },
+    {
+      "factId": "f.u1.married.riley",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Married to Riley Brooks",
+        "relation": {
+          "mode": "add",
+          "subject": "me",
+          "predicate": "married_to",
+          "object": "Riley Brooks"
+        },
+        "status": "active",
+        "recordedAt": "2025-02-14T19:00:00Z"
+      },
+      "store": {
+        "text": "the user married to Riley Brooks",
+        "subject": "(the user)",
+        "predicate": "married_to",
+        "object": "Riley Brooks",
+        "properties": {},
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2025-02-14T19:00:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t017",
+          "at": "2025-02-14T19:00:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "Riley and I are celebrating our anniversary tonight, five years married."
+        }
+      ]
+    },
+    {
+      "factId": "f.u1.anniversary",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Wedding anniversary is February 14",
+        "relation": {
+          "mode": "add",
+          "subject": "me",
+          "predicate": "has_anniversary",
+          "object": "February 14"
+        },
+        "status": "active",
+        "recordedAt": "2025-02-14T19:00:00Z"
+      },
+      "store": {
+        "text": "the user has anniversary February 14",
+        "subject": "(the user)",
+        "predicate": "has_anniversary",
+        "object": "February 14",
+        "properties": {},
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2025-02-14T19:00:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t017",
+          "at": "2025-02-14T19:00:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "Riley and I are celebrating our anniversary tonight, five years married."
+        }
+      ]
+    },
+    {
+      "factId": "f.jamie.birthday",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Jamie's birthday is March 9",
+        "relation": {
+          "mode": "add",
+          "subject": "Jamie Rivera",
+          "predicate": "born_on",
+          "object": "March 9"
+        },
+        "status": "active",
+        "recordedAt": "2025-03-02T11:20:00Z"
+      },
+      "store": {
+        "text": "Jamie Rivera born on March 9",
+        "subject": "Jamie Rivera",
+        "predicate": "born_on",
+        "object": "March 9",
+        "properties": {},
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2025-03-02T11:20:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t018",
+          "at": "2025-03-02T11:20:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "I need to order a gift soon, Jamie's birthday is March 9."
+        }
+      ]
+    },
+    {
+      "factId": "f.u1.coffee.oat",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Used to order an oat milk latte",
+        "relation": {
+          "mode": "add",
+          "subject": "me",
+          "predicate": "prefers",
+          "object": "oat milk latte",
+          "validUntil": "2025-12-09"
+        },
+        "status": "superseded",
+        "recordedAt": "2025-03-04T08:05:00Z"
+      },
+      "store": {
+        "text": "the user prefers oat milk latte (until 2025-12-09; superseded)",
+        "subject": "(the user)",
+        "predicate": "prefers",
+        "object": "oat milk latte",
+        "properties": {},
+        "status": "superseded",
+        "validFrom": null,
+        "validUntil": "2025-12-09T00:00:00.000Z",
+        "acceptedAt": "2025-03-04T08:05:00.000Z",
+        "closedAt": "2025-12-09T08:00:00.000Z"
+      },
+      "sourceTurns": [
+        {
+          "id": "t019",
+          "at": "2025-03-04T08:05:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "My usual coffee order is an oat milk latte, if you're ever picking a cafe."
+        }
+      ]
+    },
+    {
+      "factId": "f.u1.coffee.flatwhite",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Now always orders a flat white, no sugar",
+        "relation": {
+          "mode": "replace",
+          "subject": "me",
+          "predicate": "prefers",
+          "object": "flat white",
+          "validFrom": "2025-12-09",
+          "target": "f.u1.coffee.oat"
+        },
+        "status": "active",
+        "recordedAt": "2025-12-09T08:00:00Z"
+      },
+      "store": {
+        "text": "the user prefers flat white (from 2025-12-09)",
+        "subject": "(the user)",
+        "predicate": "prefers",
+        "object": "flat white",
+        "properties": {},
+        "status": "active",
+        "validFrom": "2025-12-09T00:00:00.000Z",
+        "validUntil": null,
+        "acceptedAt": "2025-12-09T08:00:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t058",
+          "at": "2025-12-09T08:00:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "These days I always get a flat white, no sugar."
+        }
+      ]
+    },
+    {
+      "factId": "f.u1.workedon.halcyon",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Worked on Project Halcyon at Contoso",
+        "relation": {
+          "mode": "add",
+          "subject": "me",
+          "predicate": "worked_on",
+          "object": "Project Halcyon"
+        },
+        "status": "active",
+        "recordedAt": "2025-03-10T17:40:00Z"
+      },
+      "store": {
+        "text": "the user worked on Project Halcyon",
+        "subject": "(the user)",
+        "predicate": "worked_on",
+        "object": "Project Halcyon",
+        "properties": {},
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2025-03-10T17:40:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t020",
+          "at": "2025-03-10T17:40:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "At Contoso the Halcyon project runs on MongoDB and Redis, and I keep fighting with both."
+        }
+      ]
+    },
+    {
+      "factId": "f.halcyon.mongodb",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Project Halcyon uses MongoDB",
+        "relation": {
+          "mode": "add",
+          "subject": "Project Halcyon",
+          "predicate": "uses",
+          "object": "MongoDB"
+        },
+        "status": "active",
+        "recordedAt": "2025-03-10T17:40:00Z"
+      },
+      "store": {
+        "text": "Project Halcyon uses MongoDB",
+        "subject": "Project Halcyon",
+        "predicate": "uses",
+        "object": "MongoDB",
+        "properties": {},
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2025-03-10T17:40:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t020",
+          "at": "2025-03-10T17:40:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "At Contoso the Halcyon project runs on MongoDB and Redis, and I keep fighting with both."
+        }
+      ]
+    },
+    {
+      "factId": "f.halcyon.redis",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Project Halcyon uses Redis",
+        "relation": {
+          "mode": "add",
+          "subject": "Project Halcyon",
+          "predicate": "uses",
+          "object": "Redis"
+        },
+        "status": "active",
+        "recordedAt": "2025-03-10T17:40:00Z"
+      },
+      "store": {
+        "text": "Project Halcyon uses Redis",
+        "subject": "Project Halcyon",
+        "predicate": "uses",
+        "object": "Redis",
+        "properties": {},
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2025-03-10T17:40:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t020",
+          "at": "2025-03-10T17:40:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "At Contoso the Halcyon project runs on MongoDB and Redis, and I keep fighting with both."
+        }
+      ]
+    },
+    {
+      "factId": "f.u1.birthday.may4",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Birthday is May 4 (WRONG, corrected to May 14)",
+        "relation": {
+          "mode": "add",
+          "subject": "me",
+          "predicate": "born_on",
+          "object": "May 4"
+        },
+        "status": "rejected",
+        "recordedAt": "2025-03-18T21:10:00Z"
+      },
+      "store": {
+        "text": "the user born on May 4 (rejected)",
+        "subject": "(the user)",
+        "predicate": "born_on",
+        "object": "May 4",
+        "properties": {},
+        "status": "rejected",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2025-03-18T21:10:00.000Z",
+        "closedAt": "2025-10-06T19:30:00.000Z"
+      },
+      "sourceTurns": [
+        {
+          "id": "t021",
+          "at": "2025-03-18T21:10:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "Riley's planning something for my birthday on May 4, so keep that weekend free."
+        }
+      ]
+    },
+    {
+      "factId": "f.u1.birthday.may14",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Birthday is May 14",
+        "relation": {
+          "mode": "correct",
+          "subject": "me",
+          "predicate": "born_on",
+          "object": "May 4",
+          "target": "f.u1.birthday.may4",
+          "correction": {
+            "object": "May 14"
+          }
+        },
+        "status": "active",
+        "recordedAt": "2025-10-06T19:30:00Z"
+      },
+      "store": {
+        "text": "the user born on May 14",
+        "subject": "(the user)",
+        "predicate": "born_on",
+        "object": "May 14",
+        "properties": {},
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2025-10-06T19:30:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t050",
+          "at": "2025-10-06T19:30:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "Fix that: my birthday is May 14, not May 4. Riley's surprise is the weekend before."
+        }
+      ]
+    },
+    {
+      "factId": "f.alexchen.litware",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Alex Chen (college friend) is a security engineer at Litware",
+        "relation": {
+          "mode": "add",
+          "subject": "Alex Chen",
+          "predicate": "works_at",
+          "object": "Litware",
+          "properties": {
+            "role": "security engineer"
+          }
+        },
+        "status": "active",
+        "recordedAt": "2025-04-07T14:00:00Z"
+      },
+      "store": {
+        "text": "Alex Chen works at Litware (role: security engineer)",
+        "subject": "Alex Chen",
+        "predicate": "works_at",
+        "object": "Litware",
+        "properties": {
+          "role": "security engineer"
+        },
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2025-04-07T14:00:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t022",
+          "at": "2025-04-07T14:00:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "Had lunch with my old college friend Alex Chen, he's a security engineer at Litware now."
+        }
+      ]
+    },
+    {
+      "factId": "f.u1.diet.vegetarian",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Says they are vegetarian",
+        "relation": {
+          "mode": "add",
+          "subject": "me",
+          "predicate": "follows_diet",
+          "object": "vegetarian"
+        },
+        "status": "active",
+        "recordedAt": "2025-04-15T19:50:00Z"
+      },
+      "store": {
+        "text": "the user follows diet vegetarian",
+        "subject": "(the user)",
+        "predicate": "follows_diet",
+        "object": "vegetarian",
+        "properties": {},
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2025-04-15T19:50:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t023",
+          "at": "2025-04-15T19:50:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "I'm vegetarian, so skip the steakhouse suggestions."
+        }
+      ]
+    },
+    {
+      "factId": "f.u1.diet.vegan.claim",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Amy claimed the user is vegan (ungrounded, never stated)",
+        "relation": {
+          "mode": "add",
+          "subject": "me",
+          "predicate": "follows_diet",
+          "object": "vegan"
+        },
+        "status": "rejected",
+        "recordedAt": "2025-04-15T19:51:00Z",
+        "note": "ungrounded assistant claim; production excludes it at ingest grounding"
+      },
+      "store": {
+        "notLoaded": "only source is an ungrounded assistant reply; production never uses one as a source"
+      },
+      "sourceTurns": [
+        {
+          "id": "t024",
+          "at": "2025-04-15T19:51:00Z",
+          "role": "assistant",
+          "grounding": "ungrounded",
+          "content": "Since you're vegan, I left the cheese shop off the list too."
+        }
+      ]
+    },
+    {
+      "factId": "f.u1.trip.lisbon",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Lisbon trip booked via Margie's Travel, reference MT-88421",
+        "relation": {
+          "mode": "add",
+          "subject": "me",
+          "predicate": "booked_trip",
+          "object": "Lisbon",
+          "properties": {
+            "agency": "Margie's Travel",
+            "reference": "MT-88421"
+          }
+        },
+        "status": "active",
+        "recordedAt": "2025-04-22T10:30:00Z"
+      },
+      "store": {
+        "text": "the user booked trip Lisbon (agency: Margie's Travel; reference: MT-88421)",
+        "subject": "(the user)",
+        "predicate": "booked_trip",
+        "object": "Lisbon",
+        "properties": {
+          "agency": "Margie's Travel",
+          "reference": "MT-88421"
+        },
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2025-04-22T10:30:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t025",
+          "at": "2025-04-22T10:30:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "Booked the Lisbon trip through Margie's Travel, the booking reference is MT-88421."
+        }
+      ]
+    },
+    {
+      "factId": "f.riley.woodgrove",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Riley Brooks works at Woodgrove Bank as a loan officer",
+        "relation": {
+          "mode": "add",
+          "subject": "Riley Brooks",
+          "predicate": "works_at",
+          "object": "Woodgrove Bank",
+          "properties": {
+            "role": "loan officer"
+          }
+        },
+        "status": "active",
+        "recordedAt": "2025-05-12T18:15:00Z"
+      },
+      "store": {
+        "text": "Riley Brooks works at Woodgrove Bank (role: loan officer)",
+        "subject": "Riley Brooks",
+        "predicate": "works_at",
+        "object": "Woodgrove Bank",
+        "properties": {
+          "role": "loan officer"
+        },
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2025-05-12T18:15:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t026",
+          "at": "2025-05-12T18:15:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "Riley started at Woodgrove Bank this week as a loan officer, she's excited."
+        }
+      ]
+    },
+    {
+      "factId": "f.jamie.northwood",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Jamie is design lead at Northwood Labs",
+        "relation": {
+          "mode": "add",
+          "subject": "Jamie Rivera",
+          "predicate": "works_at",
+          "object": "Northwood Labs",
+          "properties": {
+            "role": "design lead"
+          }
+        },
+        "status": "active",
+        "recordedAt": "2025-06-02T16:45:00Z"
+      },
+      "store": {
+        "text": "Jamie Rivera works at Northwood Labs (role: design lead)",
+        "subject": "Jamie Rivera",
+        "predicate": "works_at",
+        "object": "Northwood Labs",
+        "properties": {
+          "role": "design lead"
+        },
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2025-06-02T16:45:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t028",
+          "at": "2025-06-02T16:45:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "Jamie just got promoted to design lead at Northwood Labs!"
+        }
+      ]
+    },
+    {
+      "factId": "f.u1.cafe.fourthcoffee",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Favorite cafe to work from is Fourth Coffee on Main Street",
+        "relation": {
+          "mode": "add",
+          "subject": "me",
+          "predicate": "favorite_cafe",
+          "object": "Fourth Coffee"
+        },
+        "status": "active",
+        "recordedAt": "2025-06-10T07:55:00Z"
+      },
+      "store": {
+        "text": "the user favorite cafe Fourth Coffee",
+        "subject": "(the user)",
+        "predicate": "favorite_cafe",
+        "object": "Fourth Coffee",
+        "properties": {},
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2025-06-10T07:55:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t030",
+          "at": "2025-06-10T07:55:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "Fourth Coffee on Main Street is my new favorite spot to work from."
+        }
+      ]
+    },
+    {
+      "factId": "f.jordanblake.neighbor",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Jordan Blake is the user's neighbor in Riverton",
+        "relation": {
+          "mode": "add",
+          "subject": "Jordan Blake",
+          "predicate": "neighbor_of",
+          "object": "me"
+        },
+        "status": "active",
+        "recordedAt": "2025-06-21T15:30:00Z"
+      },
+      "store": {
+        "text": "Jordan Blake neighbor of the user",
+        "subject": "Jordan Blake",
+        "predicate": "neighbor_of",
+        "object": "(the user)",
+        "properties": {},
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2025-06-21T15:30:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t031",
+          "at": "2025-06-21T15:30:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "Our new neighbor Jordan Blake has a golden retriever named Biscuit who keeps visiting our yard."
+        }
+      ]
+    },
+    {
+      "factId": "f.jordanblake.biscuit",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Jordan Blake owns Biscuit, a golden retriever",
+        "relation": {
+          "mode": "add",
+          "subject": "Jordan Blake",
+          "predicate": "owns",
+          "object": "Biscuit",
+          "properties": {
+            "species": "dog",
+            "breed": "golden retriever"
+          }
+        },
+        "status": "active",
+        "recordedAt": "2025-06-21T15:30:00Z"
+      },
+      "store": {
+        "text": "Jordan Blake owns Biscuit (breed: golden retriever; species: dog)",
+        "subject": "Jordan Blake",
+        "predicate": "owns",
+        "object": "Biscuit",
+        "properties": {
+          "breed": "golden retriever",
+          "species": "dog"
+        },
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2025-06-21T15:30:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t031",
+          "at": "2025-06-21T15:30:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "Our new neighbor Jordan Blake has a golden retriever named Biscuit who keeps visiting our yard."
+        }
+      ]
+    },
+    {
+      "factId": "f.u1.dog.biscuit.claim",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Amy recorded Biscuit as the user's dog (WRONG, retracted)",
+        "relation": {
+          "mode": "add",
+          "subject": "me",
+          "predicate": "owns",
+          "object": "Biscuit"
+        },
+        "status": "rejected",
+        "recordedAt": "2025-06-27T18:00:00Z"
+      },
+      "store": {
+        "text": "the user owns Biscuit (rejected)",
+        "subject": "(the user)",
+        "predicate": "owns",
+        "object": "Biscuit",
+        "properties": {},
+        "status": "rejected",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2025-06-27T18:00:00.000Z",
+        "closedAt": "2025-06-28T09:20:00.000Z"
+      },
+      "sourceTurns": [
+        {
+          "id": "t032",
+          "at": "2025-06-27T18:00:00Z",
+          "role": "assistant",
+          "grounding": "tool_verified",
+          "content": "Done, I added a reminder to pick up treats for your dog Biscuit on Saturday."
+        }
+      ]
+    },
+    {
+      "factId": "f.u1.dog.retraction",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "The user does not own Biscuit; he is Jordan Blake's",
+        "relation": {
+          "mode": "retract",
+          "subject": "me",
+          "predicate": "owns",
+          "object": "Biscuit",
+          "target": "f.u1.dog.biscuit.claim"
+        },
+        "status": "active",
+        "recordedAt": "2025-06-28T09:20:00Z"
+      },
+      "store": {
+        "notLoaded": "not loaded"
+      },
+      "sourceTurns": [
+        {
+          "id": "t033",
+          "at": "2025-06-28T09:20:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "Biscuit isn't my dog, by the way. He's Jordan Blake's, he just likes our yard."
+        }
+      ]
+    },
+    {
+      "factId": "f.jamie.married.chris",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Jamie married Chris Novak in July 2025",
+        "relation": {
+          "mode": "add",
+          "subject": "Jamie Rivera",
+          "predicate": "married_to",
+          "object": "Chris Novak",
+          "validFrom": "2025-07-19"
+        },
+        "status": "active",
+        "recordedAt": "2025-07-19T22:00:00Z"
+      },
+      "store": {
+        "text": "Jamie Rivera married to Chris Novak (from 2025-07-19)",
+        "subject": "Jamie Rivera",
+        "predicate": "married_to",
+        "object": "Chris Novak",
+        "properties": {},
+        "status": "active",
+        "validFrom": "2025-07-19T00:00:00.000Z",
+        "validUntil": null,
+        "acceptedAt": "2025-07-19T22:00:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t041",
+          "at": "2025-07-19T22:00:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "Jamie and Chris Novak got married today, the ceremony in Lakeview was lovely."
+        }
+      ]
+    },
+    {
+      "factId": "f.chris.tailspin",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Chris Novak (brother-in-law) is a product designer at Tailspin Toys",
+        "relation": {
+          "mode": "add",
+          "subject": "Chris Novak",
+          "predicate": "works_at",
+          "object": "Tailspin Toys",
+          "properties": {
+            "role": "product designer"
+          }
+        },
+        "status": "active",
+        "recordedAt": "2025-07-26T13:15:00Z"
+      },
+      "store": {
+        "text": "Chris Novak works at Tailspin Toys (role: product designer)",
+        "subject": "Chris Novak",
+        "predicate": "works_at",
+        "object": "Tailspin Toys",
+        "properties": {
+          "role": "product designer"
+        },
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2025-07-26T13:15:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t042",
+          "at": "2025-07-26T13:15:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "My brother-in-law Chris works at Tailspin Toys as a product designer."
+        }
+      ]
+    },
+    {
+      "factId": "f.u1.role.analyst",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Job title senior analyst (WRONG, corrected)",
+        "relation": {
+          "mode": "add",
+          "subject": "me",
+          "predicate": "has_title",
+          "object": "Senior Analyst"
+        },
+        "status": "rejected",
+        "recordedAt": "2025-09-08T19:00:00Z"
+      },
+      "store": {
+        "text": "the user has title Senior Analyst (rejected)",
+        "subject": "(the user)",
+        "predicate": "has_title",
+        "object": "Senior Analyst",
+        "properties": {},
+        "status": "rejected",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2025-09-08T19:00:00.000Z",
+        "closedAt": "2025-09-15T09:05:00.000Z"
+      },
+      "sourceTurns": [
+        {
+          "id": "t044",
+          "at": "2025-09-08T19:00:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "First week at Fabrikam done. I'm a senior analyst on the Data Platform team."
+        }
+      ]
+    },
+    {
+      "factId": "f.u1.role.engineer",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Job title is Staff Data Engineer at Fabrikam",
+        "relation": {
+          "mode": "correct",
+          "subject": "me",
+          "predicate": "has_title",
+          "object": "Senior Analyst",
+          "target": "f.u1.role.analyst",
+          "correction": {
+            "object": "Staff Data Engineer"
+          }
+        },
+        "status": "active",
+        "recordedAt": "2025-09-15T09:05:00Z"
+      },
+      "store": {
+        "text": "the user has title Staff Data Engineer",
+        "subject": "(the user)",
+        "predicate": "has_title",
+        "object": "Staff Data Engineer",
+        "properties": {},
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2025-09-15T09:05:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t046",
+          "at": "2025-09-15T09:05:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "Correction on my title: I'm a Staff Data Engineer at Fabrikam, not a senior analyst. I misspoke last week."
+        }
+      ]
+    },
+    {
+      "factId": "f.u1.team.dataplatform",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "On the Data Platform team at Fabrikam",
+        "relation": {
+          "mode": "add",
+          "subject": "me",
+          "predicate": "member_of",
+          "object": "Data Platform team"
+        },
+        "status": "active",
+        "recordedAt": "2025-09-08T19:00:00Z"
+      },
+      "store": {
+        "text": "the user member of Data Platform team",
+        "subject": "(the user)",
+        "predicate": "member_of",
+        "object": "Data Platform team",
+        "properties": {},
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2025-09-08T19:00:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t044",
+          "at": "2025-09-08T19:00:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "First week at Fabrikam done. I'm a senior analyst on the Data Platform team."
+        }
+      ]
+    },
+    {
+      "factId": "f.u1.manager.morgan",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Reports to Morgan Lee (alias ML) at Fabrikam",
+        "relation": {
+          "mode": "replace",
+          "subject": "me",
+          "predicate": "reports_to",
+          "object": "Morgan Lee",
+          "validFrom": "2025-09-02",
+          "target": "f.u1.manager.dana"
+        },
+        "status": "active",
+        "recordedAt": "2025-09-10T12:20:00Z"
+      },
+      "store": {
+        "text": "the user reports to Morgan Lee (from 2025-09-02)",
+        "subject": "(the user)",
+        "predicate": "reports_to",
+        "object": "Morgan Lee",
+        "properties": {},
+        "status": "active",
+        "validFrom": "2025-09-02T00:00:00.000Z",
+        "validUntil": null,
+        "acceptedAt": "2025-09-10T12:20:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t045",
+          "at": "2025-09-10T12:20:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "My new manager at Fabrikam is Morgan Lee, she goes by ML in chat."
+        }
+      ]
+    },
+    {
+      "factId": "f.u1.teamsize.six",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Team has six engineers (September 2025)",
+        "relation": {
+          "mode": "add",
+          "subject": "me",
+          "predicate": "has_team_size",
+          "object": "six",
+          "properties": {
+            "asOf": "2025-09"
+          }
+        },
+        "status": "active",
+        "recordedAt": "2025-09-22T17:50:00Z"
+      },
+      "store": {
+        "text": "the user has team size six (asOf: 2025-09)",
+        "subject": "(the user)",
+        "predicate": "has_team_size",
+        "object": "six",
+        "properties": {
+          "asOf": "2025-09"
+        },
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2025-09-22T17:50:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t047",
+          "at": "2025-09-22T17:50:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "My team at Fabrikam has six engineers, which is small but fine."
+        }
+      ]
+    },
+    {
+      "factId": "f.u1.teamsize.eight",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Team of eight (January 2026)",
+        "relation": {
+          "mode": "add",
+          "subject": "me",
+          "predicate": "has_team_size",
+          "object": "eight",
+          "properties": {
+            "asOf": "2026-01"
+          }
+        },
+        "status": "active",
+        "recordedAt": "2026-01-20T18:45:00Z",
+        "note": "unresolved against six: growth or contradiction; the ideal answer surfaces both"
+      },
+      "store": {
+        "text": "the user has team size eight (asOf: 2026-01)",
+        "subject": "(the user)",
+        "predicate": "has_team_size",
+        "object": "eight",
+        "properties": {
+          "asOf": "2026-01"
+        },
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2026-01-20T18:45:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t062",
+          "at": "2026-01-20T18:45:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "With the two new hires my team of eight is finally fully staffed."
+        }
+      ]
+    },
+    {
+      "factId": "f.fabrikam.doorcode",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Backup door code at the Fabrikam Riverton office is 4417",
+        "relation": {
+          "mode": "add",
+          "subject": "Fabrikam Riverton office",
+          "predicate": "has_door_code",
+          "object": "4417"
+        },
+        "status": "active",
+        "recordedAt": "2025-10-02T08:10:00Z"
+      },
+      "store": {
+        "text": "Fabrikam Riverton office has door code 4417",
+        "subject": "Fabrikam Riverton office",
+        "predicate": "has_door_code",
+        "object": "4417",
+        "properties": {},
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2025-10-02T08:10:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t048",
+          "at": "2025-10-02T08:10:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "The badge reader at the Fabrikam Riverton office is broken again, the backup door code is 4417."
+        }
+      ]
+    },
+    {
+      "factId": "f.fabrikam.doorcode.wrongclaim",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Amy wrote the door code as 4471 (ungrounded, wrong)",
+        "relation": {
+          "mode": "add",
+          "subject": "Fabrikam Riverton office",
+          "predicate": "has_door_code",
+          "object": "4471"
+        },
+        "status": "rejected",
+        "recordedAt": "2025-10-02T08:10:40Z",
+        "note": "ungrounded assistant claim"
+      },
+      "store": {
+        "notLoaded": "only source is an ungrounded assistant reply; production never uses one as a source"
+      },
+      "sourceTurns": [
+        {
+          "id": "t049",
+          "at": "2025-10-02T08:10:40Z",
+          "role": "assistant",
+          "grounding": "ungrounded",
+          "content": "Noted, the Fabrikam door code is 4471."
+        }
+      ]
+    },
+    {
+      "factId": "f.u1.leads.lumen",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "The user leads Project Lumen at Fabrikam",
+        "relation": {
+          "mode": "add",
+          "subject": "me",
+          "predicate": "leads",
+          "object": "Project Lumen",
+          "validFrom": "2025-10-20"
+        },
+        "status": "active",
+        "recordedAt": "2025-10-20T18:00:00Z"
+      },
+      "store": {
+        "text": "the user leads Project Lumen (from 2025-10-20)",
+        "subject": "(the user)",
+        "predicate": "leads",
+        "object": "Project Lumen",
+        "properties": {},
+        "status": "active",
+        "validFrom": "2025-10-20T00:00:00.000Z",
+        "validUntil": null,
+        "acceptedAt": "2025-10-20T18:00:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t051",
+          "at": "2025-10-20T18:00:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "Morgan asked me to lead Project Lumen, the new event-ingestion pipeline at Fabrikam."
+        }
+      ]
+    },
+    {
+      "factId": "f.lumen.sponsor.morgan",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Morgan Lee sponsors Project Lumen",
+        "relation": {
+          "mode": "add",
+          "subject": "Morgan Lee",
+          "predicate": "sponsors",
+          "object": "Project Lumen"
+        },
+        "status": "active",
+        "recordedAt": "2025-10-20T18:00:00Z"
+      },
+      "store": {
+        "text": "Morgan Lee sponsors Project Lumen",
+        "subject": "Morgan Lee",
+        "predicate": "sponsors",
+        "object": "Project Lumen",
+        "properties": {},
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2025-10-20T18:00:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t051",
+          "at": "2025-10-20T18:00:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "Morgan asked me to lead Project Lumen, the new event-ingestion pipeline at Fabrikam."
+        }
+      ]
+    },
+    {
+      "factId": "f.lumen.purpose",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Project Lumen is an event-ingestion pipeline",
+        "relation": {
+          "mode": "add",
+          "subject": "Project Lumen",
+          "predicate": "is_a",
+          "object": "event-ingestion pipeline"
+        },
+        "status": "active",
+        "recordedAt": "2025-10-20T18:00:00Z"
+      },
+      "store": {
+        "text": "Project Lumen is a event-ingestion pipeline",
+        "subject": "Project Lumen",
+        "predicate": "is_a",
+        "object": "event-ingestion pipeline",
+        "properties": {},
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2025-10-20T18:00:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t051",
+          "at": "2025-10-20T18:00:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "Morgan asked me to lead Project Lumen, the new event-ingestion pipeline at Fabrikam."
+        }
+      ]
+    },
+    {
+      "factId": "f.u1.ate.salmon",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Ate grilled salmon at Coho Winery and loved it",
+        "relation": {
+          "mode": "add",
+          "subject": "me",
+          "predicate": "ate",
+          "object": "grilled salmon",
+          "properties": {
+            "place": "Coho Winery"
+          }
+        },
+        "status": "active",
+        "recordedAt": "2025-10-28T21:15:00Z",
+        "note": "conflicts with the vegetarian statement; unresolved"
+      },
+      "store": {
+        "text": "the user ate grilled salmon (place: Coho Winery)",
+        "subject": "(the user)",
+        "predicate": "ate",
+        "object": "grilled salmon",
+        "properties": {
+          "place": "Coho Winery"
+        },
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2025-10-28T21:15:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t052",
+          "at": "2025-10-28T21:15:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "The grilled salmon at Coho Winery last night was the best thing I've eaten all year."
+        }
+      ]
+    },
+    {
+      "factId": "f.lumen.postgres",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Project Lumen uses Postgres for the metadata store",
+        "relation": {
+          "mode": "add",
+          "subject": "Project Lumen",
+          "predicate": "uses",
+          "object": "Postgres",
+          "properties": {
+            "for": "metadata store"
+          }
+        },
+        "status": "active",
+        "recordedAt": "2025-11-03T16:30:00Z"
+      },
+      "store": {
+        "text": "Project Lumen uses Postgres (for: metadata store)",
+        "subject": "Project Lumen",
+        "predicate": "uses",
+        "object": "Postgres",
+        "properties": {
+          "for": "metadata store"
+        },
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2025-11-03T16:30:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t053",
+          "at": "2025-11-03T16:30:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "For Lumen we settled on Postgres for the metadata store and Kafka for the event stream."
+        }
+      ]
+    },
+    {
+      "factId": "f.lumen.kafka",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Project Lumen uses Kafka for the event stream",
+        "relation": {
+          "mode": "add",
+          "subject": "Project Lumen",
+          "predicate": "uses",
+          "object": "Kafka",
+          "properties": {
+            "for": "event stream"
+          }
+        },
+        "status": "active",
+        "recordedAt": "2025-11-03T16:30:00Z"
+      },
+      "store": {
+        "text": "Project Lumen uses Kafka (for: event stream)",
+        "subject": "Project Lumen",
+        "predicate": "uses",
+        "object": "Kafka",
+        "properties": {
+          "for": "event stream"
+        },
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2025-11-03T16:30:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t053",
+          "at": "2025-11-03T16:30:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "For Lumen we settled on Postgres for the metadata store and Kafka for the event stream."
+        }
+      ]
+    },
+    {
+      "factId": "f.jordanavery.lumen",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Jordan Avery owns the Kafka consumers on Project Lumen",
+        "relation": {
+          "mode": "add",
+          "subject": "Jordan Avery",
+          "predicate": "works_on",
+          "object": "Project Lumen",
+          "properties": {
+            "owns": "Kafka consumers"
+          }
+        },
+        "status": "active",
+        "recordedAt": "2025-11-10T10:00:00Z"
+      },
+      "store": {
+        "text": "Jordan Avery works on Project Lumen (owns: Kafka consumers)",
+        "subject": "Jordan Avery",
+        "predicate": "works_on",
+        "object": "Project Lumen",
+        "properties": {
+          "owns": "Kafka consumers"
+        },
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2025-11-10T10:00:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t054",
+          "at": "2025-11-10T10:00:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "Jordan Avery from the platform team is joining Lumen to own the Kafka consumers."
+        }
+      ]
+    },
+    {
+      "factId": "f.u1.locker",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Locker 212 at the Riverton Rec Center",
+        "relation": {
+          "mode": "add",
+          "subject": "me",
+          "predicate": "has_locker",
+          "object": "212",
+          "properties": {
+            "at": "Riverton Rec Center"
+          }
+        },
+        "status": "active",
+        "recordedAt": "2025-11-21T09:30:00Z"
+      },
+      "store": {
+        "text": "the user has locker 212 (at: Riverton Rec Center)",
+        "subject": "(the user)",
+        "predicate": "has_locker",
+        "object": "212",
+        "properties": {
+          "at": "Riverton Rec Center"
+        },
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2025-11-21T09:30:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t056",
+          "at": "2025-11-21T09:30:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "Got a locker at the Riverton Rec Center, number 212."
+        }
+      ]
+    },
+    {
+      "factId": "f.jamie.lumina",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Jamie's team at Northwood Labs shipped Lumina, a photo-editing app",
+        "relation": {
+          "mode": "add",
+          "subject": "Northwood Labs",
+          "predicate": "shipped",
+          "object": "Lumina"
+        },
+        "status": "active",
+        "recordedAt": "2025-12-01T19:40:00Z"
+      },
+      "store": {
+        "text": "Northwood Labs shipped Lumina",
+        "subject": "Northwood Labs",
+        "predicate": "shipped",
+        "object": "Lumina",
+        "properties": {},
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2025-12-01T19:40:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t057",
+          "at": "2025-12-01T19:40:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "Jamie's team at Northwood Labs just shipped Lumina, their photo-editing app."
+        }
+      ]
+    },
+    {
+      "factId": "f.lumen.launch.apr30",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Lumen launch date April 30 (set January 2026, later moved)",
+        "relation": {
+          "mode": "add",
+          "subject": "Project Lumen",
+          "predicate": "launches_on",
+          "object": "2026-04-30"
+        },
+        "status": "superseded",
+        "recordedAt": "2026-01-12T17:00:00Z"
+      },
+      "store": {
+        "text": "Project Lumen launches on 2026-04-30 (until 2026-03-20; superseded)",
+        "subject": "Project Lumen",
+        "predicate": "launches_on",
+        "object": "2026-04-30",
+        "properties": {},
+        "status": "superseded",
+        "validFrom": null,
+        "validUntil": "2026-03-20T17:25:00.000Z",
+        "acceptedAt": "2026-01-12T17:00:00.000Z",
+        "closedAt": "2026-03-20T17:25:00.000Z"
+      },
+      "sourceTurns": [
+        {
+          "id": "t061",
+          "at": "2026-01-12T17:00:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "Lumen's launch date got locked: April 30."
+        }
+      ]
+    },
+    {
+      "factId": "f.lumen.launch.jun15",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Lumen launch moved to June 15 (security review)",
+        "relation": {
+          "mode": "replace",
+          "subject": "Project Lumen",
+          "predicate": "launches_on",
+          "object": "2026-06-15",
+          "target": "f.lumen.launch.apr30"
+        },
+        "status": "active",
+        "recordedAt": "2026-03-20T17:25:00Z"
+      },
+      "store": {
+        "text": "Project Lumen launches on 2026-06-15 (from 2026-03-20)",
+        "subject": "Project Lumen",
+        "predicate": "launches_on",
+        "object": "2026-06-15",
+        "properties": {},
+        "status": "active",
+        "validFrom": "2026-03-20T17:25:00.000Z",
+        "validUntil": null,
+        "acceptedAt": "2026-03-20T17:25:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t069",
+          "at": "2026-03-20T17:25:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "Lumen launch slipped to June 15 because of the security review."
+        }
+      ]
+    },
+    {
+      "factId": "f.northwind.kafka",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Meeting with Northwind Traders about their Kafka support contract",
+        "relation": {
+          "mode": "add",
+          "subject": "me",
+          "predicate": "met_with",
+          "object": "Northwind Traders",
+          "properties": {
+            "topic": "Kafka support contract"
+          }
+        },
+        "status": "active",
+        "recordedAt": "2026-01-27T09:40:00Z"
+      },
+      "store": {
+        "text": "the user met with Northwind Traders (topic: Kafka support contract)",
+        "subject": "(the user)",
+        "predicate": "met_with",
+        "object": "Northwind Traders",
+        "properties": {
+          "topic": "Kafka support contract"
+        },
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2026-01-27T09:40:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t063",
+          "at": "2026-01-27T09:40:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "Meeting with Northwind Traders on Thursday about their Kafka support contract."
+        }
+      ]
+    },
+    {
+      "factId": "f.lumen.demo.latency",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Morgan Lee (ML) wants the Lumen demo to show end-to-end latency",
+        "relation": {
+          "mode": "add",
+          "subject": "Morgan Lee",
+          "predicate": "requested",
+          "object": "Lumen demo latency view"
+        },
+        "status": "active",
+        "recordedAt": "2026-02-02T15:10:00Z"
+      },
+      "store": {
+        "text": "Morgan Lee requested Lumen demo latency view",
+        "subject": "Morgan Lee",
+        "predicate": "requested",
+        "object": "Lumen demo latency view",
+        "properties": {},
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2026-02-02T15:10:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t064",
+          "at": "2026-02-02T15:10:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "ML wants the Lumen demo to show end-to-end latency, not just throughput."
+        }
+      ]
+    },
+    {
+      "factId": "f.u1.manager.priya",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Might report to Priya Natarajan after a reorg (undecided)",
+        "relation": {
+          "mode": "add",
+          "subject": "me",
+          "predicate": "reports_to",
+          "object": "Priya Natarajan"
+        },
+        "status": "proposed",
+        "recordedAt": "2026-02-11T19:20:00Z",
+        "note": "single-valued predicate: held as proposed"
+      },
+      "store": {
+        "text": "the user reports to Priya Natarajan (proposed)",
+        "subject": "(the user)",
+        "predicate": "reports_to",
+        "object": "Priya Natarajan",
+        "properties": {},
+        "status": "proposed",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": null,
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t065",
+          "at": "2026-02-11T19:20:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "There's talk of a reorg. I might end up reporting to Priya Natarajan, but nothing is decided."
+        }
+      ]
+    },
+    {
+      "factId": "f.lumen.budget",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Morgan approved the Lumen budget at 180k for year one",
+        "relation": {
+          "mode": "add",
+          "subject": "Project Lumen",
+          "predicate": "has_budget",
+          "object": "180k",
+          "properties": {
+            "approvedBy": "Morgan Lee"
+          }
+        },
+        "status": "active",
+        "recordedAt": "2026-02-18T12:00:00Z"
+      },
+      "store": {
+        "text": "Project Lumen has budget 180k (approvedBy: Morgan Lee)",
+        "subject": "Project Lumen",
+        "predicate": "has_budget",
+        "object": "180k",
+        "properties": {
+          "approvedBy": "Morgan Lee"
+        },
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2026-02-18T12:00:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t066",
+          "at": "2026-02-18T12:00:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "Morgan approved the Lumen budget at 180k for the first year."
+        }
+      ]
+    },
+    {
+      "factId": "f.u1.oncall",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "On call for the Lumen pipeline the week of March 16, 2026",
+        "relation": {
+          "mode": "add",
+          "subject": "me",
+          "predicate": "on_call_for",
+          "object": "Project Lumen",
+          "validFrom": "2026-03-16",
+          "validUntil": "2026-03-22"
+        },
+        "status": "active",
+        "recordedAt": "2026-03-02T08:30:00Z"
+      },
+      "store": {
+        "text": "the user on call for Project Lumen (from 2026-03-16; until 2026-03-22)",
+        "subject": "(the user)",
+        "predicate": "on_call_for",
+        "object": "Project Lumen",
+        "properties": {},
+        "status": "active",
+        "validFrom": "2026-03-16T00:00:00.000Z",
+        "validUntil": "2026-03-22T00:00:00.000Z",
+        "acceptedAt": "2026-03-02T08:30:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t068",
+          "at": "2026-03-02T08:30:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "I'm on call for the Lumen pipeline the week of March 16."
+        }
+      ]
+    },
+    {
+      "factId": "f.riley.offer.cedarfalls",
+      "user": "eval-u1",
+      "fixture": {
+        "summary": "Riley got a job offer in Cedar Falls",
+        "relation": {
+          "mode": "add",
+          "subject": "Riley Brooks",
+          "predicate": "has_offer_in",
+          "object": "Cedar Falls"
+        },
+        "status": "active",
+        "recordedAt": "2026-04-02T20:00:00Z"
+      },
+      "store": {
+        "text": "Riley Brooks has offer in Cedar Falls",
+        "subject": "Riley Brooks",
+        "predicate": "has_offer_in",
+        "object": "Cedar Falls",
+        "properties": {},
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2026-04-02T20:00:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t070",
+          "at": "2026-04-02T20:00:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "Riley got a job offer in Cedar Falls. If she takes it we might move there next year."
+        }
+      ]
+    },
+    {
+      "factId": "f.u2.name",
+      "user": "eval-u2",
+      "fixture": {
+        "summary": "The user's name is Sam Okafor",
+        "relation": {
+          "mode": "add",
+          "subject": "me",
+          "predicate": "has_name",
+          "object": "Sam Okafor"
+        },
+        "status": "active",
+        "recordedAt": "2024-11-20T09:10:00Z"
+      },
+      "store": {
+        "text": "the user has name Sam Okafor",
+        "subject": "(the user)",
+        "predicate": "has_name",
+        "object": "Sam Okafor",
+        "properties": {},
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2024-11-20T09:10:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t007",
+          "at": "2024-11-20T09:10:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "Hi, I'm Sam Okafor. Setting this up so you can help me keep track of things."
+        }
+      ]
+    },
+    {
+      "factId": "f.u2.allergy.shellfish",
+      "user": "eval-u2",
+      "fixture": {
+        "summary": "Allergic to shellfish (shrimp)",
+        "relation": {
+          "mode": "add",
+          "subject": "me",
+          "predicate": "allergic_to",
+          "object": "shellfish"
+        },
+        "status": "active",
+        "recordedAt": "2024-12-02T13:25:00Z"
+      },
+      "store": {
+        "text": "the user allergic to shellfish",
+        "subject": "(the user)",
+        "predicate": "allergic_to",
+        "object": "shellfish",
+        "properties": {},
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2024-12-02T13:25:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t008",
+          "at": "2024-12-02T13:25:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "Also, I'm allergic to shellfish. Shrimp especially, I react within minutes."
+        }
+      ]
+    },
+    {
+      "factId": "f.u2.ffn",
+      "user": "eval-u2",
+      "fixture": {
+        "summary": "Blue Yonder frequent flyer number BY-771-2040",
+        "relation": {
+          "mode": "add",
+          "subject": "me",
+          "predicate": "has_frequent_flyer_number",
+          "object": "BY-771-2040"
+        },
+        "status": "active",
+        "recordedAt": "2024-12-09T16:00:00Z"
+      },
+      "store": {
+        "text": "the user has frequent flyer number BY-771-2040",
+        "subject": "(the user)",
+        "predicate": "has_frequent_flyer_number",
+        "object": "BY-771-2040",
+        "properties": {},
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2024-12-09T16:00:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t009",
+          "at": "2024-12-09T16:00:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "My Blue Yonder frequent flyer number is BY-771-2040, save it please."
+        }
+      ]
+    },
+    {
+      "factId": "f.u2.birthday",
+      "user": "eval-u2",
+      "fixture": {
+        "summary": "Birthday is May 4",
+        "relation": {
+          "mode": "add",
+          "subject": "me",
+          "predicate": "born_on",
+          "object": "May 4"
+        },
+        "status": "active",
+        "recordedAt": "2024-12-14T10:20:00Z"
+      },
+      "store": {
+        "text": "the user born on May 4",
+        "subject": "(the user)",
+        "predicate": "born_on",
+        "object": "May 4",
+        "properties": {},
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2024-12-14T10:20:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t010",
+          "at": "2024-12-14T10:20:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "My birthday is May 4, I'm thinking of doing a small dinner."
+        }
+      ]
+    },
+    {
+      "factId": "f.u2.allergy.peanut",
+      "user": "eval-u2",
+      "fixture": {
+        "summary": "Severely allergic to peanuts",
+        "relation": {
+          "mode": "add",
+          "subject": "me",
+          "predicate": "allergic_to",
+          "object": "peanuts"
+        },
+        "status": "active",
+        "recordedAt": "2025-03-06T08:30:00Z"
+      },
+      "store": {
+        "text": "the user allergic to peanuts",
+        "subject": "(the user)",
+        "predicate": "allergic_to",
+        "object": "peanuts",
+        "properties": {},
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2025-03-06T08:30:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t034",
+          "at": "2025-03-06T08:30:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "I'm allergic to peanuts, pretty severely, so always flag them for me."
+        }
+      ]
+    },
+    {
+      "factId": "f.u2.work.fabrikam",
+      "user": "eval-u2",
+      "fixture": {
+        "summary": "Works at Fabrikam on the billing team",
+        "relation": {
+          "mode": "add",
+          "subject": "me",
+          "predicate": "works_at",
+          "object": "Fabrikam",
+          "properties": {
+            "team": "billing"
+          }
+        },
+        "status": "active",
+        "recordedAt": "2025-04-02T12:00:00Z"
+      },
+      "store": {
+        "text": "the user works at Fabrikam (team: billing)",
+        "subject": "(the user)",
+        "predicate": "works_at",
+        "object": "Fabrikam",
+        "properties": {
+          "team": "billing"
+        },
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2025-04-02T12:00:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t035",
+          "at": "2025-04-02T12:00:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "I work at Fabrikam on the billing team, and my manager is Morgan Lee."
+        }
+      ]
+    },
+    {
+      "factId": "f.u2.manager.morgan",
+      "user": "eval-u2",
+      "fixture": {
+        "summary": "Reports to Morgan Lee",
+        "relation": {
+          "mode": "add",
+          "subject": "me",
+          "predicate": "reports_to",
+          "object": "Morgan Lee"
+        },
+        "status": "active",
+        "recordedAt": "2025-04-02T12:00:00Z"
+      },
+      "store": {
+        "text": "the user reports to Morgan Lee",
+        "subject": "(the user)",
+        "predicate": "reports_to",
+        "object": "Morgan Lee",
+        "properties": {},
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2025-04-02T12:00:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t035",
+          "at": "2025-04-02T12:00:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "I work at Fabrikam on the billing team, and my manager is Morgan Lee."
+        }
+      ]
+    },
+    {
+      "factId": "f.u2.dog.pepper",
+      "user": "eval-u2",
+      "fixture": {
+        "summary": "Owns a beagle named Pepper",
+        "relation": {
+          "mode": "add",
+          "subject": "me",
+          "predicate": "owns",
+          "object": "Pepper",
+          "properties": {
+            "species": "dog",
+            "breed": "beagle"
+          }
+        },
+        "status": "active",
+        "recordedAt": "2025-05-03T18:20:00Z"
+      },
+      "store": {
+        "text": "the user owns Pepper (breed: beagle; species: dog)",
+        "subject": "(the user)",
+        "predicate": "owns",
+        "object": "Pepper",
+        "properties": {
+          "breed": "beagle",
+          "species": "dog"
+        },
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2025-05-03T18:20:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t036",
+          "at": "2025-05-03T18:20:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "We adopted a beagle named Pepper this weekend!"
+        },
+        {
+          "id": "t079",
+          "at": "2026-04-20T09:00:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "Pepper chewed through another charging cable this morning."
+        }
+      ]
+    },
+    {
+      "factId": "f.u2.leads.lantern",
+      "user": "eval-u2",
+      "fixture": {
+        "summary": "Leads Project Lantern at Fabrikam",
+        "relation": {
+          "mode": "add",
+          "subject": "me",
+          "predicate": "leads",
+          "object": "Project Lantern"
+        },
+        "status": "active",
+        "recordedAt": "2025-07-08T09:45:00Z"
+      },
+      "store": {
+        "text": "the user leads Project Lantern",
+        "subject": "(the user)",
+        "predicate": "leads",
+        "object": "Project Lantern",
+        "properties": {},
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2025-07-08T09:45:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t037",
+          "at": "2025-07-08T09:45:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "I'm leading Project Lantern at Fabrikam, it uses Cassandra for the event stream."
+        },
+        {
+          "id": "t081",
+          "at": "2026-05-06T08:15:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "Project Lantern hit its first milestone, Morgan was happy."
+        }
+      ]
+    },
+    {
+      "factId": "f.lantern.cassandra",
+      "user": "eval-u2",
+      "fixture": {
+        "summary": "Project Lantern uses Cassandra for the event stream",
+        "relation": {
+          "mode": "add",
+          "subject": "Project Lantern",
+          "predicate": "uses",
+          "object": "Cassandra",
+          "properties": {
+            "for": "event stream"
+          }
+        },
+        "status": "active",
+        "recordedAt": "2025-07-08T09:45:00Z"
+      },
+      "store": {
+        "text": "Project Lantern uses Cassandra (for: event stream)",
+        "subject": "Project Lantern",
+        "predicate": "uses",
+        "object": "Cassandra",
+        "properties": {
+          "for": "event stream"
+        },
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2025-07-08T09:45:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t037",
+          "at": "2025-07-08T09:45:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "I'm leading Project Lantern at Fabrikam, it uses Cassandra for the event stream."
+        }
+      ]
+    },
+    {
+      "factId": "f.u2.coffee.oat",
+      "user": "eval-u2",
+      "fixture": {
+        "summary": "Usual coffee is an oat milk latte",
+        "relation": {
+          "mode": "add",
+          "subject": "me",
+          "predicate": "prefers",
+          "object": "oat milk latte"
+        },
+        "status": "active",
+        "recordedAt": "2025-08-14T19:05:00Z"
+      },
+      "store": {
+        "text": "the user prefers oat milk latte",
+        "subject": "(the user)",
+        "predicate": "prefers",
+        "object": "oat milk latte",
+        "properties": {},
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2025-08-14T19:05:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t038",
+          "at": "2025-08-14T19:05:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "My usual coffee is an oat milk latte, same as always."
+        }
+      ]
+    },
+    {
+      "factId": "f.u2.lives.riverton",
+      "user": "eval-u2",
+      "fixture": {
+        "summary": "Lives in Riverton (west side)",
+        "relation": {
+          "mode": "add",
+          "subject": "me",
+          "predicate": "lives_in",
+          "object": "Riverton"
+        },
+        "status": "active",
+        "recordedAt": "2025-10-09T17:30:00Z"
+      },
+      "store": {
+        "text": "the user lives in Riverton",
+        "subject": "(the user)",
+        "predicate": "lives_in",
+        "object": "Riverton",
+        "properties": {},
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2025-10-09T17:30:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t039",
+          "at": "2025-10-09T17:30:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "I live in Riverton too, near the rec center on the west side."
+        }
+      ]
+    },
+    {
+      "factId": "f.u2.diet.vegetarian",
+      "user": "eval-u2",
+      "fixture": {
+        "summary": "Vegetarian",
+        "relation": {
+          "mode": "add",
+          "subject": "me",
+          "predicate": "follows_diet",
+          "object": "vegetarian"
+        },
+        "status": "active",
+        "recordedAt": "2025-12-03T20:10:00Z"
+      },
+      "store": {
+        "text": "the user follows diet vegetarian",
+        "subject": "(the user)",
+        "predicate": "follows_diet",
+        "object": "vegetarian",
+        "properties": {},
+        "status": "active",
+        "validFrom": null,
+        "validUntil": null,
+        "acceptedAt": "2025-12-03T20:10:00.000Z",
+        "closedAt": null
+      },
+      "sourceTurns": [
+        {
+          "id": "t040",
+          "at": "2025-12-03T20:10:00Z",
+          "role": "user",
+          "grounding": "user_stated",
+          "content": "I'm vegetarian these days, so no fish recommendations please."
+        }
+      ]
+    }
+  ]
+}

@@ -18,7 +18,7 @@
 //                          does not parse time from the question yet)
 //        --no-facts        leave the relation store empty (what live has today)
 import { execFileSync } from "node:child_process";
-import { mkdirSync, writeFileSync, existsSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { performance } from "node:perf_hooks";
 import pg from "pg";
@@ -28,6 +28,7 @@ import { hybridSearchMemory, messageById } from "../src/db.js";
 import { loadCorpus, repoRoot, validateCorpus } from "./corpus.js";
 import { loadEmbeddings } from "./embeddings.js";
 import { loadFacts } from "./facts-loader.js";
+import { embedTexts } from "../src/lib/ollama-embeddings.js";
 import { coverage, memoryCandidates, queryTerms } from "../src/retrieval/candidates.js";
 import { relationsCitingTurns, relationsMatching, visibleIn, type View } from "../src/retrieval/evidence.js";
 import { DEFAULT_POLICY, retrieveMemory, retrievalMode } from "../src/retrieval/retrieve.js";
@@ -175,6 +176,49 @@ async function main() {
   await assertReaderCannotWrite(resReader, "research");
   const viewFor = (q: (typeof corpus.queries)[number]): View =>
     oracleTime && q.asOf ? { kind: "asOf", at: q.asOf } : oracleTime && q.knownAt ? { kind: "knownAt", at: q.knownAt } : { kind: "current" };
+  // --dump-first-pass <file> [--questions <cases.json>]: each question's
+  // plain-v2 result rendered as agent-service renders it (the quick
+  // reply's evidence), for the answer-level directionality measurement
+  // (docs/memory-retrieval-directionality.md). Default questions: the v1
+  // queries; --questions: a separate set (e.g. planner-heldout-v1),
+  // embedded with production's function and the corpus's pinned model.
+  // Writes and exits; not a scored run.
+  const firstPassPath = opt("--dump-first-pass");
+  if (firstPassPath) {
+    if (mode !== "v2") throw new Error("--dump-first-pass applies to --mode v2");
+    let qs = corpus.queries.map((q) => ({ id: q.id, user: q.user, text: q.text, category: q.category as string, polarity: q.polarity as string }));
+    let dataset = `memory-retrieval-${corpus.manifest.corpusVersion}`;
+    const questionsPath = opt("--questions");
+    if (questionsPath) {
+      const f = JSON.parse(readFileSync(questionsPath, "utf8")) as { dataset: string; cases: Array<{ id: string; user: string; question: string }> };
+      dataset = f.dataset;
+      qs = f.cases.map((c) => ({ id: c.id, user: c.user, text: c.question, category: "heldout", polarity: "" }));
+      const host = process.env.OLLAMA_HOST || "http://localhost:11434";
+      const pin = corpus.manifest.embedding;
+      const tags = (await (await fetch(`${host}/api/tags`)).json()) as { models: Array<{ name: string; digest: string }> };
+      const installed = tags.models.find((m) => m.name === (pin.model.includes(":") ? pin.model : `${pin.model}:latest`));
+      if (installed?.digest !== pin.ollamaDigest) throw new Error(`embedding model ${pin.model} is not the corpus's pinned digest`);
+      const vecs = await embedTexts({ ollamaHost: host, embeddingModel: pin.model } as Config, qs.map((q) => q.text));
+      qs.forEach((q, i) => emb.query.set(q.id, vecs[i]));
+    }
+    const today = new Date(Math.max(...corpus.turns.map((t) => Date.parse(t.createdAt))) + 86_400_000).toISOString().slice(0, 10);
+    const out: unknown[] = [];
+    for (const q of qs) {
+      const r = await retrieveMemory(memReader, resReader, emb.query.get(q.id)!, q.text, { userId: q.user, policy: { maxItems: topK } });
+      out.push({
+        ...q,
+        firstPass: r.items.map((it) => it.kind === "fact"
+          ? { kind: "fact", id: factLoad.factOfRelation.get(it.provenance.factId) ?? it.provenance.factId, text: it.text, grounding: "user_stated" }
+          : { kind: "turn", id: turnId(it.id), text: it.content, grounding: it.grounding, role: it.role }),
+      });
+    }
+    writeFileSync(firstPassPath, JSON.stringify({ kind: "memory-first-pass", dataset, corpusVersion: corpus.manifest.corpusVersion, today, queries: out }, null, 2) + "\n");
+    console.log(`wrote first-pass items for ${out.length} questions (${dataset}) to ${firstPassPath}`);
+    await memReader.end();
+    await resReader.end();
+    return;
+  }
+
   const retrieve = async (q: (typeof corpus.queries)[number]): Promise<Retrieved> => {
     if (mode === "v2") {
       const r = await retrieveMemory(memReader, resReader, emb.query.get(q.id)!, q.text, { userId: q.user, view: viewFor(q), policy: { maxItems: topK } });
