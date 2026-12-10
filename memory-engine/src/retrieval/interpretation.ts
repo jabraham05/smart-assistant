@@ -27,11 +27,16 @@ export interface RelationHint {
   object: string;
 }
 
+export type TimePrecision = "" | "year" | "month" | "day";
+
 export interface MemoryInterpretation {
   fromMemory: boolean; // the question asks about something memory should hold
   entities: string[]; // names as said in the question
   relations: RelationHint[];
-  time: { view: "current" | "asOf" | "knownAt"; date: string }; // date: YYYY-MM-DD, "" for current
+  // date: "" for current; otherwise YYYY, YYYY-MM or YYYY-MM-DD. The
+  // format IS the precision - the question said a year, a month or a day,
+  // and the engine never invents more precision than was said.
+  time: { view: "current" | "asOf" | "knownAt"; date: string; precision: TimePrecision };
   includeProposed: boolean; // the question asks about ideas being considered
 }
 
@@ -40,7 +45,25 @@ export const INTERPRETATION_LIMITS = { entities: 4, relations: 3, nameLength: 80
 export class InterpretationError extends Error {}
 
 const PREDICATE_RE = /^[a-z][a-z0-9_]{0,63}$/;
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+// Exported so agent-service's decoding schema can be checked against it.
+export const DATE_PATTERN = "^[0-9]{4}(-[0-9]{2}(-[0-9]{2})?)?$";
+const DATE_RE = new RegExp(DATE_PATTERN);
+
+// "" if the date isn't a real calendar year, month or day.
+export function datePrecision(date: string): TimePrecision {
+  if (!DATE_RE.test(date)) return "";
+  const [y, m, d] = date.split("-").map(Number);
+  if (y < 1900 || y > 2200) return "";
+  if (m === undefined) return "year";
+  if (m < 1 || m > 12) return "";
+  if (d === undefined) return "month";
+  const t = new Date(Date.UTC(y, m - 1, d));
+  return t.getUTCMonth() === m - 1 && t.getUTCDate() === d ? "day" : "";
+}
+
+const onlyFields = (o: Record<string, unknown>, where: string, fields: string[]) => {
+  for (const k of Object.keys(o)) if (!fields.includes(k)) throw new InterpretationError(`unknown field ${JSON.stringify(k)} in ${where}`);
+};
 
 const str = (v: unknown, field: string, max: number): string => {
   if (typeof v !== "string") throw new InterpretationError(`${field} must be a string`);
@@ -67,6 +90,7 @@ export function parseInterpretation(raw: unknown): MemoryInterpretation {
   const relations = r.relations.map((x, i): RelationHint => {
     if (!x || typeof x !== "object" || Array.isArray(x)) throw new InterpretationError(`relations[${i}] must be an object`);
     const h = x as Record<string, unknown>;
+    onlyFields(h, `relations[${i}]`, ["concept", "predicate", "subject", "object"]);
     const predicate = str(h.predicate, `relations[${i}].predicate`, 64);
     if (predicate && !PREDICATE_RE.test(predicate)) throw new InterpretationError(`relations[${i}].predicate is not a predicate`);
     return {
@@ -77,20 +101,22 @@ export function parseInterpretation(raw: unknown): MemoryInterpretation {
     };
   });
   const t = r.time as Record<string, unknown> | undefined;
-  if (!t || typeof t !== "object") throw new InterpretationError("time must be an object");
+  if (!t || typeof t !== "object" || Array.isArray(t)) throw new InterpretationError("time must be an object");
+  onlyFields(t, "time", ["view", "date"]);
   const viewKind = t.view;
   if (viewKind !== "current" && viewKind !== "asOf" && viewKind !== "knownAt") {
     throw new InterpretationError('time.view must be "current", "asOf" or "knownAt"');
   }
   const date = str(t.date, "time.date", 10);
-  if (viewKind !== "current" && (!DATE_RE.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`)))) {
-    throw new InterpretationError("time.date must be YYYY-MM-DD for a temporal view");
+  const precision = viewKind === "current" ? "" : datePrecision(date);
+  if (viewKind !== "current" && !precision) {
+    throw new InterpretationError("time.date must be a real YYYY, YYYY-MM or YYYY-MM-DD for a temporal view");
   }
   return {
     fromMemory: r.fromMemory,
     entities,
     relations,
-    time: { view: viewKind, date: viewKind === "current" ? "" : date },
+    time: { view: viewKind, date: viewKind === "current" ? "" : date, precision },
     // Proposals are a current-view question ("are we thinking about...");
     // a temporal view is about what was true or believed, never ideas.
     includeProposed: r.includeProposed && viewKind === "current",
@@ -98,9 +124,17 @@ export function parseInterpretation(raw: unknown): MemoryInterpretation {
 }
 
 export function viewOf(i: MemoryInterpretation): View {
-  // Noon UTC: a date names a day, and noon keeps it the same day in any
-  // timezone the date was resolved in.
-  return i.time.view === "current" ? { kind: "current" } : { kind: i.time.view, at: `${i.time.date}T12:00:00Z` };
+  const { view, date, precision } = i.time;
+  if (view === "current") return { kind: "current" };
+  // A day is an instant - noon UTC keeps it the same day in any timezone
+  // the date was resolved in. A month or a year is a PERIOD [start, end):
+  // "where did I live in 2025" asks about any time in 2025, not one
+  // invented day of it.
+  if (precision === "day") return { kind: view, at: `${date}T12:00:00Z` };
+  const [y, m] = date.split("-").map(Number);
+  const start = precision === "year" ? Date.UTC(y, 0, 1) : Date.UTC(y, m - 1, 1);
+  const end = precision === "year" ? Date.UTC(y + 1, 0, 1) : Date.UTC(y, m, 1);
+  return { kind: view, at: new Date(start).toISOString(), until: new Date(end).toISOString() };
 }
 
 // What the engine actually applied, and what it refused - returned with
@@ -127,6 +161,47 @@ export async function predicateVocabulary(db: Queryable, userId: string): Promis
     [userId, INTERPRETATION_LIMITS.vocabulary],
   );
   return rows.map((r) => r.predicate);
+}
+
+// The names in THIS message that resolve to exactly one of the user's
+// entities, as written in the message - the only names the Planner may use
+// (decoding constrains entities and relationship endpoints to these, plus
+// "user"). The SAME resolver as grounding: an endpoint of one of this
+// user's relations, not merged, not the self entity, every token of the
+// name carried by exactly one such entity. "Explicitly named": each word
+// is capitalised as a name, or the phrase IS the entity's name or alias -
+// so "where did I park?" never offers Riley Park. Longest phrase wins
+// ("Morgan Lee", not also "Morgan"). Bounded: n-grams of at most 4 words
+// over the first 200 words, at most MAX_NAMED_OPTIONS names.
+export const MAX_NAMED_OPTIONS = 8;
+export async function namedEntitiesIn(db: Queryable, userId: string, message: string): Promise<string[]> {
+  const words = message.split(/\s+/).slice(0, 200)
+    .map((w) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "").replace(/['’]s$/i, ""));
+  const grams: Array<{ text: string; start: number; end: number }> = [];
+  for (let i = 0; i < words.length; i++) {
+    for (let n = 1; n <= 4 && i + n <= words.length; n++) {
+      const part = words.slice(i, i + n);
+      if (part.some((w) => !w)) break; // punctuation-only word: a phrase doesn't span it
+      grams.push({ text: part.join(" "), start: i, end: i + n });
+    }
+  }
+  if (!grams.length) return [];
+  const { rows } = await db.query<{ i: number; ids: string[]; whole: boolean }>(
+    `SELECT g.i::int AS i, array_agg(DISTINCT e.id::text) AS ids,
+            bool_or(lower(g.t) = lower(e.name) OR lower(g.t) = ANY (SELECT lower(a) FROM unnest(COALESCE(e.aliases, '{}')) a)) AS whole
+       FROM unnest($2::text[]) WITH ORDINALITY AS g(t, i)
+       JOIN entities e ON e.merged_into IS NULL AND NOT (e.metadata ? 'selfUserId')
+                      AND cardinality(memory_name_tokens(g.t)) > 0 AND e.match_tokens @> memory_name_tokens(g.t)
+      WHERE EXISTS (SELECT 1 FROM memory_relations r WHERE r.user_id = $1 AND e.id IN (r.subject_entity_id, r.object_entity_id))
+      GROUP BY g.i`,
+    [userId, grams.map((g) => g.text)],
+  );
+  const capitalised = (t: string) => t.split(" ").every((w) => /^[\p{Lu}\p{N}]/u.test(w));
+  const ok = rows
+    .filter((r) => r.ids.length === 1 && (r.whole || capitalised(grams[r.i - 1].text)))
+    .map((r) => grams[r.i - 1]);
+  const kept = ok.filter((g) => !ok.some((h) => h !== g && h.start <= g.start && h.end >= g.end));
+  return [...new Set(kept.sort((a, b) => a.start - b.start).map((g) => g.text))].slice(0, MAX_NAMED_OPTIONS);
 }
 
 const SELF = new Set(["user", "me", "i", "myself", "the user"]);

@@ -8,8 +8,10 @@ import type { Queryable } from "./candidates.js";
 
 export type View =
   | { kind: "current" }
-  | { kind: "asOf"; at: string } // valid time: true in the world at T
-  | { kind: "knownAt"; at: string }; // transaction time: believed current at T
+  | { kind: "asOf"; at: string; until?: string } // valid time: true in the world at T
+  | { kind: "knownAt"; at: string; until?: string }; // transaction time: believed current at T
+// With `until`, the view is a PERIOD [at, until) - a month or a year the
+// question named - and a fact is visible if its interval overlaps it.
 
 export interface RelationFact {
   id: string;
@@ -39,13 +41,17 @@ const iso = (d: Date | null) => (d ? d.toISOString() : null);
 // answer "where did I live in 2019?" with a fact first heard of in 2024.
 export function visibleIn(r: Pick<RelationFact, "status" | "validFrom" | "validUntil" | "acceptedAt" | "closedAt">, view: View): boolean {
   if (view.kind === "current") return r.status === "active";
-  const t = Date.parse(view.at);
+  const start = Date.parse(view.at);
+  // An instant T is the period containing just T: begins at or before T,
+  // ends after T. A period [s, e) overlaps when it begins before e and
+  // ends after s.
+  const begunBy = (x: string) => (view.until ? Date.parse(x) < Date.parse(view.until) : Date.parse(x) <= start);
+  const after = (x: string | null) => !x || Date.parse(x) > start;
   if (view.kind === "asOf") {
     const from = r.validFrom ?? r.acceptedAt;
-    return (r.status === "active" || r.status === "superseded") &&
-      !!from && Date.parse(from) <= t && (!r.validUntil || Date.parse(r.validUntil) > t);
+    return (r.status === "active" || r.status === "superseded") && !!from && begunBy(from) && after(r.validUntil);
   }
-  return !!r.acceptedAt && Date.parse(r.acceptedAt) <= t && (!r.closedAt || Date.parse(r.closedAt) > t);
+  return !!r.acceptedAt && begunBy(r.acceptedAt) && after(r.closedAt);
 }
 
 const SELECT_RELATION = `

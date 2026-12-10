@@ -11,7 +11,7 @@ import { CALLER_POLICIES, type Caller } from "./auth.js";
 import type { StoredMessage } from "./provenance.js";
 import { submitProposal } from "./service.js";
 import type { MemoryInterpretation, RelationHint } from "../retrieval/interpretation.js";
-import { predicateVocabulary } from "../retrieval/interpretation.js";
+import { namedEntitiesIn, parseInterpretation, predicateVocabulary } from "../retrieval/interpretation.js";
 import { retrieveMemory, type ContextItem } from "../retrieval/retrieve.js";
 import express from "express";
 import type { AddressInfo } from "node:net";
@@ -73,7 +73,9 @@ describe("Planner interpretation, grounded (integration)", { skip }, () => {
     await memory?.end();
   });
 
-  const interp = (o: Partial<MemoryInterpretation> = {}): MemoryInterpretation => ({
+  // Through the real parser, as /search does - never a hand-built contract.
+  type Raw = Omit<Partial<MemoryInterpretation>, "time"> & { time?: { view: string; date: string } };
+  const interp = (o: Raw = {}): MemoryInterpretation => parseInterpretation({
     fromMemory: true, entities: [], relations: [], time: { view: "current", date: "" }, includeProposed: false, ...o,
   });
   const rel = (predicate: string, concept: string, subject = "", object = ""): RelationHint => ({ concept, predicate, subject, object });
@@ -197,7 +199,11 @@ describe("Planner interpretation, grounded (integration)", { skip }, () => {
       };
       return { server, post, root };
     };
-    const question = { query: "Who is my manager?", userId: "u1", interpretation: interp({ relations: [rel("reports_to", "manager", "user")] }) };
+    // The wire form (what the Planner sends), not the parsed one.
+    const question = {
+      query: "Who is my manager?", userId: "u1",
+      interpretation: { ...interp({ relations: [rel("reports_to", "manager", "user")] }), time: { view: "current", date: "" } },
+    };
 
     const on = await serve("v2");
     try {
@@ -209,7 +215,10 @@ describe("Planner interpretation, grounded (integration)", { skip }, () => {
       assert.equal((await on.post({ ...question, interpretation: { ...question.interpretation, extra: 1 } })).status, 400);
       const u2 = await on.post({ ...question, userId: "u2" });
       assert.deepEqual(u2.json.results.map((x: { content: string }) => x.content), ["the user reports to Dana Cruz"], "u2 gets only u2's fact");
-      assert.deepEqual(await (await fetch(`${on.root}/predicates?userId=u2`)).json(), { mode: "v2", predicates: ["reports_to", "sponsors"] });
+      const options = await fetch(`${on.root}/interpretation-options`, {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ userId: "u2", message: "Does Quinn Hart know Morgan Lee?" }),
+      });
+      assert.deepEqual(await options.json(), { mode: "v2", predicates: ["reports_to", "sponsors"], names: ["Quinn Hart"] }, "u2's menu: u2's predicates, u2's entities only");
     } finally {
       on.server.close();
     }
@@ -233,5 +242,36 @@ describe("Planner interpretation, grounded (integration)", { skip }, () => {
     assert.deepEqual(await at("asOf", "2025-08-01"), ["the user lives in Riverton (from 2025-06-01)"]);
     assert.deepEqual(await at("knownAt", "2024-03-01"), [], "nothing was recorded yet in 2024");
     assert.deepEqual(await at("knownAt", "2100-01-01"), ["the user lives in Riverton (from 2025-06-01)"]);
+  });
+
+  test("temporal precision: a year or month is a period, never an invented day", async () => {
+    const q = "Where did I live?";
+    const at = (view: "asOf" | "knownAt", date: string) => ask("u1", q, interp({ time: { view, date } })).then((r) => facts(r.items));
+    const oakdale = "the user lives in Oakdale (from 2023-01-01; until 2025-06-01; superseded)";
+    const riverton = "the user lives in Riverton (from 2025-06-01)";
+    assert.deepEqual(await at("asOf", "2025"), [oakdale, riverton], "the move was in 2025: both homes of 2025");
+    assert.deepEqual(await at("asOf", "2025-05"), [oakdale], "May 2025: before the move");
+    assert.deepEqual(await at("asOf", "2025-06"), [riverton], "June 2025: the move took effect on the 1st");
+    assert.deepEqual(await at("asOf", "2024"), [oakdale]);
+    assert.deepEqual(await at("asOf", "2022"), [], "nothing was true yet in 2022");
+    // Transaction time: these facts were recorded when this suite ran, so a
+    // past year knew nothing and the current year knew the recorded state.
+    assert.deepEqual(await at("knownAt", "2024"), []);
+    assert.deepEqual(await at("knownAt", String(new Date().getUTCFullYear())), [oakdale, riverton],
+      "this year the user first believed Oakdale, then Riverton: both beliefs overlap the year");
+  });
+
+  test("named-entity options: only names in the message that resolve uniquely to the user's own entities", async () => {
+    const names = (user: string, m: string) => namedEntitiesIn(research, user, m);
+    assert.deepEqual(await names("u1", "What does Morgan Lee's team work on?"), ["Morgan Lee"], "possessive stripped; longest phrase only");
+    assert.deepEqual(await names("u1", "did mojo approve it?"), ["mojo"], "an alias, as written, even uncapitalised: it IS the alias");
+    assert.deepEqual(await names("u1", "Is Jordan coming?"), [], "two Jordans: ambiguous, not offered");
+    assert.deepEqual(await names("u1", "Is Jordan Blake coming?"), ["Jordan Blake"]);
+    assert.deepEqual(await names("u1", "where did I park the car?"), [], "a common word that happens to be in a name is not a mention");
+    assert.deepEqual(await names("u1", "Did Riley Park call?"), ["Riley Park"]);
+    assert.deepEqual(await names("u1", "Did Quinn Hart call? And Dana Cruz?"), [], "u2's people are never on u1's menu");
+    assert.deepEqual(await names("u2", "Did Quinn Hart call? And Morgan Lee?"), ["Quinn Hart"]);
+    assert.deepEqual(await names("u1", "Who am I? What about me?"), [], "the self entity is never a name option");
+    assert.deepEqual(await names("u1", ""), []);
   });
 });

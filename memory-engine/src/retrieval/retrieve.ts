@@ -191,7 +191,9 @@ export async function retrieveMemory(
   if (typeof o.userId !== "string" || !o.userId.trim()) throw new Error("userId is required: memory retrieval is scoped to one user");
   const p = { ...DEFAULT_POLICY, ...o.policy };
   const view: View = o.view ?? (o.interpretation ? viewOf(o.interpretation) : { kind: "current" });
-  const knownAt = view.kind === "knownAt" ? view.at : null;
+  // Turns that existed by the end of the known-at instant or period.
+  const knownAt = view.kind !== "knownAt" ? null
+    : view.until ? new Date(Date.parse(view.until) - 1).toISOString() : view.at;
 
   const terms = contentTerms(await queryTerms(memoryDb, queryText, o.userId), view);
   const lexemes = Object.keys(terms.weights);

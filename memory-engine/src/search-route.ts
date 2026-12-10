@@ -1,4 +1,4 @@
-// POST /search and GET /predicates. Dependencies are injected so both
+// POST /search and POST /interpretation-options. Dependencies are injected so both
 // retrieval modes are testable without a server (search-route.test.ts) and
 // against real databases (memory/search-route.integration.test.ts).
 //
@@ -13,7 +13,7 @@
 import { Router, type Request, type Response } from "express";
 import type { MemorySearchRow } from "./db.js";
 import type { Queryable } from "./retrieval/candidates.js";
-import { InterpretationError, parseInterpretation, predicateVocabulary, type MemoryInterpretation } from "./retrieval/interpretation.js";
+import { InterpretationError, namedEntitiesIn, parseInterpretation, predicateVocabulary, type MemoryInterpretation } from "./retrieval/interpretation.js";
 import { DEFAULT_POLICY, retrieveMemory, type ContextItem, type RetrievalMode } from "./retrieval/retrieve.js";
 
 export interface SearchDeps {
@@ -115,16 +115,24 @@ export function searchRouter(deps: SearchDeps): Router {
     }
   });
 
-  // The user's own predicate vocabulary: the bounded menu the Planner may
-  // choose a relationship from. Never another user's (relations are owned).
-  // `mode` tells the caller whether an interpretation would be used at all.
-  router.get("/predicates", async (req: Request, res: Response) => {
-    const userId = userOf(req.query.userId);
+  // What the Planner may choose from, for THIS user and THIS message: the
+  // user's own predicate vocabulary and the names in the message that
+  // resolve to exactly one of the user's entities. agent-service turns this
+  // into the decoding schema. It is a menu, not an authorization: /search
+  // still parses and grounds whatever comes back. `mode` tells the caller
+  // whether an interpretation would be used at all; legacy does no work.
+  router.post("/interpretation-options", async (req: Request, res: Response) => {
+    const body = req.body as { userId?: unknown; message?: unknown };
+    const userId = userOf(body.userId);
     if (!userId) return res.status(400).json({ error: "userId is required" });
+    if (typeof body.message !== "string") return res.status(400).json({ error: "message is required" });
+    if (deps.mode !== "v2") return res.json({ mode: deps.mode, predicates: [], names: [] });
     try {
-      res.json({ mode: deps.mode, predicates: await predicateVocabulary(deps.researchDb(), userId) });
+      const db = deps.researchDb();
+      const [predicates, names] = await Promise.all([predicateVocabulary(db, userId), namedEntitiesIn(db, userId, body.message)]);
+      res.json({ mode: deps.mode, predicates, names });
     } catch (e) {
-      console.error("failed to list predicates:", e);
+      console.error("failed to list interpretation options:", e);
       res.status(500).json({ error: e instanceof Error ? e.message : String(e) });
     }
   });

@@ -14,7 +14,7 @@ const row = {
 };
 
 async function serve(deps: Partial<SearchDeps>, fn: (call: (path: string, body?: unknown) => Promise<{ status: number; json: any }>) => Promise<void>) {
-  const calls = { legacy: 0, retrieve: [] as unknown[] };
+  const calls = { legacy: 0, retrieve: [] as unknown[], research: 0 };
   const app = express();
   app.use(express.json());
   app.use(searchRouter({
@@ -22,7 +22,12 @@ async function serve(deps: Partial<SearchDeps>, fn: (call: (path: string, body?:
     embed: async () => [0.1],
     legacySearch: async () => { calls.legacy++; return [row] as never; },
     memoryDb: () => ({ query: async () => ({ rows: [] }) }) as never,
-    researchDb: () => ({ query: async () => ({ rows: [{ predicate: "reports_to" }] }) }) as never,
+    researchDb: () => ({
+      query: async (sql: string) => {
+        calls.research++;
+        return { rows: sql.includes("DISTINCT predicate") ? [{ predicate: "reports_to" }] : [] };
+      },
+    }) as never,
     retrieve: (async (_m: unknown, _r: unknown, _e: unknown, _q: unknown, o: unknown) => {
       calls.retrieve.push(o);
       return { items: [], ranked: [], view: { kind: "current" }, budget: { tokenBudget: 300, usedTokens: 0, maxItems: 5, skipped: 0 } } satisfies RetrievalResult;
@@ -65,7 +70,8 @@ test("both modes: no user, no search", async () => {
     const calls = await serve({ mode }, async (call) => {
       assert.equal((await call("/search", { query: "q" })).status, 400);
       assert.equal((await call("/search", { query: "q", userId: "  " })).status, 400);
-      assert.equal((await call("/predicates")).status, 400);
+      assert.equal((await call("/interpretation-options", { message: "q" })).status, 400);
+      assert.equal((await call("/interpretation-options", { userId: "u1" })).status, 400);
     });
     assert.equal(calls.legacy + calls.retrieve.length, 0);
   }
@@ -92,16 +98,18 @@ test("flag on (v2): the parsed interpretation and the user reach retrieval; no i
   });
   const [withI, without] = calls.retrieve as Array<Record<string, any>>;
   assert.equal(withI.userId, "u1");
-  assert.deepEqual(withI.interpretation, good);
+  assert.deepEqual(withI.interpretation, { ...good, time: { ...good.time, precision: "" } });
   assert.equal(without.interpretation, undefined);
   assert.equal(without.policy.maxItems, 3);
   assert.equal(calls.legacy, 0);
 });
 
-test("/predicates reports the mode, so a caller knows whether an interpretation would be used", async () => {
-  for (const mode of ["legacy", "v2"] as const) {
-    await serve({ mode }, async (call) => {
-      assert.deepEqual((await call("/predicates?userId=u1")).json, { mode, predicates: ["reports_to"] });
-    });
-  }
+test("/interpretation-options reports the mode; legacy does no work", async () => {
+  const legacy = await serve({ mode: "legacy" }, async (call) => {
+    assert.deepEqual((await call("/interpretation-options", { userId: "u1", message: "q" })).json, { mode: "legacy", predicates: [], names: [] });
+  });
+  assert.equal(legacy.research, 0);
+  await serve({ mode: "v2" }, async (call) => {
+    assert.deepEqual((await call("/interpretation-options", { userId: "u1", message: "q" })).json, { mode: "v2", predicates: ["reports_to"], names: [] });
+  });
 });
