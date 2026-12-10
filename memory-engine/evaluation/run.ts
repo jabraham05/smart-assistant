@@ -41,6 +41,7 @@ import { hybridSearchMemory, messageById } from "../src/db.js";
 import { loadCorpus, repoRoot, validateCorpus } from "./corpus.js";
 import { loadEmbeddings } from "./embeddings.js";
 import { loadFacts } from "./facts-loader.js";
+import { embedTexts } from "../src/lib/ollama-embeddings.js";
 import { writeAuthoringPack } from "./authoring-pack.js";
 import { coverage, memoryCandidates, queryTerms } from "../src/retrieval/candidates.js";
 import { relationsCitingTurns, relationsMatching, visibleIn, type View } from "../src/retrieval/evidence.js";
@@ -95,6 +96,13 @@ async function main() {
   // or tuning note can be in it.
   const storeDumpDir = opt("--dump-relation-store");
   const interpretationsPath = opt("--interpretations");
+  // --questions <cases.json>: run a SEPARATE question set (the held-out
+  // Planner set) through the same stages instead of the v1 queries. With
+  // --dump-first-pass: its first-pass input. With --interpretations: the
+  // production flow per case, recorded (not v1-scored) to --out. Questions
+  // are embedded with production's function and the corpus's pinned model.
+  const questionsPath = opt("--questions");
+  if (questionsPath && !firstPassPath && !interpretationsPath) throw new Error("--questions needs --dump-first-pass or --interpretations");
   if ((firstPassPath || interpretationsPath) && mode !== "v2") throw new Error("--dump-first-pass and --interpretations apply to --mode v2");
   if (interpretationsPath && oracleTime) throw new Error("--interpretations and --oracle-time are different time sources; pick one");
   // One classifier result per query (agent-service/scripts/interpret_corpus.py).
@@ -282,6 +290,52 @@ async function main() {
     };
     return { final, ranked: guided ? guided.ranked : first.ranked, interpreted };
   };
+
+  if (questionsPath) {
+    const cases = (JSON.parse(readFileSync(questionsPath, "utf8")) as { dataset: string; cases: Array<{ id: string; user: string; question: string }> });
+    const host = process.env.OLLAMA_HOST || "http://localhost:11434";
+    const pin = corpus.manifest.embedding;
+    const tags = (await (await fetch(`${host}/api/tags`)).json()) as { models: Array<{ name: string; digest: string }> };
+    const installed = tags.models.find((m) => m.name === (pin.model.includes(":") ? pin.model : `${pin.model}:latest`));
+    if (installed?.digest !== pin.ollamaDigest) throw new Error(`embedding model ${pin.model} is not the corpus's pinned digest`);
+    const vecs = await embedTexts({ ollamaHost: host, embeddingModel: pin.model } as Config, cases.cases.map((c) => c.question));
+    cases.cases.forEach((c, i) => emb.query.set(c.id, vecs[i]));
+    const qs = cases.cases.map((c) => ({ id: c.id, user: c.user, text: c.question })) as unknown as Array<(typeof corpus.queries)[number]>;
+    const outFile = opt("--out");
+    if (firstPassPath) {
+      const out: Array<Record<string, unknown>> = [];
+      for (const q of qs) {
+        const first = await retrieveMemory(memReader, resReader, emb.query.get(q.id)!, q.text, { userId: q.user, policy: { maxItems: topK } });
+        out.push({
+          id: q.id, user: q.user, text: q.text,
+          firstPass: first.items.map((it) => ({ content: rendered(it), grounding: it.kind === "turn" ? it.grounding : "user_stated", kind: it.kind })),
+          vocabulary: await predicateVocabulary(resReader, q.user),
+          names: await namedEntitiesIn(resReader, q.user, q.text),
+        });
+      }
+      writeFileSync(firstPassPath, JSON.stringify({
+        kind: "memory-first-pass", corpusVersion: corpus.manifest.corpusVersion, dataset: cases.dataset, relationStore: noFacts ? "empty" : "loaded",
+        today: corpusToday, queries: out,
+      }, null, 2) + "\n");
+      console.log(`wrote first-pass items for ${out.length} ${cases.dataset} cases to ${firstPassPath}`);
+    } else {
+      if (!outFile) throw new Error("--questions with --interpretations needs --out");
+      const out: unknown[] = [];
+      for (const q of qs) {
+        const r = await interpret(q);
+        const textOf = new Map(r.final.map((it) => [corpusIdOf(it), it.kind === "fact" ? it.text : it.content]));
+        out.push({ ...r.interpreted, user: q.user, question: q.text, finalText: r.interpreted.final.map((id) => textOf.get(id)) });
+      }
+      writeFileSync(outFile, JSON.stringify({
+        kind: "heldout-run", dataset: cases.dataset, corpusVersion: corpus.manifest.corpusVersion, today: corpusToday,
+        interpretationsMeta: interpretationsFile!.meta, cases: out,
+      }, null, 2) + "\n");
+      console.log(`wrote ${out.length} ${cases.dataset} cases to ${outFile}`);
+    }
+    await memReader.end();
+    await resReader.end();
+    return;
+  }
 
   const retrieve = async (q: (typeof corpus.queries)[number]): Promise<Retrieved> => {
     if (mode === "v2") {
