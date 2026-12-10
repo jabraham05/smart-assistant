@@ -55,6 +55,7 @@ export function interpretationQuality(corpus: Corpus, list: InterpretedQuery[], 
 
   let present = 0, fromMemory = 0;
   const time = { labelled: 0, viewCorrectOnLabelled: 0, dateWithinTolerance: 0, unlabelled: 0, spuriousTemporal: 0 };
+  const precisionStated: Record<string, number> = {};
   const proposals = { tp: 0, fp: 0, fn: 0, tn: 0 };
   const predicates = { hints: 0, correct: 0, answerable: 0, answerableHit: 0 };
   for (const it of list) {
@@ -77,10 +78,22 @@ export function interpretationQuality(corpus: Corpus, list: InterpretedQuery[], 
       time.labelled++;
       if (view === oracleView) {
         time.viewCorrectOnLabelled++;
-        const d = typeof mq.time?.date === "string" ? Date.parse(`${mq.time.date}T12:00:00Z`) : NaN;
-        if (oracleDate && !Number.isNaN(d) && Math.abs(d - Date.parse(`${oracleDate}T12:00:00Z`)) <= DATE_TOLERANCE_DAYS * 86_400_000) {
-          time.dateWithinTolerance++;
+        // The labelled instant must fall in the period the interpretation
+        // stated (a year or month), or within the tolerance of a stated day.
+        const stated = typeof mq.time?.date === "string" ? mq.time.date : "";
+        const kind = /^\d{4}$/.test(stated) ? "year" : /^\d{4}-\d{2}$/.test(stated) ? "month" : /^\d{4}-\d{2}-\d{2}$/.test(stated) ? "day" : "invalid";
+        precisionStated[kind] = (precisionStated[kind] ?? 0) + 1;
+        const label = oracleDate ? Date.parse(`${oracleDate.slice(0, 10)}T12:00:00Z`) : NaN;
+        let ok = false;
+        if (!Number.isNaN(label) && kind === "day") {
+          ok = Math.abs(Date.parse(`${stated}T12:00:00Z`) - label) <= DATE_TOLERANCE_DAYS * 86_400_000;
+        } else if (!Number.isNaN(label) && (kind === "year" || kind === "month")) {
+          const [y, m] = stated.split("-").map(Number);
+          const start = kind === "year" ? Date.UTC(y, 0, 1) : Date.UTC(y, m - 1, 1);
+          const end = kind === "year" ? Date.UTC(y + 1, 0, 1) : Date.UTC(y, m, 1);
+          ok = label >= start && label < end;
         }
+        if (ok) time.dateWithinTolerance++;
       }
     }
 
@@ -124,6 +137,8 @@ export function interpretationQuality(corpus: Corpus, list: InterpretedQuery[], 
       viewAccuracyOnLabelled: ratio(time.viewCorrectOnLabelled, time.labelled),
       dateWithinToleranceOnLabelled: ratio(time.dateWithinTolerance, time.labelled),
       dateToleranceDays: DATE_TOLERANCE_DAYS,
+      dateRule: "label inside the stated year/month, or within dateToleranceDays of a stated day",
+      precisionStatedOnCorrectView: precisionStated,
       spuriousTemporalRate: ratio(time.spuriousTemporal, time.unlabelled),
     },
     includeProposed: { ...proposals, precision: ratio(proposals.tp, proposals.tp + proposals.fp), recall: ratio(proposals.tp, proposals.tp + proposals.fn) },

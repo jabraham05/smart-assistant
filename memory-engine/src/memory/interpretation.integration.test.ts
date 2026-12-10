@@ -269,6 +269,9 @@ describe("Planner interpretation, grounded (integration)", { skip }, () => {
     assert.deepEqual(await names("u1", "Is Jordan Blake coming?"), ["Jordan Blake"]);
     assert.deepEqual(await names("u1", "where did I park the car?"), [], "a common word that happens to be in a name is not a mention");
     assert.deepEqual(await names("u1", "Did Riley Park call?"), ["Riley Park"]);
+    assert.deepEqual(await names("u1", "Did Morgan approve it?"), ["Morgan"], "part of a person's name, capitalised");
+    assert.deepEqual(await names("u1", "Is Dark enabled? I prefer Dark Mode"), ["Dark Mode"], "part of a non-person's name is not a mention; its whole name is");
+    assert.deepEqual(await names("u1", "Who sponsors Fabrikam?"), ["Fabrikam"], "a whole organization name");
     assert.deepEqual(await names("u1", "Did Quinn Hart call? And Dana Cruz?"), [], "u2's people are never on u1's menu");
     assert.deepEqual(await names("u2", "Did Quinn Hart call? And Morgan Lee?"), ["Quinn Hart"]);
     assert.deepEqual(await names("u1", "Who am I? What about me?"), [], "the self entity is never a name option");

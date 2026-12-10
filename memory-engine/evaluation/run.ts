@@ -44,7 +44,7 @@ import { loadFacts } from "./facts-loader.js";
 import { coverage, memoryCandidates, queryTerms } from "../src/retrieval/candidates.js";
 import { relationsCitingTurns, relationsMatching, visibleIn, type View } from "../src/retrieval/evidence.js";
 import { DEFAULT_POLICY, retrieveMemory, retrievalMode, type ContextItem, type RetrievalResult } from "../src/retrieval/retrieve.js";
-import { InterpretationError, parseInterpretation, predicateVocabulary, type MemoryInterpretation } from "../src/retrieval/interpretation.js";
+import { InterpretationError, namedEntitiesIn, parseInterpretation, predicateVocabulary, type MemoryInterpretation } from "../src/retrieval/interpretation.js";
 import { interpretationQuality, type InterpretedQuery } from "./interpretation-quality.js";
 import { gateDrift, isRelevantMemory, readProductionGate } from "./gate.js";
 import { RESULT_FORMAT } from "./check.js";
@@ -366,6 +366,9 @@ async function main() {
         id: q.id, user: q.user, text: q.text,
         firstPass: first.items.map((it) => ({ content: rendered(it), grounding: it.kind === "turn" ? it.grounding : "user_stated", kind: it.kind })),
         vocabulary: vocab.get(q.user),
+        // The names agent-service would be offered for this message
+        // (memory-engine /interpretation-options): the decoding enum.
+        names: await namedEntitiesIn(resR, q.user, q.text),
       });
     }
     await memR.end();

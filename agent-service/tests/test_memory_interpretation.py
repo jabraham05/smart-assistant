@@ -79,10 +79,10 @@ def test_flag_is_off_by_default_and_only_exact_true_enables_it():
             del os.environ["MEMORY_INTERPRETATION_ENABLED"]
 
 
-def test_flag_off_never_asks_memory_engine_for_a_vocabulary(monkeypatch):
+def test_flag_off_never_asks_memory_engine_for_options(monkeypatch):
     called = []
-    monkeypatch.setattr(memory_client, "get_predicates", lambda *a: called.append(a))
-    assert asyncio.run(context_builder._memory_vocabulary(_cfg(), "u1")) == ("legacy", [])
+    monkeypatch.setattr(memory_client, "get_interpretation_options", lambda *a: called.append(a))
+    assert asyncio.run(context_builder._memory_options(_cfg(), "u1", "hi")) == ("legacy", [], [])
     assert called == []
 
 
@@ -149,7 +149,8 @@ def test_flag_off_fast_prompt_is_byte_identical():
 
 def test_enabled_fast_prompt_stays_under_the_ceiling_with_a_maximal_vocabulary():
     worst = [f"p{i:02d}_" + "x" * 60 for i in range(100)]  # 100 predicates of 64 chars: engine's maximum
-    mq_text = memory_query_instructions(worst, "2026-12-09")
+    names = [f"N{i} " + "y" * 76 for i in range(20)]  # more and longer than the engine ever returns
+    mq_text = memory_query_instructions(worst, "2026-12-09", names)
     assert "more not shown" in mq_text
     prompt = build_system_prompt(SystemPromptInput(
         persona_system_prompt="You are Amy.", now=datetime(2026, 12, 9, tzinfo=timezone.utc), budget="fast",
@@ -161,7 +162,8 @@ def test_enabled_fast_prompt_stays_under_the_ceiling_with_a_maximal_vocabulary()
         persona_system_prompt="You are Amy.", now=datetime(2026, 12, 9, tzinfo=timezone.utc), budget="fast",
         respond_instructions=RESPOND_INSTRUCTIONS,
     ))
-    assert len(prompt) - len(base) <= 1500 + respond.MEMORY_QUERY_MAX_VOCABULARY_CHARS
+    names_cap = respond.MEMORY_QUERY_MAX_NAMES * (respond.MEMORY_QUERY_MAX_NAME_CHARS + 2)
+    assert len(prompt) - len(base) <= 1800 + respond.MEMORY_QUERY_MAX_VOCABULARY_CHARS + names_cap
 
 
 def test_instruction_examples_are_not_benchmark_questions():
@@ -176,6 +178,70 @@ def test_instruction_examples_are_not_benchmark_questions():
 def test_vocabulary_is_stated_even_when_empty():
     assert "KNOWN PREDICATES: (none)" in memory_query_instructions([], "2026-12-09")
     assert "KNOWN PREDICATES: coached_by, lives_in" in memory_query_instructions(["coached_by", "lives_in"], "2026-12-09")
+    assert "NAMED IN THIS MESSAGE: (none)" in memory_query_instructions([], "2026-12-09")
+    assert "NAMED IN THIS MESSAGE: Sam Ortiz" in memory_query_instructions([], "2026-12-09", ["Sam Ortiz", "user"])
+
+
+# --- flag on: the decoding schema enforces the contract's shape -------------
+
+_DEFS = lambda s: s["$defs"]  # noqa: E731
+
+
+def test_schema_offers_only_the_users_shown_predicates_and_this_messages_names():
+    s = respond.memory_query_schema(["coached_by", "lives_in"], ["Sam Ortiz", "Sam Ortiz", " ", "user"])
+    rel = _DEFS(s)["MemoryRelationOutput"]["properties"]
+    assert rel["predicate"]["enum"] == ["", "coached_by", "lives_in"]
+    assert rel["subject"]["enum"] == rel["object"]["enum"] == ["", "user", "Sam Ortiz"]
+    assert rel["concept"]["maxLength"] == 60
+    q = _DEFS(s)["MemoryQueryOutput"]
+    assert q["properties"]["entities"] == {"type": "array", "maxItems": 1, "items": {"type": "string", "enum": ["Sam Ortiz"]}}
+    assert q["properties"]["relations"]["maxItems"] == 3 and q["additionalProperties"] is False
+    assert s["properties"]["memoryQuery"] == {"$ref": "#/$defs/MemoryQueryOutput"}
+
+
+def test_schema_with_no_names_allows_no_entities_and_only_user_or_open_endpoints():
+    s = respond.memory_query_schema([], [])
+    assert _DEFS(s)["MemoryQueryOutput"]["properties"]["entities"]["maxItems"] == 0
+    rel = _DEFS(s)["MemoryRelationOutput"]["properties"]
+    assert rel["predicate"]["enum"] == [""] and rel["subject"]["enum"] == ["", "user"]
+
+
+def test_schema_predicate_enum_is_exactly_what_the_prompt_shows():
+    worst = [f"p{i:02d}_" + "x" * 60 for i in range(100)]
+    enum = _DEFS(respond.memory_query_schema(worst, []))["MemoryRelationOutput"]["properties"]["predicate"]["enum"]
+    text = memory_query_instructions(worst, "2026-12-09")
+    assert 1 < len(enum) < 101
+    assert all(p in text for p in enum[1:]) and not any(p in text for p in worst if p not in enum)
+
+
+def test_schema_time_is_current_without_a_date_or_temporal_with_a_precision_date():
+    import re
+    current, temporal = _DEFS(respond.memory_query_schema([], []))["MemoryTimeOutput"]["anyOf"]
+    assert current["properties"] == {"view": {"type": "string", "const": "current"}, "date": {"type": "string", "const": ""}}
+    assert temporal["properties"]["view"]["enum"] == ["asOf", "knownAt"]
+    pat = re.compile(temporal["properties"]["date"]["pattern"])
+    for ok in ["2025", "2025-04", "2025-04-17", "2024-02-29"]:
+        assert pat.match(ok), ok
+    for bad in ["", "2025-13", "2025-00", "2025/04", "2025-4", "2025-04-32", "April 2025", "2025-04-17T10:00"]:
+        assert not pat.match(bad), bad
+
+
+def test_schema_is_built_fresh_and_flag_off_schema_is_untouched():
+    respond.memory_query_schema(["coached_by"], ["Sam Ortiz"])
+    assert "MemoryQueryOutput" not in AmyResponseOutput.model_json_schema(by_alias=True).get("$defs", {})
+    plain = respond.AmyResponseWithMemoryQueryOutput.model_json_schema(by_alias=True)
+    assert plain["$defs"]["MemoryRelationOutput"]["properties"]["predicate"] == {"title": "Predicate", "type": "string"}
+
+
+def test_constrained_output_still_parses_with_the_contract_model():
+    body = {"response": "hi", "multiTurn": False, "toolsNeeded": [], "planningNeeded": False,
+            "deferToGrowth": False, "knowledgeGapTopic": None, "behaviorFeedbackCategory": None,
+            "behaviorFeedbackNote": None, "memorableItems": [], "isCorrection": False,
+            "memoryQuery": {"fromMemory": True, "entities": ["Sam Ortiz"],
+                            "relations": [{"concept": "coach", "predicate": "coached_by", "subject": "user", "object": ""}],
+                            "time": {"view": "asOf", "date": "2025-04"}, "includeProposed": False}}
+    parsed = respond.AmyResponseWithMemoryQueryOutput.model_validate_json(json.dumps(body))
+    assert parsed.memory_query.time.date == "2025-04"
 
 
 # --- client: the engine is the authority -----------------------------------
@@ -239,11 +305,14 @@ def test_guided_search_results_are_engine_decided_and_facts_are_labelled(monkeyp
     assert asyncio.run(memory_client.guided_search(load_config(), "q", "", MQ)).status == "unavailable"
 
 
-def test_predicates_failure_disables_interpretation(monkeypatch):
+def test_options_failure_disables_interpretation(monkeypatch):
     monkeypatch.setattr(memory_client.httpx, "AsyncClient", _client_returning(500, {}, []))
-    assert asyncio.run(memory_client.get_predicates(load_config(), "u1")) == ("legacy", [])
-    monkeypatch.setattr(memory_client.httpx, "AsyncClient", _client_returning(200, {"mode": "v2", "predicates": ["a", 3]}, []))
-    assert asyncio.run(memory_client.get_predicates(load_config(), "u1")) == ("v2", ["a"])
+    assert asyncio.run(memory_client.get_interpretation_options(load_config(), "u1", "m")) == ("legacy", [], [])
+    sent: list = []
+    body = {"mode": "v2", "predicates": ["a", 3], "names": ["Sam Ortiz", None]}
+    monkeypatch.setattr(memory_client.httpx, "AsyncClient", _client_returning(200, body, sent))
+    assert asyncio.run(memory_client.get_interpretation_options(load_config(), "u1", "m")) == ("v2", ["a"], ["Sam Ortiz"])
+    assert asyncio.run(memory_client.get_interpretation_options(load_config(), "", "m")) == ("legacy", [], [])
 
 
 # --- routing ----------------------------------------------------------------
@@ -347,17 +416,19 @@ def _stub_context(monkeypatch, *, engine_mode="v2", guided_results=None):
     monkeypatch.setattr(cb.honcho_client, "get_user_card", lambda *a: ret([]))
     monkeypatch.setattr(cb.honcho_client, "get_user_card_for_amy", lambda *a: ret([]))
 
-    async def predicates(config, user_id):
-        log.append("predicates")
-        return engine_mode, ["coached_by"]
+    async def options(config, user_id, message):
+        log.append("options")
+        return engine_mode, ["coached_by"], ["Sam Ortiz"]
 
-    monkeypatch.setattr(cb.memory_client, "get_predicates", predicates)
+    monkeypatch.setattr(cb.memory_client, "get_interpretation_options", options)
     seen_prompts: list[tuple[str, bool]] = []
+    seen_schemas.clear()
 
-    async def classify(host, model, chat_input, system_prompt, recent, open_teaching_session=False, memory_query_enabled=False):
+    async def classify(host, model, chat_input, system_prompt, recent, open_teaching_session=False, memory_query_schema=None):
         log.append("classify")
-        seen_prompts.append((system_prompt, memory_query_enabled))
-        return _turn(response="DRAFT ANSWER WITHOUT GUIDED EVIDENCE", mq=MQ if memory_query_enabled else None)
+        seen_prompts.append((system_prompt, memory_query_schema is not None))
+        seen_schemas.append(memory_query_schema)
+        return _turn(response="DRAFT ANSWER WITHOUT GUIDED EVIDENCE", mq=MQ if memory_query_schema is not None else None)
 
     monkeypatch.setattr(cb, "generate_response", classify)
 
@@ -369,6 +440,9 @@ def _stub_context(monkeypatch, *, engine_mode="v2", guided_results=None):
 
     monkeypatch.setattr(cb.memory_client, "guided_search", guided)
     return log, seen_prompts
+
+
+seen_schemas: list = []
 
 
 def test_build_context_flag_off_is_the_old_path(monkeypatch):
@@ -392,8 +466,11 @@ def test_build_context_guided_search_completes_before_any_reply_can_be_sent(monk
     log, prompts = _stub_context(monkeypatch, guided_results=[fact])
     ctx = asyncio.run(context_builder.build_context(_cfg(memory_interpretation_enabled=True), "s", "u1", "who coaches me", None))
     # build_context's return is the only way main.py gets a reply to send.
-    assert log == ["predicates", "classify", "guided:start", "guided:done"]
+    assert log == ["options", "classify", "guided:start", "guided:done"]
     assert prompts[0][1] is True and "KNOWN PREDICATES: coached_by" in prompts[0][0]
+    assert "NAMED IN THIS MESSAGE: Sam Ortiz" in prompts[0][0]
+    rel = seen_schemas[0]["$defs"]["MemoryRelationOutput"]["properties"]
+    assert rel["predicate"]["enum"] == ["", "coached_by"] and rel["object"]["enum"] == ["", "user", "Sam Ortiz"], "the schema matches the prompt's menu"
     assert ctx.memory_route.decision == "agent_guided"
     assert ctx.turn_output.multi_turn and ctx.turn_output.response == context_builder.MEMORY_REROUTE_ACK
     # The agent's prompt carries the guided evidence, not the preliminary

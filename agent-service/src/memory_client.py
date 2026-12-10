@@ -136,23 +136,30 @@ async def guided_search(
         return GuidedSearch(status="unavailable", reason="error")
 
 
-async def get_predicates(config: Config, user_id: str) -> tuple[str, list[str]]:
+async def get_interpretation_options(config: Config, user_id: str, message: str) -> tuple[str, list[str], list[str]]:
     """(memory-engine's retrieval mode, this user's own predicate
-    vocabulary) - the bounded menu the Planner may pick a relationship
-    from. ('legacy', []) on any failure, which disables interpretation."""
+    vocabulary, the names in this message that resolve to exactly one of
+    the user's entities) - the bounded menu the Planner's decoding schema
+    is built from. ('legacy', [], []) on any failure, which disables
+    interpretation for the turn."""
     if not user_id:
-        return "legacy", []
+        return "legacy", [], []
     try:
         async with httpx.AsyncClient() as client:
-            res = await client.get(f"{config.memory_engine_url}/predicates", params={"userId": user_id}, timeout=5)
+            res = await client.post(
+                f"{config.memory_engine_url}/interpretation-options",
+                json={"userId": user_id, "message": message},
+                timeout=5,
+            )
         if not res.is_success:
-            return "legacy", []
+            return "legacy", [], []
         body = res.json()
         predicates = [p for p in body.get("predicates") or [] if isinstance(p, str)]
-        return ("v2" if body.get("mode") == "v2" else "legacy"), predicates
+        names = [n for n in body.get("names") or [] if isinstance(n, str)]
+        return ("v2" if body.get("mode") == "v2" else "legacy"), predicates, names
     except Exception:
-        logger.exception("memory-engine predicates failed")
-        return "legacy", []
+        logger.exception("memory-engine interpretation options failed")
+        return "legacy", [], []
 
 
 def is_relevant_memory(result: MemorySearchResult, min_score: float, min_keyword_overlap: int) -> bool:

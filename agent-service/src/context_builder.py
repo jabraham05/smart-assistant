@@ -47,6 +47,7 @@ from .respond import (
     expand_groups_to_tools,
     generate_response,
     memory_query_instructions,
+    memory_query_schema,
 )
 from .system_prompt import (
     OpenProject,
@@ -222,11 +223,11 @@ def _build_prompt(
     )
 
 
-async def _memory_vocabulary(config: Config, user_id: str) -> tuple[str, list[str]]:
+async def _memory_options(config: Config, user_id: str, chat_input: str) -> tuple[str, list[str], list[str]]:
     # No request at all with the feature off.
     if not config.memory_interpretation_enabled:
-        return "legacy", []
-    return await memory_client.get_predicates(config, user_id)
+        return "legacy", [], []
+    return await memory_client.get_interpretation_options(config, user_id, chat_input)
 
 
 async def apply_memory_interpretation(
@@ -299,7 +300,7 @@ async def build_context(
         relevant_goals,
         open_projects,
         open_teaching_session,
-        (memory_engine_mode, memory_predicates),
+        (memory_engine_mode, memory_predicates, memory_names),
     ) = await asyncio.gather(
         get_persona_system_prompt(config),
         get_active_instruction_skills(config),
@@ -310,15 +311,21 @@ async def build_context(
         event_bus_client.match_goals(config, chat_input),
         knowledge_client.list_open_projects(config),
         growth_db.get_open_teaching_session(config, session_id),
-        _memory_vocabulary(config, user_id),
+        _memory_options(config, user_id, chat_input),
     )
     # Interpretation only when asked for AND memory-engine would use it.
     interpretation_on = config.memory_interpretation_enabled and memory_engine_mode == "v2"
     memory_query_text = (
-        memory_query_instructions(memory_predicates, datetime.now(ZoneInfo("America/Los_Angeles")).date().isoformat())
+        memory_query_instructions(
+            memory_predicates, datetime.now(ZoneInfo("America/Los_Angeles")).date().isoformat(), memory_names
+        )
         if interpretation_on
         else ""
     )
+    # The decoding schema offers exactly the predicates and names the
+    # instructions show. Hardening, not authorization: memory-engine
+    # re-parses and grounds whatever comes back.
+    turn_memory_schema = memory_query_schema(memory_predicates, memory_names) if interpretation_on else None
     logger.debug("TIMING context-gather session=%s took=%.2fs", session_id, time.monotonic() - _t)
 
     # A v2 item's relevance was already decided by memory-engine; the legacy
@@ -377,7 +384,7 @@ async def build_context(
     turn_output = await generate_response(
         config.ollama_host, config.classifier_model, chat_input, fast_prompt, recent_context,
         open_teaching_session=bool(open_teaching_session),
-        memory_query_enabled=interpretation_on,
+        memory_query_schema=turn_memory_schema,
     )
 
     memory_route: MemoryRoute | None = None

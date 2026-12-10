@@ -166,13 +166,17 @@ export async function predicateVocabulary(db: Queryable, userId: string): Promis
 // The names in THIS message that resolve to exactly one of the user's
 // entities, as written in the message - the only names the Planner may use
 // (decoding constrains entities and relationship endpoints to these, plus
-// "user"). The SAME resolver as grounding: an endpoint of one of this
+// "user"). The SAME resolver as grounding (an endpoint of one of this
 // user's relations, not merged, not the self entity, every token of the
-// name carried by exactly one such entity. "Explicitly named": each word
-// is capitalised as a name, or the phrase IS the entity's name or alias -
-// so "where did I park?" never offers Riley Park. Longest phrase wins
-// ("Morgan Lee", not also "Morgan"). Bounded: n-grams of at most 4 words
-// over the first 200 words, at most MAX_NAMED_OPTIONS names.
+// phrase carried by exactly one such entity), plus "explicitly named":
+//  - the phrase IS the entity's whole name or one of its aliases (any
+//    entity type: "Project Lumen", "Oakdale", "Mojo"), or
+//  - it is part of a PERSON's name, capitalised as a name ("Morgan" for
+//    Morgan Lee).
+// So "March 2025" never offers the stored value "March 9", and "where did
+// I park?" never offers Riley Park. Longest phrase wins ("Morgan Lee", not
+// also "Morgan"). Bounded: n-grams of at most 4 words over the first 200
+// words, at most MAX_NAMED_OPTIONS names.
 export const MAX_NAMED_OPTIONS = 8;
 export async function namedEntitiesIn(db: Queryable, userId: string, message: string): Promise<string[]> {
   const words = message.split(/\s+/).slice(0, 200)
@@ -186,8 +190,8 @@ export async function namedEntitiesIn(db: Queryable, userId: string, message: st
     }
   }
   if (!grams.length) return [];
-  const { rows } = await db.query<{ i: number; ids: string[]; whole: boolean }>(
-    `SELECT g.i::int AS i, array_agg(DISTINCT e.id::text) AS ids,
+  const { rows } = await db.query<{ i: number; ids: string[]; whole: boolean; person: boolean }>(
+    `SELECT g.i::int AS i, array_agg(DISTINCT e.id::text) AS ids, bool_or(e.type = 'person') AS person,
             bool_or(lower(g.t) = lower(e.name) OR lower(g.t) = ANY (SELECT lower(a) FROM unnest(COALESCE(e.aliases, '{}')) a)) AS whole
        FROM unnest($2::text[]) WITH ORDINALITY AS g(t, i)
        JOIN entities e ON e.merged_into IS NULL AND NOT (e.metadata ? 'selfUserId')
@@ -198,7 +202,7 @@ export async function namedEntitiesIn(db: Queryable, userId: string, message: st
   );
   const capitalised = (t: string) => t.split(" ").every((w) => /^[\p{Lu}\p{N}]/u.test(w));
   const ok = rows
-    .filter((r) => r.ids.length === 1 && (r.whole || capitalised(grams[r.i - 1].text)))
+    .filter((r) => r.ids.length === 1 && (r.whole || (r.person && capitalised(grams[r.i - 1].text))))
     .map((r) => grams[r.i - 1]);
   const kept = ok.filter((g) => !ok.some((h) => h !== g && h.start <= g.start && h.end >= g.end));
   return [...new Set(kept.sort((a, b) => a.start - b.start).map((g) => g.text))].slice(0, MAX_NAMED_OPTIONS);

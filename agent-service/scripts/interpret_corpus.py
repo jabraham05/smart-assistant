@@ -27,6 +27,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import inspect
 import asyncio
 import hashlib
 import json
@@ -86,7 +87,7 @@ def _fast_prompt(entry: dict, today: str) -> str:
         persona_prompt=PERSONA_PLACEHOLDER, user_card=[], user_card_for_amy=[], skills_catalog_text="",
         memory_results=fast_memories, knowledge_results=[], open_tasks=[], relevant_goals=[], open_projects=[],
         open_teaching_session=None, knowledge_strong_relevance_score=0.02, budget="fast", planning_needed=False,
-        memory_query_text=respond.memory_query_instructions(entry["vocabulary"], today),
+        memory_query_text=respond.memory_query_instructions(entry["vocabulary"], today, entry.get("names", [])),
     )
 
 
@@ -94,7 +95,12 @@ async def _classify(host: str, model: str, entry: dict, today: str) -> dict:
     prompt = _fast_prompt(entry, today)
     t0 = time.monotonic()
     try:
-        parsed = await respond._call_ollama(host, model, prompt, entry["text"], respond.AmyResponseWithMemoryQueryOutput)
+        # This turn's constrained decoding schema, exactly as build_context
+        # builds it from memory-engine's options.
+        schema = respond.memory_query_schema(entry["vocabulary"], entry.get("names", []))
+        parsed = await respond._call_ollama(
+            host, model, prompt, entry["text"], respond.AmyResponseWithMemoryQueryOutput, schema
+        )
         out = respond._normalize_output(parsed, entry["text"], None, False)
         return {
             "memoryQuery": parsed.memory_query.model_dump(by_alias=True),
@@ -155,6 +161,11 @@ async def main() -> None:
             "memoryQuerySha256": _sha(respond._MEMORY_QUERY_INSTRUCTIONS),
             "respondInstructionsSha256": _sha(respond.RESPOND_INSTRUCTIONS),
             "schemaSha256": _sha(json.dumps(respond.AmyResponseWithMemoryQueryOutput.model_json_schema(by_alias=True), sort_keys=True)),
+            # Per-turn constrained schema: the builder's source pins it
+            # (the per-query inputs are in the first-pass file).
+            "constrainedDecoding": True,
+            "schemaBuilderSha256": _sha(inspect.getsource(respond.memory_query_schema)),
+            "datePattern": respond.MEMORY_QUERY_DATE_PATTERN,
             "maxVocabularyChars": respond.MEMORY_QUERY_MAX_VOCABULARY_CHARS,
         },
         "offlineDifferences": [
