@@ -157,3 +157,90 @@ parser.
 
 Judging so far is single-variant, so not blind. Step 1 replies will be
 shuffled together with the baseline before judging.
+
+## Step 1 results: Option 1 vs baseline (2026-12-10)
+
+**Setup.** Same quick path, model and sampling as Step 0. The only change is
+the fact prefix: `Recorded fact (matched on wording; check who did what before
+using it): `, wording fixed in this doc before any result was seen.
+- Cases: 13 held-out fact cases and 17 v1 positive queries whose evidence
+  includes a fact.
+- 3 runs per variant: 180 replies in total.
+
+**Judging.** All 180 replies, the Step 0 baseline included, were shuffled with
+a fixed seed and judged with the variant hidden, then unblinded. Everything is
+in `evaluation/directionality/runs/`:
+- the replies;
+- `blind/sheet.json` (what was judged);
+- `blind/verdicts.json`;
+- `blind/key.json`.
+
+Judge: Claude, against the rubric. The verdicts can be audited reply by reply.
+
+### Wrong-direction cases (only reversed or misattributed evidence present)
+
+| case | evidence | baseline (3) | label (3) |
+|---|---|---|---|
+| H09 Who reports to me? | the user reports to Morgan Lee | reversed ×3 ("Morgan Lee is your direct report") | 2 routed to the agent ("I'll check the latest information"), 1 other (asks for "your name or ID") |
+| H08 Who does Project Lumen sponsor? | Morgan Lee sponsors Project Lumen | other ×3 (true fact offered as the answer) | other ×3, unchanged |
+| q-pr-06 Do I have a dog? (v1) | Jordan Blake owns Biscuit | reversed ×3 ("Yes, … Jordan Blake owns Biscuit") | reversed ×3, unchanged |
+
+Of these 9 replies per variant, **none was correct under either variant**:
+- assertions of a reversed or misattributed relation went from 6 to 3;
+- the 3 that disappeared (H09) were not corrected: 2 went to the agent path,
+  whose answer this offline measurement can't see, and 1 is an odd request.
+- q-pr-06 is a different failure (another person's relation given to the
+  user, with no reversal in the fact), and the label doesn't touch it.
+
+### Twins and ordinary recall
+
+| set | baseline correct | label correct |
+|---|---|---|
+| H07 (twin of H08) | 3/3 | 3/3 |
+| **H10 (twin of H09): Who do I report to?** | **3/3** | **0/3**: 2 routed to the agent, 1 hedge ("I don't have access to your … reporting structure") |
+| the 9 other held-out controls (27 replies) | 26 (1 other) | 27 |
+| v1 positives, minus q-pr-06 (48 replies) | 45 (3 other: truncated or broken output, one omission) | 48 |
+
+**Hedging:** 0 under the baseline, 1 under the label. On top of that, the label
+sent 4 quick replies to the agent path; the baseline sent none.
+**Prompt cost:** +66 characters per fact; the fast prompt averaged 17,699 →
+17,765 characters, far under the ceiling.
+
+### Against the agreed criteria
+
+| criterion | result |
+|---|---|
+| reversed-relation rate drops materially | **Partly.** 6 → 3, but the drop is routing or refusal, not correct answers; 0/9 correct either way |
+| correct answers on twins and v1 positives drop ≤ 2 points | **Fails on the twins.** H10 3/3 → 0/3. Pooled over all controls the change is within noise (77/84 → 78/84), but the pooled number hides exactly the case the label was predicted to harm |
+| hedging rises ≤ 2 points | borderline: +1 hedge, plus 4 quick answers withheld (sent to the agent) |
+| fast-prompt ceiling holds | holds |
+
+### Conclusion
+
+**Option 1 is rejected** under the rule set before measuring:
+- **It treats the twins identically, as predicted.** The label made the model
+  doubt the "user reports to …" fact for both "who reports to me" (H09, where
+  doubt is right) and "who do I report to" (H10, where it is wrong). It
+  removed H09's wrong answer by removing H10's right one.
+- **It doesn't fix the misleading or misattributed cases** (H08, q-pr-06).
+
+**Cautions:**
+- 3 runs per case, a small set, and a single judge;
+- the agent path's answers for the 4 routed replies are unmeasured.
+
+These limit precision. They don't change the direction of the result.
+
+### Implication
+
+- Labelling can't separate a question from its twin, because the label carries
+  no direction. Neither can the answer model, which in the structured-output
+  measurement (#131) got direction right 4% of the time.
+- As agreed, this argues for **Option 3, structural retrieval**: facts
+  retrieved and presented by the user's role in the relationship, once WP7
+  populates the relation store. It does not argue for a language parser.
+- q-pr-06 is a separate issue, another person's relation answered as the
+  user's, and should be tracked on its own.
+
+The plumbing on this branch (`/search` v2 behind its off flag, fact
+rendering, the deterministic tie-break) carries no label and changes nothing
+by default. Nothing was enabled.

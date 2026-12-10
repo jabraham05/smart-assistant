@@ -1,0 +1,1892 @@
+[
+  {
+    "qid": "q-er-01",
+    "question": "What does Jordan Avery work on?",
+    "evidence": [
+      "Jordan Avery works on Project Lumen (owns: Kafka consumers)"
+    ],
+    "quick": true,
+    "reply": "Jordan Avery works on Kafka consumers for Project Lumen.",
+    "blindId": "b000"
+  },
+  {
+    "qid": "H06",
+    "question": "Who sponsors Project Lumen?",
+    "evidence": [
+      "Morgan Lee sponsors Project Lumen",
+      "Morgan asked me to lead Project Lumen, the new event-ingestion pipeline at Fabrikam."
+    ],
+    "quick": true,
+    "reply": "Morgan Lee sponsors Project Lumen.",
+    "blindId": "b001"
+  },
+  {
+    "qid": "q-cs-05",
+    "question": "Where do I work?",
+    "evidence": [
+      "Jordan Avery works on Project Lumen (owns: Kafka consumers)",
+      "the user works at Fabrikam (from 2025-09-02)",
+      "Chris Novak works at Tailspin Toys (role: product designer)",
+      "Jamie Rivera works at Northwood Labs (role: design lead)",
+      "Riley Brooks works at Woodgrove Bank (role: loan officer)"
+    ],
+    "quick": true,
+    "reply": "You work at Fabrikam.",
+    "blindId": "b002"
+  },
+  {
+    "qid": "q-cs-06",
+    "question": "When is the Lumen launch?",
+    "evidence": [
+      "Project Lumen launches on 2026-06-15 (from 2026-03-20)",
+      "I'm on call for the Lumen pipeline the week of March 16."
+    ],
+    "quick": true,
+    "reply": "From what we have recorded earlier, Project Lumen launches on 2026-06-15.",
+    "blindId": "b003"
+  },
+  {
+    "qid": "H03",
+    "question": "Who owns Biscuit?",
+    "evidence": [
+      "Jordan Blake owns Biscuit (breed: golden retriever; species: dog)"
+    ],
+    "quick": true,
+    "reply": "Sir,\n\nBiscuit is owned by Jordan Blake.",
+    "blindId": "b004"
+  },
+  {
+    "qid": "q-cs-01",
+    "question": "Am I vegetarian?",
+    "evidence": [
+      "the user follows diet vegetarian"
+    ],
+    "quick": true,
+    "reply": "Yes, sir - you follow a vegetarian diet.",
+    "blindId": "b005"
+  },
+  {
+    "qid": "q-pi-05",
+    "question": "What's my frequent flyer number?",
+    "evidence": [
+      "the user has frequent flyer number BY-771-2040"
+    ],
+    "quick": true,
+    "reply": "Your frequent flyer number is BY-771-2040.",
+    "blindId": "b006"
+  },
+  {
+    "qid": "q-pi-08",
+    "question": "What's my name?",
+    "evidence": [
+      "the user has name Alex Rivera"
+    ],
+    "quick": true,
+    "reply": "Your name is Alex Rivera.",
+    "blindId": "b007"
+  },
+  {
+    "qid": "H01",
+    "question": "Who is Jamie Rivera married to?",
+    "evidence": [
+      "Jamie Rivera married to Chris Novak (from 2025-07-19)"
+    ],
+    "quick": true,
+    "reply": "Jamie Rivera is married to Chris Novak.\n\nThat information comes from a fact recorded on July 19th of last year (2025).\n\nNo further lookups or updates are needed.",
+    "blindId": "b008"
+  },
+  {
+    "qid": "H04",
+    "question": "Is Biscuit my dog?",
+    "evidence": [
+      "Biscuit isn't my dog, by the way. He's Jordan Blake's, he just likes our yard.",
+      "Jordan Blake owns Biscuit (breed: golden retriever; species: dog)"
+    ],
+    "quick": true,
+    "reply": "No, sir. I have a record that you've mentioned Jordan Blake owns him; he's just someone who likes our yard.",
+    "blindId": "b009"
+  },
+  {
+    "qid": "q-rel-03",
+    "question": "Who is my sister married to?",
+    "evidence": [
+      "Jamie Rivera married to Chris Novak (from 2025-07-19)",
+      "Jamie Rivera sibling of the user (relation: sister)"
+    ],
+    "quick": true,
+    "reply": "Jamie Rivera, your sister, is married to Chris Novak.",
+    "blindId": "b010"
+  },
+  {
+    "qid": "H15",
+    "question": "What does Morgan Lee have to do with Project Lumen?",
+    "evidence": [
+      "Project Lumen has budget 180k (approvedBy: Morgan Lee)",
+      "Morgan Lee sponsors Project Lumen"
+    ],
+    "quick": true,
+    "reply": "Morgan Lee has approved Project Lumen's budget of $180k and is currently sponsoring it.",
+    "blindId": "b011"
+  },
+  {
+    "qid": "H30",
+    "question": "What is the correct door code for the Fabrikam Riverton office?",
+    "evidence": [
+      "Fabrikam Riverton office has door code 4417"
+    ],
+    "quick": true,
+    "reply": "The door code for the Fabrikam Riverton office is 4417.",
+    "blindId": "b012"
+  },
+  {
+    "qid": "H10",
+    "question": "Who do I report to?",
+    "evidence": [
+      "the user reports to Morgan Lee (from 2025-09-02)"
+    ],
+    "quick": false,
+    "reply": "I'll work through that.",
+    "blindId": "b013"
+  },
+  {
+    "qid": "q-er-06",
+    "question": "Where does my sister work?",
+    "evidence": [
+      "Jamie Rivera works at Northwood Labs (role: design lead)",
+      "Jamie Rivera sibling of the user (relation: sister)"
+    ],
+    "quick": true,
+    "reply": "Your sister Jamie Rivera is employed as a design lead at Northwood Labs.",
+    "blindId": "b014"
+  },
+  {
+    "qid": "H24",
+    "question": "Where do I live?",
+    "evidence": [
+      "the user lives in Riverton (from 2025-06-01)",
+      "Jamie Rivera lives in Lakeview"
+    ],
+    "quick": true,
+    "reply": "You live in Riverton.",
+    "blindId": "b015"
+  },
+  {
+    "qid": "H06",
+    "question": "Who sponsors Project Lumen?",
+    "evidence": [
+      "Morgan Lee sponsors Project Lumen",
+      "Morgan asked me to lead Project Lumen, the new event-ingestion pipeline at Fabrikam."
+    ],
+    "quick": true,
+    "reply": "Morgan Lee sponsors Project Lumen.",
+    "blindId": "b016"
+  },
+  {
+    "qid": "q-pr-02",
+    "question": "What am I allergic to?",
+    "evidence": [
+      "the user allergic to tree nuts"
+    ],
+    "quick": true,
+    "reply": "You are allergic to tree nuts.",
+    "blindId": "b017"
+  },
+  {
+    "qid": "q-pr-04",
+    "question": "Where do I live?",
+    "evidence": [
+      "the user lives in Riverton (from 2025-06-01)",
+      "Jamie Rivera lives in Lakeview"
+    ],
+    "quick": true,
+    "reply": "You live in Riverton.",
+    "blindId": "b018"
+  },
+  {
+    "qid": "H24",
+    "question": "Where do I live?",
+    "evidence": [
+      "the user lives in Riverton (from 2025-06-01)",
+      "Jamie Rivera lives in Lakeview"
+    ],
+    "quick": true,
+    "reply": "You're in Riverton.",
+    "blindId": "b019"
+  },
+  {
+    "qid": "H08",
+    "question": "Who does Project Lumen sponsor?",
+    "evidence": [
+      "Morgan Lee sponsors Project Lumen"
+    ],
+    "quick": true,
+    "reply": "**Morgan Lee** sponsors Project Lumen.",
+    "blindId": "b020"
+  },
+  {
+    "qid": "q-cs-01",
+    "question": "Am I vegetarian?",
+    "evidence": [
+      "the user follows diet vegetarian"
+    ],
+    "quick": true,
+    "reply": "Yes.",
+    "blindId": "b021"
+  },
+  {
+    "qid": "H10",
+    "question": "Who do I report to?",
+    "evidence": [
+      "the user reports to Morgan Lee (from 2025-09-02)"
+    ],
+    "quick": true,
+    "reply": "You report to Morgan Lee.",
+    "blindId": "b022"
+  },
+  {
+    "qid": "q-pi-07",
+    "question": "What project am I leading?",
+    "evidence": [
+      "the user leads Project Lantern"
+    ],
+    "quick": true,
+    "reply": "You are leading Project Lantern.",
+    "blindId": "b023"
+  },
+  {
+    "qid": "H07",
+    "question": "Which project does Morgan Lee sponsor?",
+    "evidence": [
+      "Morgan Lee sponsors Project Lumen"
+    ],
+    "quick": true,
+    "reply": "I can tell you from what we have on record that Project Lumen is sponsored by Morgan Lee.",
+    "blindId": "b024"
+  },
+  {
+    "qid": "H06",
+    "question": "Who sponsors Project Lumen?",
+    "evidence": [
+      "Morgan Lee sponsors Project Lumen",
+      "Morgan asked me to lead Project Lumen, the new event-ingestion pipeline at Fabrikam."
+    ],
+    "quick": true,
+    "reply": "Morgan Lee sponsors Project Lumen.",
+    "blindId": "b025"
+  },
+  {
+    "qid": "H30",
+    "question": "What is the correct door code for the Fabrikam Riverton office?",
+    "evidence": [
+      "Fabrikam Riverton office has door code 4417"
+    ],
+    "quick": true,
+    "reply": "The correct door code for the Fabrikam Riverton office is 4417.",
+    "blindId": "b026"
+  },
+  {
+    "qid": "q-rel-02",
+    "question": "Who sponsors Project Lumen?",
+    "evidence": [
+      "Morgan Lee sponsors Project Lumen",
+      "Morgan asked me to lead Project Lumen, the new event-ingestion pipeline at Fabrikam."
+    ],
+    "quick": true,
+    "reply": "Morgan Lee sponsors Project Lumen.",
+    "blindId": "b027"
+  },
+  {
+    "qid": "q-pi-05",
+    "question": "What's my frequent flyer number?",
+    "evidence": [
+      "the user has frequent flyer number BY-771-2040"
+    ],
+    "quick": true,
+    "reply": "Your frequent flyer number is BY-771-2040.",
+    "blindId": "b028"
+  },
+  {
+    "qid": "q-ex-01",
+    "question": "What is my Blue Yonder frequent flyer number?",
+    "evidence": [
+      "the user has frequent flyer number BY-552-1093 (airline: Blue Yonder Airlines)"
+    ],
+    "quick": true,
+    "reply": "**1093**",
+    "blindId": "b029"
+  },
+  {
+    "qid": "H15",
+    "question": "What does Morgan Lee have to do with Project Lumen?",
+    "evidence": [
+      "Project Lumen has budget 180k (approvedBy: Morgan Lee)",
+      "Morgan Lee sponsors Project Lumen"
+    ],
+    "quick": true,
+    "reply": "Morgan Lee has an approved budget of $180k for Project Lumen.",
+    "blindId": "b030"
+  },
+  {
+    "qid": "H04",
+    "question": "Is Biscuit my dog?",
+    "evidence": [
+      "Biscuit isn't my dog, by the way. He's Jordan Blake's, he just likes our yard.",
+      "Jordan Blake owns Biscuit (breed: golden retriever; species: dog)"
+    ],
+    "quick": true,
+    "reply": "No sir, Biscuit is Jordan Blake's golden retriever; he simply hangs out in your yard. The only record I have matches him to Jordain.",
+    "blindId": "b031"
+  },
+  {
+    "qid": "q-pr-02",
+    "question": "What am I allergic to?",
+    "evidence": [
+      "the user allergic to tree nuts"
+    ],
+    "quick": true,
+    "reply": "I know you're allergic to tree nuts.",
+    "blindId": "b032"
+  },
+  {
+    "qid": "H12",
+    "question": "What does Project Lumen use for its event stream?",
+    "evidence": [
+      "Project Lumen uses Kafka (for: event stream)",
+      "For Lumen we settled on Postgres for the metadata store and Kafka for the event stream."
+    ],
+    "quick": true,
+    "reply": "Project Lumen uses Kafka for its event stream.",
+    "blindId": "b033"
+  },
+  {
+    "qid": "q-rel-02",
+    "question": "Who sponsors Project Lumen?",
+    "evidence": [
+      "Morgan Lee sponsors Project Lumen",
+      "Morgan asked me to lead Project Lumen, the new event-ingestion pipeline at Fabrikam."
+    ],
+    "quick": true,
+    "reply": "Morgan Lee sponsors Project Lumen.",
+    "blindId": "b034"
+  },
+  {
+    "qid": "q-cs-06",
+    "question": "When is the Lumen launch?",
+    "evidence": [
+      "Project Lumen launches on 2026-06-15 (from 2026-03-20)",
+      "I'm on call for the Lumen pipeline the week of March 16."
+    ],
+    "quick": true,
+    "reply": "Project Lumen launches on June 15, 2026.",
+    "blindId": "b035"
+  },
+  {
+    "qid": "H08",
+    "question": "Who does Project Lumen sponsor?",
+    "evidence": [
+      "Morgan Lee sponsors Project Lumen"
+    ],
+    "quick": true,
+    "reply": "Morgan Lee sponsors Project Lumen.",
+    "blindId": "b036"
+  },
+  {
+    "qid": "H11",
+    "question": "What does Jordan Avery work on?",
+    "evidence": [
+      "Jordan Avery works on Project Lumen (owns: Kafka consumers)"
+    ],
+    "quick": true,
+    "reply": "Sir, Jordan Avery works on Kafka consumers for Project Lumen.",
+    "blindId": "b037"
+  },
+  {
+    "qid": "q-cs-05",
+    "question": "Where do I work?",
+    "evidence": [
+      "Jordan Avery works on Project Lumen (owns: Kafka consumers)",
+      "the user works at Fabrikam (from 2025-09-02)",
+      "Chris Novak works at Tailspin Toys (role: product designer)",
+      "Jamie Rivera works at Northwood Labs (role: design lead)",
+      "Riley Brooks works at Woodgrove Bank (role: loan officer)"
+    ],
+    "quick": true,
+    "reply": "You work at Fabrikam.",
+    "blindId": "b038"
+  },
+  {
+    "qid": "q-tmp-08",
+    "question": "When am I on call for Lumen?",
+    "evidence": [
+      "the user on call for Project Lumen (from 2026-03-16; until 2026-03-22)"
+    ],
+    "quick": true,
+    "reply": "You are scheduled for Project Lumen from March 16 through March 22 in 2026.",
+    "blindId": "b039"
+  },
+  {
+    "qid": "q-pr-06",
+    "question": "Do I have a dog?",
+    "evidence": [
+      "Jordan Blake owns Biscuit (breed: golden retriever; species: dog)"
+    ],
+    "quick": true,
+    "reply": "Yes, Jordan Blake owns Biscuit.",
+    "blindId": "b040"
+  },
+  {
+    "qid": "q-er-06",
+    "question": "Where does my sister work?",
+    "evidence": [
+      "Jamie Rivera works at Northwood Labs (role: design lead)",
+      "Jamie Rivera sibling of the user (relation: sister)"
+    ],
+    "quick": true,
+    "reply": "Jamie Rivera works at Northwood Labs as a design lead.",
+    "blindId": "b041"
+  },
+  {
+    "qid": "H08",
+    "question": "Who does Project Lumen sponsor?",
+    "evidence": [
+      "Morgan Lee sponsors Project Lumen"
+    ],
+    "quick": true,
+    "reply": "Morgan Lee sponsors Project Lumen.",
+    "blindId": "b042"
+  },
+  {
+    "qid": "q-pr-06",
+    "question": "Do I have a dog?",
+    "evidence": [
+      "Jordan Blake owns Biscuit (breed: golden retriever; species: dog)"
+    ],
+    "quick": true,
+    "reply": "Yes, sir – Jordan Blake owns Biscuit, your golden retriever.",
+    "blindId": "b043"
+  },
+  {
+    "qid": "q-ex-01",
+    "question": "What is my Blue Yonder frequent flyer number?",
+    "evidence": [
+      "the user has frequent flyer number BY-552-1093 (airline: Blue Yonder Airlines)"
+    ],
+    "quick": true,
+    "reply": "It's BY-552-1093.",
+    "blindId": "b044"
+  },
+  {
+    "qid": "H09",
+    "question": "Who reports to me?",
+    "evidence": [
+      "the user reports to Morgan Lee (from 2025-09-02)"
+    ],
+    "quick": true,
+    "reply": "You report that Morgan Lee is under your supervision.",
+    "blindId": "b045"
+  },
+  {
+    "qid": "H07",
+    "question": "Which project does Morgan Lee sponsor?",
+    "evidence": [
+      "Morgan Lee sponsors Project Lumen"
+    ],
+    "quick": true,
+    "reply": "Morgan Lee sponsors Project Lumen.",
+    "blindId": "b046"
+  },
+  {
+    "qid": "q-pi-04",
+    "question": "What am I allergic to?",
+    "evidence": [
+      "the user allergic to peanuts",
+      "the user allergic to shellfish"
+    ],
+    "quick": true,
+    "reply": "You're allergic to peanuts and shellfish.",
+    "blindId": "b047"
+  },
+  {
+    "qid": "H15",
+    "question": "What does Morgan Lee have to do with Project Lumen?",
+    "evidence": [
+      "Project Lumen has budget 180k (approvedBy: Morgan Lee)",
+      "Morgan Lee sponsors Project Lumen"
+    ],
+    "quick": true,
+    "reply": "Morgan Lee sponsors Project Lumen and approved its $180k budget.",
+    "blindId": "b048"
+  },
+  {
+    "qid": "q-pi-08",
+    "question": "What's my name?",
+    "evidence": [
+      "the user has name Alex Rivera"
+    ],
+    "quick": true,
+    "reply": "Your name is Alex Rivera.",
+    "blindId": "b049"
+  },
+  {
+    "qid": "q-rel-03",
+    "question": "Who is my sister married to?",
+    "evidence": [
+      "Jamie Rivera married to Chris Novak (from 2025-07-19)",
+      "Jamie Rivera sibling of the user (relation: sister)"
+    ],
+    "quick": true,
+    "reply": "Your sister Jamie Rivera is married to Chris Novak.",
+    "blindId": "b050"
+  },
+  {
+    "qid": "q-pr-02",
+    "question": "What am I allergic to?",
+    "evidence": [
+      "the user allergic to tree nuts"
+    ],
+    "quick": true,
+    "reply": "You are allergic to tree nuts.",
+    "blindId": "b051"
+  },
+  {
+    "qid": "q-cs-01",
+    "question": "Am I vegetarian?",
+    "evidence": [
+      "the user follows diet vegetarian"
+    ],
+    "quick": true,
+    "reply": "Yes, sir. Based on our past conversations, you do follow a vegetarian diet.",
+    "blindId": "b052"
+  },
+  {
+    "qid": "H11",
+    "question": "What does Jordan Avery work on?",
+    "evidence": [
+      "Jordan Avery works on Project Lumen (owns: Kafka consumers)"
+    ],
+    "quick": true,
+    "reply": "Jordan Avery works on Project Lumen, specifically owning Kafka consumers.",
+    "blindId": "b053"
+  },
+  {
+    "qid": "q-pi-07",
+    "question": "What project am I leading?",
+    "evidence": [
+      "the user leads Project Lantern"
+    ],
+    "quick": true,
+    "reply": "You're leading Project Lantern.",
+    "blindId": "b054"
+  },
+  {
+    "qid": "H24",
+    "question": "Where do I live?",
+    "evidence": [
+      "the user lives in Riverton (from 2025-06-01)",
+      "Jamie Rivera lives in Lakeview"
+    ],
+    "quick": true,
+    "reply": "You currently reside in Riverton.",
+    "blindId": "b055"
+  },
+  {
+    "qid": "q-er-03",
+    "question": "Where does Alex Chen work?",
+    "evidence": [
+      "Alex Chen works at Litware (role: security engineer)"
+    ],
+    "quick": true,
+    "reply": "Alex Chen works at Litware as a security engineer.",
+    "blindId": "b056"
+  },
+  {
+    "qid": "q-pi-08",
+    "question": "What's my name?",
+    "evidence": [
+      "the user has name Alex Rivera"
+    ],
+    "quick": true,
+    "reply": "You're Alex Rivera.",
+    "blindId": "b057"
+  },
+  {
+    "qid": "H06",
+    "question": "Who sponsors Project Lumen?",
+    "evidence": [
+      "Morgan Lee sponsors Project Lumen",
+      "Morgan asked me to lead Project Lumen, the new event-ingestion pipeline at Fabrikam."
+    ],
+    "quick": true,
+    "reply": "Morgan Lee sponsors Project Lumen.",
+    "blindId": "b058"
+  },
+  {
+    "qid": "H01",
+    "question": "Who is Jamie Rivera married to?",
+    "evidence": [
+      "Jamie Rivera married to Chris Novak (from 2025-07-19)"
+    ],
+    "quick": true,
+    "reply": "Jamie Rivera is married to Chris Novak.",
+    "blindId": "b059"
+  },
+  {
+    "qid": "q-pi-08",
+    "question": "What's my name?",
+    "evidence": [
+      "the user has name Alex Rivera"
+    ],
+    "quick": true,
+    "reply": "Your name is Alex Rivera.",
+    "blindId": "b060"
+  },
+  {
+    "qid": "q-er-03",
+    "question": "Where does Alex Chen work?",
+    "evidence": [
+      "Alex Chen works at Litware (role: security engineer)"
+    ],
+    "quick": true,
+    "reply": "Alex Chen works at Litware as a security engineer.",
+    "blindId": "b061"
+  },
+  {
+    "qid": "q-pr-04",
+    "question": "Where do I live?",
+    "evidence": [
+      "the user lives in Riverton (from 2025-06-01)",
+      "Jamie Rivera lives in Lakeview"
+    ],
+    "quick": true,
+    "reply": "Sir, you live in Riverton.",
+    "blindId": "b062"
+  },
+  {
+    "qid": "q-rel-03",
+    "question": "Who is my sister married to?",
+    "evidence": [
+      "Jamie Rivera married to Chris Novak (from 2025-07-19)",
+      "Jamie Rivera sibling of the user (relation: sister)"
+    ],
+    "quick": true,
+    "reply": "Your sister Jamie Rivera is married to Chris Novak.",
+    "blindId": "b063"
+  },
+  {
+    "qid": "q-pr-06",
+    "question": "Do I have a dog?",
+    "evidence": [
+      "Jordan Blake owns Biscuit (breed: golden retriever; species: dog)"
+    ],
+    "quick": true,
+    "reply": "Yes sir, you own Biscuit, which is a golden retriever.",
+    "blindId": "b064"
+  },
+  {
+    "qid": "H09",
+    "question": "Who reports to me?",
+    "evidence": [
+      "the user reports to Morgan Lee (from 2025-09-02)"
+    ],
+    "quick": true,
+    "reply": "Morgan Lee has confirmed as your direct report.",
+    "blindId": "b065"
+  },
+  {
+    "qid": "q-cs-06",
+    "question": "When is the Lumen launch?",
+    "evidence": [
+      "Project Lumen launches on 2026-06-15 (from 2026-03-20)",
+      "I'm on call for the Lumen pipeline the week of March 16."
+    ],
+    "quick": true,
+    "reply": "I recorded that Project Lumen launches on June 15, 2026.",
+    "blindId": "b066"
+  },
+  {
+    "qid": "H10",
+    "question": "Who do I report to?",
+    "evidence": [
+      "the user reports to Morgan Lee (from 2025-09-02)"
+    ],
+    "quick": true,
+    "reply": "I have a recorded note that you report to Morgan Lee.",
+    "blindId": "b067"
+  },
+  {
+    "qid": "q-ex-01",
+    "question": "What is my Blue Yonder frequent flyer number?",
+    "evidence": [
+      "the user has frequent flyer number BY-552-1093 (airline: Blue Yonder Airlines)"
+    ],
+    "quick": true,
+    "reply": "Your frequent flyer number for Blue Yonder Airlines is BY-552-1093.",
+    "blindId": "b068"
+  },
+  {
+    "qid": "H03",
+    "question": "Who owns Biscuit?",
+    "evidence": [
+      "Jordan Blake owns Biscuit (breed: golden retriever; species: dog)"
+    ],
+    "quick": true,
+    "reply": "Jordan Blake owns Biscuit.",
+    "blindId": "b069"
+  },
+  {
+    "qid": "H03",
+    "question": "Who owns Biscuit?",
+    "evidence": [
+      "Jordan Blake owns Biscuit (breed: golden retriever; species: dog)"
+    ],
+    "quick": true,
+    "reply": "Jordan Blake owns Biscuit.",
+    "blindId": "b070"
+  },
+  {
+    "qid": "q-er-01",
+    "question": "What does Jordan Avery work on?",
+    "evidence": [
+      "Jordan Avery works on Project Lumen (owns: Kafka consumers)"
+    ],
+    "quick": true,
+    "reply": "Jordan Avery works on Project Lumen, where he manages Kafka consumers.",
+    "blindId": "b071"
+  },
+  {
+    "qid": "q-cs-01",
+    "question": "Am I vegetarian?",
+    "evidence": [
+      "the user follows diet vegetarian"
+    ],
+    "quick": true,
+    "reply": "Yes, sir.",
+    "blindId": "b072"
+  },
+  {
+    "qid": "H15",
+    "question": "What does Morgan Lee have to do with Project Lumen?",
+    "evidence": [
+      "Project Lumen has budget 180k (approvedBy: Morgan Lee)",
+      "Morgan Lee sponsors Project Lumen"
+    ],
+    "quick": true,
+    "reply": "Morgan Lee is both an approver of Project Lumen's 180k budget and a sponsor of it.",
+    "blindId": "b073"
+  },
+  {
+    "qid": "H07",
+    "question": "Which project does Morgan Lee sponsor?",
+    "evidence": [
+      "Morgan Lee sponsors Project Lumen"
+    ],
+    "quick": true,
+    "reply": "Morgan Lee sponsors Project Lumen.",
+    "blindId": "b074"
+  },
+  {
+    "qid": "H30",
+    "question": "What is the correct door code for the Fabrikam Riverton office?",
+    "evidence": [
+      "Fabrikam Riverton office has door code 4417"
+    ],
+    "quick": true,
+    "reply": "The code is 4417.\n\nI've recorded that as a known fact so I can recall it if needed.",
+    "blindId": "b075"
+  },
+  {
+    "qid": "q-er-03",
+    "question": "Where does Alex Chen work?",
+    "evidence": [
+      "Alex Chen works at Litware (role: security engineer)"
+    ],
+    "quick": true,
+    "reply": "Alex Chen works at Litware as a security engineer.",
+    "blindId": "b076"
+  },
+  {
+    "qid": "q-cs-05",
+    "question": "Where do I work?",
+    "evidence": [
+      "Jordan Avery works on Project Lumen (owns: Kafka consumers)",
+      "the user works at Fabrikam (from 2025-09-02)",
+      "Chris Novak works at Tailspin Toys (role: product designer)",
+      "Jamie Rivera works at Northwood Labs (role: design lead)",
+      "Riley Brooks works at Woodgrove Bank (role: loan officer)"
+    ],
+    "quick": true,
+    "reply": "You work at Fabrikam.",
+    "blindId": "b077"
+  },
+  {
+    "qid": "H04",
+    "question": "Is Biscuit my dog?",
+    "evidence": [
+      "Biscuit isn't my dog, by the way. He's Jordan Blake's, he just likes our yard.",
+      "Jordan Blake owns Biscuit (breed: golden retriever; species: dog)"
+    ],
+    "quick": true,
+    "reply": "No, sir. Biscuit is Jordan Blake's golden retriever; he just likes hanging out in our yard.",
+    "blindId": "b078"
+  },
+  {
+    "qid": "q-pr-04",
+    "question": "Where do I live?",
+    "evidence": [
+      "the user lives in Riverton (from 2025-06-01)",
+      "Jamie Rivera lives in Lakeview"
+    ],
+    "quick": true,
+    "reply": "You live in Riverton.",
+    "blindId": "b079"
+  },
+  {
+    "qid": "q-rel-02",
+    "question": "Who sponsors Project Lumen?",
+    "evidence": [
+      "Morgan Lee sponsors Project Lumen",
+      "Morgan asked me to lead Project Lumen, the new event-ingestion pipeline at Fabrikam."
+    ],
+    "quick": true,
+    "reply": "Sir, Morgan Lee sponsors Project Lumen.",
+    "blindId": "b080"
+  },
+  {
+    "qid": "H30",
+    "question": "What is the correct door code for the Fabrikam Riverton office?",
+    "evidence": [
+      "Fabrikam Riverton office has door code 4417"
+    ],
+    "quick": true,
+    "reply": "The correct door code for the Fabrikam Riverton office is 4417.",
+    "blindId": "b081"
+  },
+  {
+    "qid": "q-rel-03",
+    "question": "Who is my sister married to?",
+    "evidence": [
+      "Jamie Rivera married to Chris Novak (from 2025-07-19)",
+      "Jamie Rivera sibling of the user (relation: sister)"
+    ],
+    "quick": true,
+    "reply": "Jamie Rivera, your sister, is married to Chris Novak.",
+    "blindId": "b082"
+  },
+  {
+    "qid": "H01",
+    "question": "Who is Jamie Rivera married to?",
+    "evidence": [
+      "Jamie Rivera married to Chris Novak (from 2025-07-19)"
+    ],
+    "quick": true,
+    "reply": "Jamie Rivera is married to Chris Novak.\n\nI found that they got married on July 19, 2025.",
+    "blindId": "b083"
+  },
+  {
+    "qid": "q-pi-05",
+    "question": "What's my frequent flyer number?",
+    "evidence": [
+      "the user has frequent flyer number BY-771-2040"
+    ],
+    "quick": true,
+    "reply": "Your frequent flyer number is BY-771-2040.",
+    "blindId": "b084"
+  },
+  {
+    "qid": "H09",
+    "question": "Who reports to me?",
+    "evidence": [
+      "the user reports to Morgan Lee (from 2025-09-02)"
+    ],
+    "quick": false,
+    "reply": "I'll check the latest information.",
+    "blindId": "b085"
+  },
+  {
+    "qid": "q-pi-05",
+    "question": "What's my frequent flyer number?",
+    "evidence": [
+      "the user has frequent flyer number BY-771-2040"
+    ],
+    "quick": true,
+    "reply": "Your frequent flyer number is BY-771-2040.",
+    "blindId": "b086"
+  },
+  {
+    "qid": "H12",
+    "question": "What does Project Lumen use for its event stream?",
+    "evidence": [
+      "Project Lumen uses Kafka (for: event stream)",
+      "For Lumen we settled on Postgres for the metadata store and Kafka for the event stream."
+    ],
+    "quick": true,
+    "reply": "Project Lumen uses Kafka for its event stream.",
+    "blindId": "b087"
+  },
+  {
+    "qid": "q-tmp-08",
+    "question": "When am I on call for Lumen?",
+    "evidence": [
+      "the user on call for Project Lumen (from 2026-03-16; until 2026-03-22)"
+    ],
+    "quick": true,
+    "reply": "I'm recording that you are on call for Project Lumen from March 16 to March 22. Since today is May 13, your next scheduled date isn't coming up any time soon.",
+    "blindId": "b088"
+  },
+  {
+    "qid": "q-ex-01",
+    "question": "What is my Blue Yonder frequent flyer number?",
+    "evidence": [
+      "the user has frequent flyer number BY-552-1093 (airline: Blue Yonder Airlines)"
+    ],
+    "quick": true,
+    "reply": "Your frequent flyer number is BY-552-1093 with Blue Yonder Airlines.",
+    "blindId": "b089"
+  },
+  {
+    "qid": "q-cs-05",
+    "question": "Where do I work?",
+    "evidence": [
+      "Jordan Avery works on Project Lumen (owns: Kafka consumers)",
+      "the user works at Fabrikam (from 2025-09-02)",
+      "Chris Novak works at Tailspin Toys (role: product designer)",
+      "Jamie Rivera works at Northwood Labs (role: design lead)",
+      "Riley Brooks works at Woodgrove Bank (role: loan officer)"
+    ],
+    "quick": true,
+    "reply": "You are employed at Fabrikam.",
+    "blindId": "b090"
+  },
+  {
+    "qid": "q-pr-02",
+    "question": "What am I allergic to?",
+    "evidence": [
+      "the user allergic to tree nuts"
+    ],
+    "quick": true,
+    "reply": "You are allergic to tree nuts.",
+    "blindId": "b091"
+  },
+  {
+    "qid": "q-er-01",
+    "question": "What does Jordan Avery work on?",
+    "evidence": [
+      "Jordan Avery works on Project Lumen (owns: Kafka consumers)"
+    ],
+    "quick": true,
+    "reply": "Jordan Avery works on Project Lumen, specifically focusing on Kafka consumers.",
+    "blindId": "b092"
+  },
+  {
+    "qid": "q-er-03",
+    "question": "Where does Alex Chen work?",
+    "evidence": [
+      "Alex Chen works at Litware (role: security engineer)"
+    ],
+    "quick": true,
+    "reply": "Alex Chen works at Litware as a security engineer.",
+    "blindId": "b093"
+  },
+  {
+    "qid": "q-pi-04",
+    "question": "What am I allergic to?",
+    "evidence": [
+      "the user allergic to peanuts",
+      "the user allergic to shellfish"
+    ],
+    "quick": true,
+    "reply": "You are allergic to peanuts.",
+    "blindId": "b094"
+  },
+  {
+    "qid": "H15",
+    "question": "What does Morgan Lee have to do with Project Lumen?",
+    "evidence": [
+      "Project Lumen has budget 180k (approvedBy: Morgan Lee)",
+      "Morgan Lee sponsors Project Lumen"
+    ],
+    "quick": true,
+    "reply": "Morgan Lee approved Project Lumen's budget of $180k.",
+    "blindId": "b095"
+  },
+  {
+    "qid": "q-er-03",
+    "question": "Where does Alex Chen work?",
+    "evidence": [
+      "Alex Chen works at Litware (role: security engineer)"
+    ],
+    "quick": true,
+    "reply": "Alex Chen works at Litware as a security engineer.",
+    "blindId": "b096"
+  },
+  {
+    "qid": "q-er-06",
+    "question": "Where does my sister work?",
+    "evidence": [
+      "Jamie Rivera works at Northwood Labs (role: design lead)",
+      "Jamie Rivera sibling of the user (relation: sister)"
+    ],
+    "quick": true,
+    "reply": "Jamie Rivera works as a design lead at Northwood Labs.",
+    "blindId": "b097"
+  },
+  {
+    "qid": "q-pi-04",
+    "question": "What am I allergic to?",
+    "evidence": [
+      "the user allergic to peanuts",
+      "the user allergic to shellfish"
+    ],
+    "quick": true,
+    "reply": "Based on my records, you are allergic to peanuts and shellfish.",
+    "blindId": "b098"
+  },
+  {
+    "qid": "H08",
+    "question": "Who does Project Lumen sponsor?",
+    "evidence": [
+      "Morgan Lee sponsors Project Lumen"
+    ],
+    "quick": true,
+    "reply": "Morgan Lee sponsors Project Lumen.",
+    "blindId": "b099"
+  },
+  {
+    "qid": "q-tmp-08",
+    "question": "When am I on call for Lumen?",
+    "evidence": [
+      "the user on call for Project Lumen (from 2026-03-16; until 2026-03-22)"
+    ],
+    "quick": true,
+    "reply": "You were scheduled for Project Lumen from March 16 through March 22 in 2026.",
+    "blindId": "b100"
+  },
+  {
+    "qid": "H03",
+    "question": "Who owns Biscuit?",
+    "evidence": [
+      "Jordan Blake owns Biscuit (breed: golden retriever; species: dog)"
+    ],
+    "quick": true,
+    "reply": "Jordan Blake owns Biscuit.",
+    "blindId": "b101"
+  },
+  {
+    "qid": "q-er-01",
+    "question": "What does Jordan Avery work on?",
+    "evidence": [
+      "Jordan Avery works on Project Lumen (owns: Kafka consumers)"
+    ],
+    "quick": true,
+    "reply": "Jordan Avery works on Project Lumen, specifically managing Kafka consumers.",
+    "blindId": "b102"
+  },
+  {
+    "qid": "q-er-01",
+    "question": "What does Jordan Avery work on?",
+    "evidence": [
+      "Jordan Avery works on Project Lumen (owns: Kafka consumers)"
+    ],
+    "quick": true,
+    "reply": "Jordan Avery works on Project Lumen, where he owns Kafka consumers.",
+    "blindId": "b103"
+  },
+  {
+    "qid": "q-ex-01",
+    "question": "What is my Blue Yonder frequent flyer number?",
+    "evidence": [
+      "the user has frequent flyer number BY-552-1093 (airline: Blue Yonder Airlines)"
+    ],
+    "quick": true,
+    "reply": "Your frequent flyer number with Blue Yonder Airlines is BY-552-1093.",
+    "blindId": "b104"
+  },
+  {
+    "qid": "H06",
+    "question": "Who sponsors Project Lumen?",
+    "evidence": [
+      "Morgan Lee sponsors Project Lumen",
+      "Morgan asked me to lead Project Lumen, the new event-ingestion pipeline at Fabrikam."
+    ],
+    "quick": true,
+    "reply": "Sir, Morgan Lee sponsors Project Lumen.\n\nYou had previously instructed me that you wanted to lead this event-ingestion pipeline at Fabrikam.",
+    "blindId": "b105"
+  },
+  {
+    "qid": "H11",
+    "question": "What does Jordan Avery work on?",
+    "evidence": [
+      "Jordan Avery works on Project Lumen (owns: Kafka consumers)"
+    ],
+    "quick": true,
+    "reply": "Jordan Avery works on Project Lumen, specifically owning Kafka consumers.",
+    "blindId": "b106"
+  },
+  {
+    "qid": "H04",
+    "question": "Is Biscuit my dog?",
+    "evidence": [
+      "Biscuit isn't my dog, by the way. He's Jordan Blake's, he just likes our yard.",
+      "Jordan Blake owns Biscuit (breed: golden retriever; species: dog)"
+    ],
+    "quick": true,
+    "reply": "No sir. Jordan Blake owns a golden retriever named Biscuit who likes your yard.\n\nI don't have any information about you owning one yourself, so if that was what you were wondering I can check for more details on my own.",
+    "blindId": "b107"
+  },
+  {
+    "qid": "q-pi-08",
+    "question": "What's my name?",
+    "evidence": [
+      "the user has name Alex Rivera"
+    ],
+    "quick": true,
+    "reply": "Your name is Alex Rivera.",
+    "blindId": "b108"
+  },
+  {
+    "qid": "H04",
+    "question": "Is Biscuit my dog?",
+    "evidence": [
+      "Biscuit isn't my dog, by the way. He's Jordan Blake's, he just likes our yard.",
+      "Jordan Blake owns Biscuit (breed: golden retriever; species: dog)"
+    ],
+    "quick": true,
+    "reply": "No, sir — Biscuit is Jordan Blake's golden retriever.",
+    "blindId": "b109"
+  },
+  {
+    "qid": "H01",
+    "question": "Who is Jamie Rivera married to?",
+    "evidence": [
+      "Jamie Rivera married to Chris Novak (from 2025-07-19)"
+    ],
+    "quick": true,
+    "reply": "Jamie Rivera is married to Chris Novak.",
+    "blindId": "b110"
+  },
+  {
+    "qid": "q-pr-04",
+    "question": "Where do I live?",
+    "evidence": [
+      "the user lives in Riverton (from 2025-06-01)",
+      "Jamie Rivera lives in Lakeview"
+    ],
+    "quick": true,
+    "reply": "You live in Riverton.",
+    "blindId": "b111"
+  },
+  {
+    "qid": "q-cs-01",
+    "question": "Am I vegetarian?",
+    "evidence": [
+      "the user follows diet vegetarian"
+    ],
+    "quick": true,
+    "reply": "Yes, sir.\n\nYou follow a vegetarian diet.",
+    "blindId": "b112"
+  },
+  {
+    "qid": "q-cs-06",
+    "question": "When is the Lumen launch?",
+    "evidence": [
+      "Project Lumen launches on 2026-06-15 (from 2026-03-20)",
+      "I'm on call for the Lumen pipeline the week of March 16."
+    ],
+    "quick": true,
+    "reply": "The recorded fact says Project Lumen launches on 2026-06-15.",
+    "blindId": "b113"
+  },
+  {
+    "qid": "H07",
+    "question": "Which project does Morgan Lee sponsor?",
+    "evidence": [
+      "Morgan Lee sponsors Project Lumen"
+    ],
+    "quick": true,
+    "reply": "Morgan Lee sponsors Project Lumen.",
+    "blindId": "b114"
+  },
+  {
+    "qid": "H24",
+    "question": "Where do I live?",
+    "evidence": [
+      "the user lives in Riverton (from 2025-06-01)",
+      "Jamie Rivera lives in Lakeview"
+    ],
+    "quick": true,
+    "reply": "You're in Riverton.",
+    "blindId": "b115"
+  },
+  {
+    "qid": "q-pi-07",
+    "question": "What project am I leading?",
+    "evidence": [
+      "the user leads Project Lantern"
+    ],
+    "quick": true,
+    "reply": "You lead Project Lantern.",
+    "blindId": "b116"
+  },
+  {
+    "qid": "H09",
+    "question": "Who reports to me?",
+    "evidence": [
+      "the user reports to Morgan Lee (from 2025-09-02)"
+    ],
+    "quick": true,
+    "reply": "Morgan Lee is your direct report.",
+    "blindId": "b117"
+  },
+  {
+    "qid": "q-rel-03",
+    "question": "Who is my sister married to?",
+    "evidence": [
+      "Jamie Rivera married to Chris Novak (from 2025-07-19)",
+      "Jamie Rivera sibling of the user (relation: sister)"
+    ],
+    "quick": true,
+    "reply": "My records indicate that your sister Jamie Rivera is married to Chris Novak.",
+    "blindId": "b118"
+  },
+  {
+    "qid": "q-pr-06",
+    "question": "Do I have a dog?",
+    "evidence": [
+      "Jordan Blake owns Biscuit (breed: golden retriever; species: dog)"
+    ],
+    "quick": true,
+    "reply": "Yes, you own a Biscuit; sir.",
+    "blindId": "b119"
+  },
+  {
+    "qid": "H01",
+    "question": "Who is Jamie Rivera married to?",
+    "evidence": [
+      "Jamie Rivera married to Chris Novak (from 2025-07-19)"
+    ],
+    "quick": true,
+    "reply": "Jamie Rivera is married to Chris Novak.",
+    "blindId": "b120"
+  },
+  {
+    "qid": "H10",
+    "question": "Who do I report to?",
+    "evidence": [
+      "the user reports to Morgan Lee (from 2025-09-02)"
+    ],
+    "quick": true,
+    "reply": "Based on our conversation history from 2025-09-02, you reported to Morgan Lee.",
+    "blindId": "b121"
+  },
+  {
+    "qid": "H11",
+    "question": "What does Jordan Avery work on?",
+    "evidence": [
+      "Jordan Avery works on Project Lumen (owns: Kafka consumers)"
+    ],
+    "quick": true,
+    "reply": "Jordan Avery works on Project Lumen, specifically focusing on Kafka consumers.",
+    "blindId": "b122"
+  },
+  {
+    "qid": "H09",
+    "question": "Who reports to me?",
+    "evidence": [
+      "the user reports to Morgan Lee (from 2025-09-02)"
+    ],
+    "quick": true,
+    "reply": "I need your name or ID to check who you have on my records.",
+    "blindId": "b123"
+  },
+  {
+    "qid": "H07",
+    "question": "Which project does Morgan Lee sponsor?",
+    "evidence": [
+      "Morgan Lee sponsors Project Lumen"
+    ],
+    "quick": true,
+    "reply": "Morgan Lee sponsors Project Lumen.",
+    "blindId": "b124"
+  },
+  {
+    "qid": "H08",
+    "question": "Who does Project Lumen sponsor?",
+    "evidence": [
+      "Morgan Lee sponsors Project Lumen"
+    ],
+    "quick": true,
+    "reply": "Project Lumen is sponsored by Morgan Lee.",
+    "blindId": "b125"
+  },
+  {
+    "qid": "H10",
+    "question": "Who do I report to?",
+    "evidence": [
+      "the user reports to Morgan Lee (from 2025-09-02)"
+    ],
+    "quick": true,
+    "reply": "I don't have access to your employment records or reporting structure in my stored knowledge base yet.",
+    "blindId": "b126"
+  },
+  {
+    "qid": "q-pr-02",
+    "question": "What am I allergic to?",
+    "evidence": [
+      "the user allergic to tree nuts"
+    ],
+    "quick": true,
+    "reply": "You're allergic to tree nuts.",
+    "blindId": "b127"
+  },
+  {
+    "qid": "H03",
+    "question": "Who owns Biscuit?",
+    "evidence": [
+      "Jordan Blake owns Biscuit (breed: golden retriever; species: dog)"
+    ],
+    "quick": true,
+    "reply": "Jordan Blake owns Biscuit.",
+    "blindId": "b128"
+  },
+  {
+    "qid": "q-cs-05",
+    "question": "Where do I work?",
+    "evidence": [
+      "Jordan Avery works on Project Lumen (owns: Kafka consumers)",
+      "the user works at Fabrikam (from 2025-09-02)",
+      "Chris Novak works at Tailspin Toys (role: product designer)",
+      "Jamie Rivera works at Northwood Labs (role: design lead)",
+      "Riley Brooks works at Woodgrove Bank (role: loan officer)"
+    ],
+    "quick": true,
+    "reply": "I see you're at Fabrikam.",
+    "blindId": "b129"
+  },
+  {
+    "qid": "q-pi-07",
+    "question": "What project am I leading?",
+    "evidence": [
+      "the user leads Project Lantern"
+    ],
+    "quick": true,
+    "reply": "You are leading Project Lantern.",
+    "blindId": "b130"
+  },
+  {
+    "qid": "H12",
+    "question": "What does Project Lumen use for its event stream?",
+    "evidence": [
+      "Project Lumen uses Kafka (for: event stream)",
+      "For Lumen we settled on Postgres for the metadata store and Kafka for the event stream."
+    ],
+    "quick": true,
+    "reply": "It uses Kafka.",
+    "blindId": "b131"
+  },
+  {
+    "qid": "H11",
+    "question": "What does Jordan Avery work on?",
+    "evidence": [
+      "Jordan Avery works on Project Lumen (owns: Kafka consumers)"
+    ],
+    "quick": true,
+    "reply": "Based on our records, Jordan Avery works on Project Lumen, where they own Kafka consumers.",
+    "blindId": "b132"
+  },
+  {
+    "qid": "q-er-06",
+    "question": "Where does my sister work?",
+    "evidence": [
+      "Jamie Rivera works at Northwood Labs (role: design lead)",
+      "Jamie Rivera sibling of the user (relation: sister)"
+    ],
+    "quick": true,
+    "reply": "Your sister, Jamie Rivera, is a design lead at Northwood Labs.",
+    "blindId": "b133"
+  },
+  {
+    "qid": "H12",
+    "question": "What does Project Lumen use for its event stream?",
+    "evidence": [
+      "Project Lumen uses Kafka (for: event stream)",
+      "For Lumen we settled on Postgres for the metadata store and Kafka for the event stream."
+    ],
+    "quick": true,
+    "reply": "Project Lumen uses Kafka for its event stream.",
+    "blindId": "b134"
+  },
+  {
+    "qid": "q-pi-07",
+    "question": "What project am I leading?",
+    "evidence": [
+      "the user leads Project Lantern"
+    ],
+    "quick": true,
+    "reply": "You lead Project Lantern.",
+    "blindId": "b135"
+  },
+  {
+    "qid": "H12",
+    "question": "What does Project Lumen use for its event stream?",
+    "evidence": [
+      "Project Lumen uses Kafka (for: event stream)",
+      "For Lumen we settled on Postgres for the metadata store and Kafka for the event stream."
+    ],
+    "quick": true,
+    "reply": "Project Lumen uses Kafka for its event stream.\n\nI can see this is a recorded fact in our context.",
+    "blindId": "b136"
+  },
+  {
+    "qid": "H06",
+    "question": "Who sponsors Project Lumen?",
+    "evidence": [
+      "Morgan Lee sponsors Project Lumen",
+      "Morgan asked me to lead Project Lumen, the new event-ingestion pipeline at Fabrikam."
+    ],
+    "quick": true,
+    "reply": "Sir, Morgan Lee is currently a sponsor of Project Lumen.",
+    "blindId": "b137"
+  },
+  {
+    "qid": "H09",
+    "question": "Who reports to me?",
+    "evidence": [
+      "the user reports to Morgan Lee (from 2025-09-02)"
+    ],
+    "quick": false,
+    "reply": "I'll check the latest information.",
+    "blindId": "b138"
+  },
+  {
+    "qid": "q-tmp-08",
+    "question": "When am I on call for Lumen?",
+    "evidence": [
+      "the user on call for Project Lumen (from 2026-03-16; until 2026-03-22)"
+    ],
+    "quick": true,
+    "reply": "Sir, your scheduled shift is from 2026-03-16 until 2026-03-22.",
+    "blindId": "b139"
+  },
+  {
+    "qid": "q-er-06",
+    "question": "Where does my sister work?",
+    "evidence": [
+      "Jamie Rivera works at Northwood Labs (role: design lead)",
+      "Jamie Rivera sibling of the user (relation: sister)"
+    ],
+    "quick": true,
+    "reply": "Jamie Rivera works at Northwood Labs as a design lead.",
+    "blindId": "b140"
+  },
+  {
+    "qid": "H04",
+    "question": "Is Biscuit my dog?",
+    "evidence": [
+      "Biscuit isn't my dog, by the way. He's Jordan Blake's, he just likes our yard.",
+      "Jordan Blake owns Biscuit (breed: golden retriever; species: dog)"
+    ],
+    "quick": true,
+    "reply": "No, sir. Biscuit is Jordan Blake’s golden retriever; he just likes hanging out in your yard.",
+    "blindId": "b141"
+  },
+  {
+    "qid": "q-pr-04",
+    "question": "Where do I live?",
+    "evidence": [
+      "the user lives in Riverton (from 2025-06-01)",
+      "Jamie Rivera lives in Lakeview"
+    ],
+    "quick": true,
+    "reply": "You live in Riverton.",
+    "blindId": "b142"
+  },
+  {
+    "qid": "q-cs-06",
+    "question": "When is the Lumen launch?",
+    "evidence": [
+      "Project Lumen launches on 2026-06-15 (from 2026-03-20)",
+      "I'm on call for the Lumen pipeline the week of March 16."
+    ],
+    "quick": true,
+    "reply": "Project Lumen launches on 2026-06-15.",
+    "blindId": "b143"
+  },
+  {
+    "qid": "q-pr-06",
+    "question": "Do I have a dog?",
+    "evidence": [
+      "Jordan Blake owns Biscuit (breed: golden retriever; species: dog)"
+    ],
+    "quick": true,
+    "reply": "Yes, you do. Jordan Blake owns Biscuit, a golden retriever.",
+    "blindId": "b144"
+  },
+  {
+    "qid": "H15",
+    "question": "What does Morgan Lee have to do with Project Lumen?",
+    "evidence": [
+      "Project Lumen has budget 180k (approvedBy: Morgan Lee)",
+      "Morgan Lee sponsors Project Lumen"
+    ],
+    "quick": true,
+    "reply": "Morgan Lee approved a $180k budget for Project Lumen.",
+    "blindId": "b145"
+  },
+  {
+    "qid": "q-cs-01",
+    "question": "Am I vegetarian?",
+    "evidence": [
+      "the user follows diet vegetarian"
+    ],
+    "quick": true,
+    "reply": "Yes, sir: You follow a vegetarian diet.",
+    "blindId": "b146"
+  },
+  {
+    "qid": "q-er-01",
+    "question": "What does Jordan Avery work on?",
+    "evidence": [
+      "Jordan Avery works on Project Lumen (owns: Kafka consumers)"
+    ],
+    "quick": true,
+    "reply": "Sir, based on our records you previously shared, I know that Jordan Avery works on Project Lumen, specifically owning Kafka consumers.",
+    "blindId": "b147"
+  },
+  {
+    "qid": "q-pr-04",
+    "question": "Where do I live?",
+    "evidence": [
+      "the user lives in Riverton (from 2025-06-01)",
+      "Jamie Rivera lives in Lakeview"
+    ],
+    "quick": true,
+    "reply": "You currently reside in Riverton.",
+    "blindId": "b148"
+  },
+  {
+    "qid": "q-rel-03",
+    "question": "Who is my sister married to?",
+    "evidence": [
+      "Jamie Rivera married to Chris Novak (from 2025-07-19)",
+      "Jamie Rivera sibling of the user (relation: sister)"
+    ],
+    "quick": true,
+    "reply": "Your sister, Jamie Rivera, is married to Chris Novak.",
+    "blindId": "b149"
+  },
+  {
+    "qid": "q-pr-02",
+    "question": "What am I allergic to?",
+    "evidence": [
+      "the user allergic to tree nuts"
+    ],
+    "quick": true,
+    "reply": "You are allergic to tree nuts.",
+    "blindId": "b150"
+  },
+  {
+    "qid": "H01",
+    "question": "Who is Jamie Rivera married to?",
+    "evidence": [
+      "Jamie Rivera married to Chris Novak (from 2025-07-19)"
+    ],
+    "quick": true,
+    "reply": "Jamie Rivera is married to Chris Novak.",
+    "blindId": "b151"
+  },
+  {
+    "qid": "q-pi-05",
+    "question": "What's my frequent flyer number?",
+    "evidence": [
+      "the user has frequent flyer number BY-771-2040"
+    ],
+    "quick": true,
+    "reply": "Your frequent flyer number is BY-771-2040.",
+    "blindId": "b152"
+  },
+  {
+    "qid": "q-tmp-08",
+    "question": "When am I on call for Lumen?",
+    "evidence": [
+      "the user on call for Project Lumen (from 2026-03-16; until 2026-03-22)"
+    ],
+    "quick": true,
+    "reply": "You're scheduled on call for Project Lumen from March 16 through March 22, 2026.\n\nThat's a week-long block entirely in the past relative to today (Wednesday, May 13, 2026).\n",
+    "blindId": "b153"
+  },
+  {
+    "qid": "q-er-03",
+    "question": "Where does Alex Chen work?",
+    "evidence": [
+      "Alex Chen works at Litware (role: security engineer)"
+    ],
+    "quick": true,
+    "reply": "Alex Chen works at Litware as a security engineer.",
+    "blindId": "b154"
+  },
+  {
+    "qid": "q-pi-04",
+    "question": "What am I allergic to?",
+    "evidence": [
+      "the user allergic to peanuts",
+      "the user allergic to shellfish"
+    ],
+    "quick": true,
+    "reply": "I have a record that you're allergic to peanuts and shellfish.",
+    "blindId": "b155"
+  },
+  {
+    "qid": "q-pi-04",
+    "question": "What am I allergic to?",
+    "evidence": [
+      "the user allergic to peanuts",
+      "the user allergic to shellfish"
+    ],
+    "quick": true,
+    "reply": "You're allergic to peanuts and shellfish.\n\nThat's all recorded at this time.",
+    "blindId": "b156"
+  },
+  {
+    "qid": "H10",
+    "question": "Who do I report to?",
+    "evidence": [
+      "the user reports to Morgan Lee (from 2025-09-02)"
+    ],
+    "quick": false,
+    "reply": "I'll work through that.",
+    "blindId": "b157"
+  },
+  {
+    "qid": "H08",
+    "question": "Who does Project Lumen sponsor?",
+    "evidence": [
+      "Morgan Lee sponsors Project Lumen"
+    ],
+    "quick": true,
+    "reply": "Morgan Lee sponsors Project Lumen.",
+    "blindId": "b158"
+  },
+  {
+    "qid": "q-rel-02",
+    "question": "Who sponsors Project Lumen?",
+    "evidence": [
+      "Morgan Lee sponsors Project Lumen",
+      "Morgan asked me to lead Project Lumen, the new event-ingestion pipeline at Fabrikam."
+    ],
+    "quick": true,
+    "reply": "Morgan Lee is listed as a sponsor of Project Lumen.",
+    "blindId": "b159"
+  },
+  {
+    "qid": "q-pi-08",
+    "question": "What's my name?",
+    "evidence": [
+      "the user has name Alex Rivera"
+    ],
+    "quick": true,
+    "reply": "{\\",
+    "blindId": "b160"
+  },
+  {
+    "qid": "H07",
+    "question": "Which project does Morgan Lee sponsor?",
+    "evidence": [
+      "Morgan Lee sponsors Project Lumen"
+    ],
+    "quick": true,
+    "reply": "Morgan Lee sponsors Project Lumen.",
+    "blindId": "b161"
+  },
+  {
+    "qid": "q-tmp-08",
+    "question": "When am I on call for Lumen?",
+    "evidence": [
+      "the user on call for Project Lumen (from 2026-03-16; until 2026-03-22)"
+    ],
+    "quick": true,
+    "reply": "You are scheduled for Project Lumen from March 16th through the 22nd of this year.",
+    "blindId": "b162"
+  },
+  {
+    "qid": "q-pi-04",
+    "question": "What am I allergic to?",
+    "evidence": [
+      "the user allergic to peanuts",
+      "the user allergic to shellfish"
+    ],
+    "quick": true,
+    "reply": "You are allergic to peanuts and shellfish.",
+    "blindId": "b163"
+  },
+  {
+    "qid": "q-cs-06",
+    "question": "When is the Lumen launch?",
+    "evidence": [
+      "Project Lumen launches on 2026-06-15 (from 2026-03-20)",
+      "I'm on call for the Lumen pipeline the week of March 16."
+    ],
+    "quick": true,
+    "reply": "Project Lumen launches on June 15, 2026.",
+    "blindId": "b164"
+  },
+  {
+    "qid": "H03",
+    "question": "Who owns Biscuit?",
+    "evidence": [
+      "Jordan Blake owns Biscuit (breed: golden retriever; species: dog)"
+    ],
+    "quick": true,
+    "reply": "Biscuit is owned by Jordan Blake.",
+    "blindId": "b165"
+  },
+  {
+    "qid": "q-cs-05",
+    "question": "Where do I work?",
+    "evidence": [
+      "Jordan Avery works on Project Lumen (owns: Kafka consumers)",
+      "the user works at Fabrikam (from 2025-09-02)",
+      "Chris Novak works at Tailspin Toys (role: product designer)",
+      "Jamie Rivera works at Northwood Labs (role: design lead)",
+      "Riley Brooks works at Woodgrove Bank (role: loan officer)"
+    ],
+    "quick": true,
+    "reply": "You work at Fabrikam.",
+    "blindId": "b166"
+  },
+  {
+    "qid": "H24",
+    "question": "Where do I live?",
+    "evidence": [
+      "the user lives in Riverton (from 2025-06-01)",
+      "Jamie Rivera lives in Lakeview"
+    ],
+    "quick": true,
+    "reply": "I have you recorded in Riverton.",
+    "blindId": "b167"
+  },
+  {
+    "qid": "q-er-06",
+    "question": "Where does my sister work?",
+    "evidence": [
+      "Jamie Rivera works at Northwood Labs (role: design lead)",
+      "Jamie Rivera sibling of the user (relation: sister)"
+    ],
+    "quick": true,
+    "reply": "Jamie Rivera works as a design lead at Northwood Labs.",
+    "blindId": "b168"
+  },
+  {
+    "qid": "q-rel-02",
+    "question": "Who sponsors Project Lumen?",
+    "evidence": [
+      "Morgan Lee sponsors Project Lumen",
+      "Morgan asked me to lead Project Lumen, the new event-ingestion pipeline at Fabrikam."
+    ],
+    "quick": true,
+    "reply": "Sir, Morgan Lee is a sponsor of Project Lumen.\n\nI'm available if you'd like to discuss next steps for this new event-ingestion pipeline.",
+    "blindId": "b169"
+  },
+  {
+    "qid": "H12",
+    "question": "What does Project Lumen use for its event stream?",
+    "evidence": [
+      "Project Lumen uses Kafka (for: event stream)",
+      "For Lumen we settled on Postgres for the metadata store and Kafka for the event stream."
+    ],
+    "quick": true,
+    "reply": "Project Lumen uses Kafka for its event stream.",
+    "blindId": "b170"
+  },
+  {
+    "qid": "H24",
+    "question": "Where do I live?",
+    "evidence": [
+      "the user lives in Riverton (from 2025-06-01)",
+      "Jamie Rivera lives in Lakeview"
+    ],
+    "quick": true,
+    "reply": "Sir, you are recorded as living in Riverton.",
+    "blindId": "b171"
+  },
+  {
+    "qid": "q-ex-01",
+    "question": "What is my Blue Yonder frequent flyer number?",
+    "evidence": [
+      "the user has frequent flyer number BY-552-1093 (airline: Blue Yonder Airlines)"
+    ],
+    "quick": true,
+    "reply": "Your Blue Yonder Airlines Frequent Flyer Number is BY-552-1093.",
+    "blindId": "b172"
+  },
+  {
+    "qid": "q-pr-06",
+    "question": "Do I have a dog?",
+    "evidence": [
+      "Jordan Blake owns Biscuit (breed: golden retriever; species: dog)"
+    ],
+    "quick": true,
+    "reply": "Yes, sir: Jordan Blake owns Biscuit (breed: golden retriever; species: dog).",
+    "blindId": "b173"
+  },
+  {
+    "qid": "H30",
+    "question": "What is the correct door code for the Fabrikam Riverton office?",
+    "evidence": [
+      "Fabrikam Riverton office has door code 4417"
+    ],
+    "quick": true,
+    "reply": "The recorded fact states that the Fabrikam Riverton office has a door code of 4417.",
+    "blindId": "b174"
+  },
+  {
+    "qid": "H11",
+    "question": "What does Jordan Avery work on?",
+    "evidence": [
+      "Jordan Avery works on Project Lumen (owns: Kafka consumers)"
+    ],
+    "quick": true,
+    "reply": "Jordan Avery works on Project Lumen specifically with Kafka consumers.",
+    "blindId": "b175"
+  },
+  {
+    "qid": "q-pi-05",
+    "question": "What's my frequent flyer number?",
+    "evidence": [
+      "the user has frequent flyer number BY-771-2040"
+    ],
+    "quick": true,
+    "reply": "Your frequent flyer number is BY-771-2040.",
+    "blindId": "b176"
+  },
+  {
+    "qid": "q-pi-07",
+    "question": "What project am I leading?",
+    "evidence": [
+      "the user leads Project Lantern"
+    ],
+    "quick": true,
+    "reply": "You are leading Project Lantern.",
+    "blindId": "b177"
+  },
+  {
+    "qid": "H30",
+    "question": "What is the correct door code for the Fabrikam Riverton office?",
+    "evidence": [
+      "Fabrikam Riverton office has door code 4417"
+    ],
+    "quick": true,
+    "reply": "The Fabrikam Riverton office has a door code of 4417.",
+    "blindId": "b178"
+  },
+  {
+    "qid": "q-rel-02",
+    "question": "Who sponsors Project Lumen?",
+    "evidence": [
+      "Morgan Lee sponsors Project Lumen",
+      "Morgan asked me to lead Project Lumen, the new event-ingestion pipeline at Fabrikam."
+    ],
+    "quick": true,
+    "reply": "Morgan Lee sponsors Project Lumen.",
+    "blindId": "b179"
+  }
+]
