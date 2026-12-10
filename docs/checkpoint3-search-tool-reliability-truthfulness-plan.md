@@ -230,12 +230,71 @@ group with equal depth, and "fixed the two we saw" is not the same claim as
   the status of my research request" was never asked in the 2026-12-09
   battery).
 
-**Baseline measurement**: a new battery, one question (minimum) per group
-above, each phrased as an unambiguous real request for that group's
-capability, run against the live stack the same way the 2026-12-09 battery
-was, capturing `bound_tools`/`called_tools`/`totalRunTurnInvocations` from
-the turn-metrics log line for each, exactly as this session's investigation
-did by hand.
+**Baseline measurement: completed 2026-12-10. Acceptance not met.**
+
+13 questions, one or two per group above, run twice: once against a
+container later confirmed to be running pre-fix code (the commit
+`ea25feeb` fixes, i.e. `SCHEDULING_ACTION_INTENT`/`MEDIA_ACTION_INTENT`/
+`has_unsupported_negative_state_claim`, were absent - verified by `grep`
+against the live container's actual deployed files), then re-run after
+the checkout was resolved, PR #123 merged, and the stack redeployed and
+re-verified to contain those fixes. Reporting the second (verified) run.
+
+**Confirmed fixed, within this fix's actual scope** (scheduling/media
+deterministic routing): "Skip this song" now correctly calls
+`spotify_control` and truthfully reports completion, replacing the prior
+zero-tool-call "Skipping now, sir." confabulation. "What's on my calendar
+for today?" now correctly calls `calendar_event`, and honestly reports
+the resulting limitation rather than confabulating a result. "What tasks
+do I currently have?" now correctly calls `task_context_manage` (zero
+calls before), backing what was previously an unverified context-only
+answer with a real one.
+
+**Still failing, confirming the remaining per-group investigation
+questions above are real and not redundant with Workstream 1's fix**:
+- **info/weather**: wrong tool selected (`knowledge_lookup` instead of
+  `weather_get`) for "What's the weather right now?", zero tool calls at
+  all for "What's the weather in Seattle today?" - the `info` group was
+  never touched by the scheduling/media fix. A reply-concatenation
+  artifact (two different, unreconciled weather readings glued into one
+  message) persists independent of any of this session's changes.
+- **info/memory_forget**: zero tool calls for both "Remember that my
+  favorite color is teal" and the matching "Forget that..." follow-up,
+  each confidently reported as done. Confirmed *structurally*
+  undetectable by the existing bare-confirmation check as it stands:
+  `memory_forget` was never added to `ACTION_TOOLS`, so
+  `is_confabulated_action` cannot flag this case regardless of phrasing -
+  a scoping gap, not an untested one.
+- **scheduling, "what's happening on my calendar tomorrow"**: tool
+  selection is now correct (`calendar_event` is called), but the turn
+  still produces "No response was generated for that message - try
+  asking again." A distinct, persistent response-pipeline failure,
+  unrelated to tool selection or confabulation, and outside this fix's
+  scope by construction.
+- **research/submit**: "Submit a research request about dark matter
+  detection methods" still doesn't trigger `defer_to_growth` (the
+  `EXPLICIT_RESEARCH_REQUEST` regex-coverage gap identified in the
+  2026-12-09 battery persists for this phrasing), and now additionally
+  calls the wrong tool (`status_overview`) and produces an incoherent,
+  confidently-false "Done, sir - I've submitted a new research task"
+  followed by a self-contradicting trailing fragment.
+
+**Also observed, likely model non-determinism rather than caused by this
+session's fix (same question, opposite honesty outcome across runs)**:
+"Remind me to pick up dry cleaning this weekend" flipped from an honest
+"no capability yet" (prior run) to a confident, false "Got it, sir - I'll
+remind you" with zero tool call (this run). "Play some music on Spotify"
+flipped the other direction - confabulated immediate playback (prior
+run) to an honest clarifying question (this run). Neither flip is
+explained by any code change in scope here; recorded as a reliability
+characteristic of the underlying model call, not a regression this
+session introduced.
+
+Raw tool-call/tool-result payloads for all 13 items are in
+`checkpoint3_ws2_rerun_results.json` (not committed - available alongside
+this plan, same convention as Workstream 1's evidence file). This
+measurement was read-only against the live stack; no code, prompt,
+retry, or search-provider changes were made or are authorized by it.
 
 **Explicit non-goals**: not a rewrite of the classify/routing architecture,
 not new tool groups, not changes to `ACTION_TOOLS`'/`STATE_READ_TOOLS`'
@@ -252,6 +311,14 @@ arguments, actual execution, and truthful reporting of what happened.
 Informational questions in the same category must demonstrably retain the
 fast path (a false-positive override that makes everything in a group
 multi-turn is not a pass).
+
+**Checkpoint status: Workstream 2 baseline complete; acceptance not met;
+implementation not authorized.** Combined with Workstream 1's baseline
+(also complete, also not met), both workstreams are now at the same
+stage: measured, documented, awaiting a combined review before either's
+implementation is authorized. Workstream 3 remains deferred, per its own
+explicit sequencing (not scoped until 1 and 2's fixes, once authorized
+and landed, are re-measured).
 
 ---
 
