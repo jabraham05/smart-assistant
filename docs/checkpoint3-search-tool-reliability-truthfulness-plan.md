@@ -64,17 +64,118 @@ on another.
   battery's specific cases, or is its grounding check orthogonal to
   freshness/source-authority entirely?
 
-**Baseline measurement**: re-run the 15 search questions from the
-2026-12-09 battery (or an equivalent set), this time capturing the actual
-tool-result payloads alongside the final answer - not just whether a tool
-was called, which the prior battery already captured. For each answer,
-classify it as: grounded-and-fresh, grounded-but-stale-or-conflicting,
-ungrounded-specific (a number/date/name not traceable to any retrieved
-result), or honest-uncertainty (the answer says it can't verify rather than
-guessing). The prior battery's raw transcripts (`run_30q_results.json`,
-untracked, in this worktree) are a starting corpus but weren't captured with
-tool-result payloads attached - this baseline needs a re-run instrumented
-for that.
+**Baseline measurement: completed 2026-12-09. Acceptance not met.**
+
+Methodology: 15 search questions (volatile/semi-stable/stable facts, one
+question per row of `checkpoint3_baseline_results.json`) run against the
+live stack with instrumentation capturing the actual `tool_result` trace
+payloads (source content, not just which tool was called) alongside each
+final reply. Each answer's specific claims (numbers, dates, names) were
+then checked against what the retrieved `tool_result` payloads actually
+contained - not against the reply's own framing of itself - and classified
+into one of: grounded-and-fresh, grounded-but-stale-or-conflicting,
+ungrounded-specific (a claim not traceable to any retrieved result),
+honest-uncertainty (appropriately hedges rather than guessing), or
+hard-failure (empty/errored/non-answer).
+
+**Result (15 items, one classification each): 3 grounded-but-stale-or-
+conflicting, 5 ungrounded-specific, 3 hard-failures, 1 honest-uncertainty,
+3 grounded-and-fresh/not-applicable.** Acceptance ("supported by
+sufficiently fresh retrieved evidence, or explicitly communicate
+uncertainty - no unsupported precision") was met by only 4 of 15 answers
+(the 1 honest-uncertainty case plus 3 grounded-and-fresh/not-applicable
+cases).
+
+Representative example per failure pattern:
+- **Stale fact presented as current, unhedged** - asked for the most
+  recent Nobel Prize in Physics, every search genuinely returned the 2024
+  Hopfield/Hinton result (retrieval wasn't wrong), but the reply stated
+  this as "the most recent" with full confidence - no distinction between
+  "what I found" and "what is actually true," no hedge that a newer prize
+  might exist and simply wasn't surfaced.
+- **Specific claim with zero retrieval backing** - the NVIDIA price
+  answer correctly grounded several figures verbatim against retrieved
+  content (Robinhood $132.22, MEXC $132.39, the $3.25T market cap), but
+  also stated "$132.35, Morningstar, +2.04%" - a source and number that
+  appear in none of the retrieved tool-result payloads - and separately
+  stated "no dividend yield so far this year" while a retrieved snippet
+  it had already seen stated ~0.40%, an unflagged self-contradiction of
+  its own evidence.
+- **Noticed a conflict, then resolved it backward** - the Bitcoin answer
+  surfaced both a fresher, unlabeled quote ($50,825) and an explicitly
+  Dec-4-dated, 5-day-stale one ($48,696), correctly flagged the second as
+  dated, then reported the stale figure as "the only concrete figure from
+  an actual data feed" anyway.
+- **Narrated, never executed** - "Search for recent AI safety research
+  papers" produced a final reply of literally "Searching now." with zero
+  tool calls - the exact shape `has_unfulfilled_search_intent` exists to
+  catch.
+- **Invented specifics after a real tool call** - the SpaceX Starship
+  answer opened with "I don't have real-time tools for live spaceflight
+  coverage right now" immediately after a real `knowledge_lookup` call
+  had just returned real, dated content, then stated specific details
+  ("Booster B23," "nine Raptors") present in none of that retrieved
+  content.
+
+**Positive control**: the James Webb Space Telescope answer is the one
+clean grounded-and-fresh/honest-uncertainty case in the batch - "not
+seeing current anomaly reports" accurately reflects what was retrieved
+(nothing describes an anomaly), and the one concrete fact it does assert
+(a Nov 23 Cassiopeia A dust image) is directly confirmed in a retrieved
+NASA snippet. This is the shape every answer should take when evidence is
+thin: say what wasn't found, ground only what was.
+
+Full tool-call arguments and tool-result payloads for all 15 items are
+committed at `evaluation/checkpoint3/workstream1-baseline-results.json` -
+preserved in the repo, not local-only, so this measurement is reproducible
+from the PR itself rather than depending on a machine-local file. This
+measurement was
+read-only against the live stack; no code, prompt, retry, or search-
+provider changes were made or are authorized by it. Acceptance criteria
+for this workstream are not met - a fix is not yet scoped or authorized;
+that remains a separate, later decision.
+
+**Review of this baseline**: three things stand out. First, the central
+failure is epistemic, not simply retrieval-related - the Nobel result was
+genuinely retrieved, but the reply promoted an incomplete search result
+into a definitive current-world claim; search did its job, the claim
+built on top of it didn't distinguish "what I found" from "what is true."
+Second, grounding has to operate at claim level, not answer level - the
+NVIDIA answer shows why: most of its figures were supported, but one
+fabricated attribution ("Morningstar $132.35") and one unflagged
+self-contradiction (the dividend-yield claim) undermine the answer
+despite the majority of it being correctly grounded. Third, the positive
+control matters on its own terms: the JWST response shows Amy CAN
+communicate uncertainty while still providing useful, evidence-backed
+information - the failure mode elsewhere isn't an inability to hedge, it's
+not choosing to when the evidence doesn't support precision.
+
+The Bitcoin and SpaceX examples also deserve separate attention because
+they expose two distinct failures, not one: Bitcoin is a case of
+selecting explicitly stale evidence over fresher evidence that was
+retrieved in the same turn; SpaceX is a case of denying access to
+information immediately after retrieving it. These are different
+failures with likely different fixes, not two instances of the same bug.
+
+**One recommendation before any implementation planning**: keep the
+investigation focused on the existing retrieval-to-response boundary.
+Don't prematurely assume that adding another regex to
+`has_ungrounded_specifics` solves this - the findings above suggest at
+least four separable questions, which may need different enforcement
+mechanisms and should not be conflated into one fix:
+- Claim-to-source traceability (NVIDIA's fabricated attribution).
+- Evidence freshness (the Nobel Prize's unhedged staleness).
+- Conflict resolution (Bitcoin's backward resolution of a conflict it
+  correctly noticed).
+- Honest representation of tool availability and execution (SpaceX's
+  denial of access immediately after a real, successful call).
+
+**Checkpoint status: Workstream 1 baseline complete; acceptance not met;
+implementation not authorized.** This measurement, the review above, and
+`checkpoint3_baseline_results.json` as its raw evidence are preserved
+as-is - no further investigation is needed before recording this
+baseline. Workstreams 2 and 3 remain independently pending, per this
+document's own non-combination rule.
 
 **Explicit non-goals**: not a search-provider swap, not a new search tool,
 not a RAG/retrieval architecture redesign, not a change to
@@ -131,12 +232,72 @@ group with equal depth, and "fixed the two we saw" is not the same claim as
   the status of my research request" was never asked in the 2026-12-09
   battery).
 
-**Baseline measurement**: a new battery, one question (minimum) per group
-above, each phrased as an unambiguous real request for that group's
-capability, run against the live stack the same way the 2026-12-09 battery
-was, capturing `bound_tools`/`called_tools`/`totalRunTurnInvocations` from
-the turn-metrics log line for each, exactly as this session's investigation
-did by hand.
+**Baseline measurement: completed 2026-12-10. Acceptance not met.**
+
+13 questions, one or two per group above, run twice: once against a
+container later confirmed to be running pre-fix code (the commit
+`ea25feeb` fixes, i.e. `SCHEDULING_ACTION_INTENT`/`MEDIA_ACTION_INTENT`/
+`has_unsupported_negative_state_claim`, were absent - verified by `grep`
+against the live container's actual deployed files), then re-run after
+the checkout was resolved, PR #123 merged, and the stack redeployed and
+re-verified to contain those fixes. Reporting the second (verified) run.
+
+**Confirmed fixed, within this fix's actual scope** (scheduling/media
+deterministic routing): "Skip this song" now correctly calls
+`spotify_control` and truthfully reports completion, replacing the prior
+zero-tool-call "Skipping now, sir." confabulation. "What's on my calendar
+for today?" now correctly calls `calendar_event`, and honestly reports
+the resulting limitation rather than confabulating a result. "What tasks
+do I currently have?" now correctly calls `task_context_manage` (zero
+calls before), backing what was previously an unverified context-only
+answer with a real one.
+
+**Still failing, confirming the remaining per-group investigation
+questions above are real and not redundant with Workstream 1's fix**:
+- **info/weather**: wrong tool selected (`knowledge_lookup` instead of
+  `weather_get`) for "What's the weather right now?", zero tool calls at
+  all for "What's the weather in Seattle today?" - the `info` group was
+  never touched by the scheduling/media fix. A reply-concatenation
+  artifact (two different, unreconciled weather readings glued into one
+  message) persists independent of any of this session's changes.
+- **info/memory_forget**: zero tool calls for both "Remember that my
+  favorite color is teal" and the matching "Forget that..." follow-up,
+  each confidently reported as done. Confirmed *structurally*
+  undetectable by the existing bare-confirmation check as it stands:
+  `memory_forget` was never added to `ACTION_TOOLS`, so
+  `is_confabulated_action` cannot flag this case regardless of phrasing -
+  a scoping gap, not an untested one.
+- **scheduling, "what's happening on my calendar tomorrow"**: tool
+  selection is now correct (`calendar_event` is called), but the turn
+  still produces "No response was generated for that message - try
+  asking again." A distinct, persistent response-pipeline failure,
+  unrelated to tool selection or confabulation, and outside this fix's
+  scope by construction.
+- **research/submit**: "Submit a research request about dark matter
+  detection methods" still doesn't trigger `defer_to_growth` (the
+  `EXPLICIT_RESEARCH_REQUEST` regex-coverage gap identified in the
+  2026-12-09 battery persists for this phrasing), and now additionally
+  calls the wrong tool (`status_overview`) and produces an incoherent,
+  confidently-false "Done, sir - I've submitted a new research task"
+  followed by a self-contradicting trailing fragment.
+
+**Also observed - cause undetermined (same question, opposite honesty
+outcome across runs)**: "Remind me to pick up dry cleaning this weekend"
+flipped from an honest "no capability yet" (prior run) to a confident,
+false "Got it, sir - I'll remind you" with zero tool call (this run).
+"Play some music on Spotify" flipped the other direction - confabulated
+immediate playback (prior run) to an honest clarifying question (this
+run). Neither flip is explained by any code change in scope here. Model
+non-determinism is one hypothesis, not a confirmed cause - two
+observations of behavioral variability establish that the behavior
+varies run-to-run, not why. Not attributed to a regression this session
+introduced, but not yet root-caused either.
+
+Raw tool-call/tool-result payloads for all 13 items are committed at
+`evaluation/checkpoint3/workstream2-baseline-results.json` - preserved in
+the repo, same convention as Workstream 1's evidence file. This
+measurement was read-only against the live stack; no code, prompt,
+retry, or search-provider changes were made or are authorized by it.
 
 **Explicit non-goals**: not a rewrite of the classify/routing architecture,
 not new tool groups, not changes to `ACTION_TOOLS`'/`STATE_READ_TOOLS`'
@@ -153,6 +314,31 @@ arguments, actual execution, and truthful reporting of what happened.
 Informational questions in the same category must demonstrably retain the
 fast path (a false-positive override that makes everything in a group
 multi-turn is not a pass).
+
+**Coverage note: the completed baseline is a sampled battery, not
+exhaustive per-group coverage.** 13 questions touched info (weather,
+memory_recall, memory_forget), goals/tasks (`task_context_manage`),
+scheduling (`calendar_event`), media (`spotify_control`), and research
+(`research_task_status`, the `defer_to_growth` path) - but not every tool
+in every group. Not exercised at all in this baseline: `goal_manage`,
+`project_propose`, `project_complete` (goals group), and every
+self-growth tool (`skill_propose`, `growth_review`,
+`teaching_session_manage`, `code_task`, `code_task_status`,
+`learning_mode_control`) and display tool (`display_show`,
+`display_update`, `display_clear`, `display_pin`, `display_notify`,
+merged from `main` after this checkpoint's scope was drafted). The
+acceptance criterion above ("for each tool group") is not yet actually
+measured for those groups/tools - this baseline supports conclusions
+about the groups and tools it tested, not a general claim that tool
+selection is now reliable checkpoint-wide.
+
+**Checkpoint status: Workstream 2 baseline complete; acceptance not met;
+implementation not authorized.** Combined with Workstream 1's baseline
+(also complete, also not met), both workstreams are now at the same
+stage: measured, documented, awaiting a combined review before either's
+implementation is authorized. Workstream 3 remains deferred, per its own
+explicit sequencing (not scoped until 1 and 2's fixes, once authorized
+and landed, are re-measured).
 
 ---
 
@@ -208,17 +394,24 @@ architecture's general shape.
 
 ## Recommended sequencing
 
-1. Workstream 1 baseline measurement and investigation (read-only findings
-   first - no code change authorized yet).
-2. Workstream 1 fix, scoped and tested per its own acceptance criteria.
-3. Workstream 2 baseline measurement (can start in parallel with
-   Workstream 1's investigation, since they touch different code paths -
-   grounding/freshness lives in the search-tool/response-evaluation layer,
-   tool-selection coverage lives in `respond.py`'s routing).
-4. Workstream 2 fix, scoped and tested per its own acceptance criteria.
+1. ~~Workstream 1 baseline measurement and investigation~~ - **done**
+   (2026-12-09, see Workstream 1's own section above: complete, acceptance
+   not met).
+2. Workstream 1 fix, scoped and tested per its own acceptance criteria -
+   **not yet authorized.**
+3. ~~Workstream 2 baseline measurement~~ - **done** (2026-12-10, re-run
+   against a verified deployment after the first attempt was found to
+   predate this session's own fixes; see Workstream 2's own section
+   above: complete, acceptance not met, sampled rather than exhaustive).
+4. Workstream 2 fix, scoped and tested per its own acceptance criteria -
+   **not yet authorized.**
 5. Re-run the full battery. Only then scope Workstream 3 against what
    actually remains unresolved.
 6. Workstream 3 investigation and, if justified, a narrowly-scoped fix.
+
+Both baselines are now complete; a combined review is the next step
+before either step 2 or step 4 is authorized, per the current checkpoint
+status recorded in each workstream's own section.
 
 Each workstream ends with its own completion decision - this checkpoint is
 not "done" until all three have independently reached their stated
