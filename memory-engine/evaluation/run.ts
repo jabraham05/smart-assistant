@@ -41,6 +41,7 @@ import { hybridSearchMemory, messageById } from "../src/db.js";
 import { loadCorpus, repoRoot, validateCorpus } from "./corpus.js";
 import { loadEmbeddings } from "./embeddings.js";
 import { loadFacts } from "./facts-loader.js";
+import { writeAuthoringPack } from "./authoring-pack.js";
 import { coverage, memoryCandidates, queryTerms } from "../src/retrieval/candidates.js";
 import { relationsCitingTurns, relationsMatching, visibleIn, type View } from "../src/retrieval/evidence.js";
 import { DEFAULT_POLICY, retrieveMemory, retrievalMode, type ContextItem, type RetrievalResult } from "../src/retrieval/retrieve.js";
@@ -88,6 +89,11 @@ async function main() {
   const noFacts = flag("--no-facts");
   if ((oracleTime || noFacts) && mode !== "v2") throw new Error("--oracle-time and --no-facts apply to --mode v2");
   const firstPassPath = opt("--dump-first-pass");
+  // --dump-relation-store <dir>: the held-out authoring pack - the fixture
+  // fact catalog and the relation store as the engine holds it after load.
+  // Writes and EXITS before any query runs: no v1 question, label, result
+  // or tuning note can be in it.
+  const storeDumpDir = opt("--dump-relation-store");
   const interpretationsPath = opt("--interpretations");
   if ((firstPassPath || interpretationsPath) && mode !== "v2") throw new Error("--dump-first-pass and --interpretations apply to --mode v2");
   if (interpretationsPath && oracleTime) throw new Error("--interpretations and --oracle-time are different time sources; pick one");
@@ -169,6 +175,15 @@ async function main() {
   console.log(`facts: ${factLoad.relationOfFact.size} loaded via ${factLoad.proposals} proposals, ${factLoad.skipped.length} skipped, ${factLoad.mismatches.length} status mismatches`);
   for (const a of factLoad.adjustments) console.log(`  replay adjustment ${a.fact}: ${a.adjustment}`);
   for (const m of factLoad.mismatches) console.log(`  status mismatch ${m.fact}: fixture ${m.expected}, store ${m.actual}${m.detail ? ` (${m.detail})` : ""}`);
+
+  if (storeDumpDir) {
+    if (noFacts) throw new Error("--dump-relation-store needs the facts loaded");
+    const reader = new pg.Pool({ host: target.host, port: target.port, database: "research", user: target.readerUser, password: target.readerPassword, max: 1 });
+    await writeAuthoringPack(storeDumpDir, corpus, corpusToday, reader, factLoad.relationOfFact, factLoad.skipped);
+    await reader.end();
+    console.log(`wrote the authoring pack to ${storeDumpDir}; no queries were run`);
+    return;
+  }
 
   // 4. Retrieval, as the read-only role.
   const readerPool = new pg.Pool({ host: target.host, port: target.port, database: "memory", user: target.readerUser, password: target.readerPassword, max: 1 });
