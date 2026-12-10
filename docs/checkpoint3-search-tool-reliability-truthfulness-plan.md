@@ -380,6 +380,66 @@ Results, split by outcome:
   failure; the `ACTION_TOOLS` membership fix is a real but incomplete
   prerequisite, not a fix on its own.
 
+**Follow-up trace investigation (2026-12-10, read-only, no fix
+authorized): the `memory_forget` gap is primarily a routing/binding
+problem, not an enforcement problem - correcting this document's own
+prior framing.** Traced via the live `agent-service` logs for the exact
+failing session:
+
+```
+context built session=cp3focus-memforget-fbae4b history=2 multiTurn=False
+tools=['knowledge_lookup', 'calculate', 'skill_examples', 'task_context_manage']
+groups=[]
+
+turn metrics ... {'totalAgentIterations': 0, 'totalToolCalls': 0,
+'safetyNetRetriesByReason': {}, 'totalRunTurnInvocations': 0, ...}
+```
+
+Answering the four questions this follow-up was scoped to:
+- **Intent classification/`multi_turn` selection**: the classify model
+  itself set `multiTurn=False, groups=[]` for "Forget that I told you my
+  favorite color is teal." Unlike weather/scheduling/media, there is no
+  deterministic `FORGET_INTENT` override anywhere in `respond.py` (a
+  direct `grep` for forget-related routing logic in `src/*.py` finds
+  none) - the classify model's own, unassisted judgment is the only thing
+  deciding this, and it missed it.
+- **Is `memory_forget` bound/available?** No - the logged `tools=[...]`
+  list is `knowledge_lookup, calculate, skill_examples,
+  task_context_manage`; `memory_forget` is absent entirely.
+- **Why is no invocation emitted?** Because `multiTurn=False` routes the
+  turn down the fast path: the classify model's own one-shot text becomes
+  the final reply directly, with zero second model call and no
+  tool-capable turn at all - architecturally, there is nothing available
+  to invoke.
+- **Does the safety net have enough information to catch this?** The
+  question is moot for this case: `totalRunTurnInvocations: 0,
+  totalAgentIterations: 0, safetyNetRetriesByReason: {}` confirm the
+  safety net does not run on the fast path at all. `is_confabulated_action`
+  never executes, so whether its claim-detection regex recognizes
+  "Understood, sir." is irrelevant here.
+
+**Correction to this document's own commit `3333529c`**: that commit's
+diagnosis - "the `ACTION_TOOLS` membership fix is necessary but
+insufficient because the claim-detection regex doesn't catch bare
+acknowledgments" - is a real but secondary issue that only matters once a
+turn reaches the multi-turn path. It is not the primary blocker for the
+live-observed failure. The actual blocker is upstream of enforcement
+entirely: the turn never leaves the fast path, so neither the
+`ACTION_TOOLS` membership nor the claim-regex ever gets a chance to
+matter. This is the same *shape* of gap commit `ea25feeb` closed for
+scheduling/media and this checkpoint's own PR #132 closed for weather -
+a missing deterministic-override regex - but it was not caught by that
+PR's scope because no one had traced *why* the `ACTION_TOOLS` fix didn't
+resolve the live case until now. Both the routing gap (no override) and
+the enforcement gap (regex doesn't catch bare acknowledgments) are real;
+only the first is reachable in the case actually observed, so it's the
+one that would need to be fixed first for this case to ever reach the
+second.
+
+No fix authorized by this investigation. Scoping the actual fix (a
+`FORGET_INTENT`-style override, mirroring `WEATHER_INTENT`) is a decision
+for the next authorization step, not this entry.
+
 **Checkpoint status: Workstream 2 baseline complete; two narrow items
 implemented and partially verified live (weather/city case confirmed,
 memory_forget case confirmed NOT resolved); acceptance not met for the
