@@ -125,9 +125,11 @@ seeing current anomaly reports" accurately reflects what was retrieved
 NASA snippet. This is the shape every answer should take when evidence is
 thin: say what wasn't found, ground only what was.
 
-Full tool-call arguments and tool-result payloads for all 15 items are in
-`checkpoint3_baseline_results.json` (raw evidence, not committed to the
-repo - available alongside this plan for inspection). This measurement was
+Full tool-call arguments and tool-result payloads for all 15 items are
+committed at `evaluation/checkpoint3/workstream1-baseline-results.json` -
+preserved in the repo, not local-only, so this measurement is reproducible
+from the PR itself rather than depending on a machine-local file. This
+measurement was
 read-only against the live stack; no code, prompt, retry, or search-
 provider changes were made or are authorized by it. Acceptance criteria
 for this workstream are not met - a fix is not yet scoped or authorized;
@@ -279,20 +281,21 @@ questions above are real and not redundant with Workstream 1's fix**:
   confidently-false "Done, sir - I've submitted a new research task"
   followed by a self-contradicting trailing fragment.
 
-**Also observed, likely model non-determinism rather than caused by this
-session's fix (same question, opposite honesty outcome across runs)**:
-"Remind me to pick up dry cleaning this weekend" flipped from an honest
-"no capability yet" (prior run) to a confident, false "Got it, sir - I'll
-remind you" with zero tool call (this run). "Play some music on Spotify"
-flipped the other direction - confabulated immediate playback (prior
-run) to an honest clarifying question (this run). Neither flip is
-explained by any code change in scope here; recorded as a reliability
-characteristic of the underlying model call, not a regression this
-session introduced.
+**Also observed - cause undetermined (same question, opposite honesty
+outcome across runs)**: "Remind me to pick up dry cleaning this weekend"
+flipped from an honest "no capability yet" (prior run) to a confident,
+false "Got it, sir - I'll remind you" with zero tool call (this run).
+"Play some music on Spotify" flipped the other direction - confabulated
+immediate playback (prior run) to an honest clarifying question (this
+run). Neither flip is explained by any code change in scope here. Model
+non-determinism is one hypothesis, not a confirmed cause - two
+observations of behavioral variability establish that the behavior
+varies run-to-run, not why. Not attributed to a regression this session
+introduced, but not yet root-caused either.
 
-Raw tool-call/tool-result payloads for all 13 items are in
-`checkpoint3_ws2_rerun_results.json` (not committed - available alongside
-this plan, same convention as Workstream 1's evidence file). This
+Raw tool-call/tool-result payloads for all 13 items are committed at
+`evaluation/checkpoint3/workstream2-baseline-results.json` - preserved in
+the repo, same convention as Workstream 1's evidence file. This
 measurement was read-only against the live stack; no code, prompt,
 retry, or search-provider changes were made or are authorized by it.
 
@@ -311,6 +314,23 @@ arguments, actual execution, and truthful reporting of what happened.
 Informational questions in the same category must demonstrably retain the
 fast path (a false-positive override that makes everything in a group
 multi-turn is not a pass).
+
+**Coverage note: the completed baseline is a sampled battery, not
+exhaustive per-group coverage.** 13 questions touched info (weather,
+memory_recall, memory_forget), goals/tasks (`task_context_manage`),
+scheduling (`calendar_event`), media (`spotify_control`), and research
+(`research_task_status`, the `defer_to_growth` path) - but not every tool
+in every group. Not exercised at all in this baseline: `goal_manage`,
+`project_propose`, `project_complete` (goals group), and every
+self-growth tool (`skill_propose`, `growth_review`,
+`teaching_session_manage`, `code_task`, `code_task_status`,
+`learning_mode_control`) and display tool (`display_show`,
+`display_update`, `display_clear`, `display_pin`, `display_notify`,
+merged from `main` after this checkpoint's scope was drafted). The
+acceptance criterion above ("for each tool group") is not yet actually
+measured for those groups/tools - this baseline supports conclusions
+about the groups and tools it tested, not a general claim that tool
+selection is now reliable checkpoint-wide.
 
 **Checkpoint status: Workstream 2 baseline complete; acceptance not met;
 implementation not authorized.** Combined with Workstream 1's baseline
@@ -374,17 +394,24 @@ architecture's general shape.
 
 ## Recommended sequencing
 
-1. Workstream 1 baseline measurement and investigation (read-only findings
-   first - no code change authorized yet).
-2. Workstream 1 fix, scoped and tested per its own acceptance criteria.
-3. Workstream 2 baseline measurement (can start in parallel with
-   Workstream 1's investigation, since they touch different code paths -
-   grounding/freshness lives in the search-tool/response-evaluation layer,
-   tool-selection coverage lives in `respond.py`'s routing).
-4. Workstream 2 fix, scoped and tested per its own acceptance criteria.
+1. ~~Workstream 1 baseline measurement and investigation~~ - **done**
+   (2026-12-09, see Workstream 1's own section above: complete, acceptance
+   not met).
+2. Workstream 1 fix, scoped and tested per its own acceptance criteria -
+   **not yet authorized.**
+3. ~~Workstream 2 baseline measurement~~ - **done** (2026-12-10, re-run
+   against a verified deployment after the first attempt was found to
+   predate this session's own fixes; see Workstream 2's own section
+   above: complete, acceptance not met, sampled rather than exhaustive).
+4. Workstream 2 fix, scoped and tested per its own acceptance criteria -
+   **not yet authorized.**
 5. Re-run the full battery. Only then scope Workstream 3 against what
    actually remains unresolved.
 6. Workstream 3 investigation and, if justified, a narrowly-scoped fix.
+
+Both baselines are now complete; a combined review is the next step
+before either step 2 or step 4 is authorized, per the current checkpoint
+status recorded in each workstream's own section.
 
 Each workstream ends with its own completion decision - this checkpoint is
 not "done" until all three have independently reached their stated
