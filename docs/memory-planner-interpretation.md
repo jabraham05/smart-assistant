@@ -229,3 +229,129 @@ run 1 that was:
    sampling, and 63% time agreement across identical runs is low. Lower
    temperature for this call, or a separate small structured call, are
    product decisions. The second reverses the "no extra call" choice.
+
+## Constrained decoding + temporal precision (instructions mq-2, 2026-12-09)
+
+User decision: enforce the contract's shape at decoding. Server-side
+parsing and grounding stay authoritative. No instruction tuning against v1,
+no model or sampling change.
+
+**Contract changes:**
+- **Dates.** `time.date` is `YYYY`, `YYYY-MM` or `YYYY-MM-DD`, and the format
+  is the precision.
+- **Periods.** A day is an instant. A month or year is a period, and a fact is
+  visible if its interval overlaps it.
+- **Stricter parsing.** Nested unknown fields are now rejected too.
+
+**Per-turn decoding schema** (agent-service `memory_query_schema`). It is built
+from memory-engine `POST /interpretation-options`, which returns the user's
+predicates and the names in the message that resolve to exactly one of the
+user's entities:
+- `predicate`: one of the predicates shown in the prompt, or "";
+- `entities` / `subject` / `object`: "user", "" or an offered name;
+- `time`: `{current, ""}`, or `{asOf | knownAt, a dated period}`.
+
+I verified against the running Ollama that `enum`, `const`, `anyOf` and
+`pattern` are all enforced.
+
+**Offered names.** A phrase is offered if it is an entity's whole name or
+alias (any type), or part of a **person's** name capitalised as a name. On v1
+an earlier, looser rule offered "March" (from "March 2025") as the stored
+value "March 9". The v1 fixture types every entity "thing", so partial first
+names ("Jamie") are not offered there: 21 of 86 queries get names.
+
+### Results (v1, development measurement; two identical runs)
+
+Retrieval, gated (thresholds unchanged):
+
+| run | macro P | macro R | MRR | abstention | forbidden | acceptance failures |
+|---|---|---|---|---|---|---|
+| v2, no interpretation | 0.76 | 0.60 | 0.63 | 0.83 | 2 | 7 |
+| mq-1 unconstrained, runs 1 / 2 | 0.75 / 0.75 | 0.60 / 0.60 | 0.63 / 0.63 | 0.83 / 0.83 | 2 / 2 | 7 / 7 |
+| mq-2 constrained, run 1 | 0.76 | 0.62 | 0.64 | 0.83 | 2 | 7 |
+| mq-2 constrained, run 2 | 0.75 | 0.60 | 0.63 | 0.79 | 2 | 8 (+ abstention) |
+
+No measurable retrieval change. The differences are within run-to-run noise.
+**WP5 acceptance is not met.**
+
+Interpretation **validity** (does the engine accept it):
+
+| | mq-1 run 1 / 2 | mq-2 run 1 / 2 |
+|---|---|---|
+| parser rejections | 8 / 4 | **0 / 0** |
+| names refused (unknown or ambiguous) | 29 / 36 | **0 / 0** |
+| predicates the user doesn't have | 5 / 6 | **0 / 0** |
+| concept not words of the question | 6 / 10 | 17 / 12 |
+| unanchored bridges | 13 / 7 | 11 / 21 |
+| bridges applied | 9 / 13 | 22 / 21 |
+
+Interpretation **correctness** (existing corpus labels):
+
+| | mq-1 run 1 / 2 | mq-2 run 1 / 2 |
+|---|---|---|
+| time view correct, on 10 time-labelled questions | 0.30 / 0.10 | **0.00 / 0.10** |
+| date correct (in the stated period, or within 45 days of a stated day) | 0.20 / 0.10 | 0.00 / 0.10 |
+| spurious temporal view on current questions | 0.07 / 0.05 | 0.05 / 0.04 |
+| includeProposed true positives / false positives / false negatives | 0/2/1, 0/1/1 | 1/2/0, 0/2/1 |
+| predicate precision | 0.53 / 0.46 | 0.47 / 0.34 |
+| predicate recall, on answerable questions | 0.33 / 0.31 | 0.43 / 0.33 |
+
+Interpretation **consistency** (agreement between two identical runs):
+
+| field | mq-1 | mq-2 |
+|---|---|---|
+| whole interpretation | 8% | 15% |
+| entities | 36% | **100%** |
+| time view | 84% | 90% |
+| time view and date | 63% | 90% |
+| predicates | 38% | 24% |
+| includeProposed | 97% | 94% |
+| fromMemory | 94% | 92% |
+| classifier's own quick/agent choice (existing behaviour) | 73% | 79% |
+| route | 57% | 66% |
+| final prompt items | 98% | 94% |
+
+### Reading
+
+- **Validity was fixed; correctness was not.** Every interpretation now parses,
+  and every name and predicate is one the user has. What the model means is
+  no better:
+  - it confuses `asOf` with `knownAt`; "Where was I living in March 2025?"
+    came back as `knownAt 2025-03` three runs out of three;
+  - it now often answers `current` for past-time questions (the grammar
+    makes `{current, ""}` the easy branch);
+  - where it does give a date, it now uses the question's precision
+    (`2025-03`, `2019`), so that part of the change works.
+- **Constraints turn detectable errors into plausible ones.** In a direct probe:
+  - an empty date became an invented date;
+  - an impossible date became a nearby valid one;
+  - an unknown predicate became a wrong known one.
+
+  On v1 the visible case is q-rel-09, "Who is my brother married to?" (no
+  answer in memory). The model mapped "brother" to `married_to` with the user
+  as subject. That passes every check: the predicate is the user's, "brother"
+  is in the question, and the relationship is anchored. The user's own
+  marriage fact reached the prompt. **Grounding verifies shape and ownership,
+  not meaning.** A grammar-valid interpretation is not a correct one.
+- **Stability is mixed.** Entity and time agreement rose because there are
+  fewer free choices. Predicate agreement fell (38% to 24%), because the
+  model now always picks *some* listed predicate.
+- **The general judgment call is unstable too.** The classifier's own
+  quick/agent choice agrees 73–79% across identical runs. As the user noted,
+  memory retrieval should not be made to compensate for that.
+
+### Status
+
+- **Kept:** the engine and classifier integration, constrained decoding,
+  temporal precision.
+- **Not done:** no instruction tuning on v1. The model and sampling are
+  unchanged. Both flags stay off.
+- **Next:** the held-out set, authored from
+  `evaluation/memory-retrieval/authoring/v1-catalog/`. It contains no v1
+  questions, labels or results. Score the interpretation field by field:
+  - entities and ambiguity;
+  - relationship meaning and direction;
+  - time view and precision;
+  - proposals vs current facts;
+  - abstention;
+  - consistency over repeated identical questions.
