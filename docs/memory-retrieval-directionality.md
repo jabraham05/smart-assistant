@@ -1,8 +1,10 @@
 # Retrieval directionality: Option 1 scope ("label, don't parse")
 
-Status: **scope only, no code.** Branch `memory-retrieval-directionality`, from
-main at 983e492b. PR #131 stays a draft and disabled, and its merge decision is
-separate.
+Status: **closed: Option 1 rejected** (2026-12-10, user decision; results in
+Step 1 below). The next direction is Option 3, scoped in
+`docs/memory-retrieval-option3-scope.md` and not implemented. Branch
+`memory-retrieval-directionality`, from main at 983e492b. PR #131 stays a draft
+and disabled, and its merge decision is separate.
 
 ## The failure
 
