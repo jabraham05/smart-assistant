@@ -135,10 +135,11 @@ Against today's relation store, Option 3 can't be built or judged honestly:
     a hard failure, like isolation.
   - The fast-prompt ceiling holds.
 
-## Open questions for you
+## Decisions (2026-12-10, user-approved)
 
-- Should the predicate registry be WP7's deliverable or a small WP of its own
-  that WP7 consumes? I recommend WP7's, because writers are where predicates
-  get normalized.
-- Should `closedWorld` be set per predicate by you, or derived from a coverage
-  threshold? I recommend set by you, with the coverage number shown alongside.
+1. **The predicate registry is a WP7 deliverable.** Writers normalize
+   predicates through it, and retrieval reads the same vocabulary.
+2. **`closedWorld` is set per predicate by the user.** The measured coverage
+   number is shown alongside, and the flag is never derived from a threshold.
+   With the flag unset, the "none recorded" side is never shown for that
+   predicate.
