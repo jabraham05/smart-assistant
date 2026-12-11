@@ -440,6 +440,18 @@ No fix authorized by this investigation. Scoping the actual fix (a
 `FORGET_INTENT`-style override, mirroring `WEATHER_INTENT`) is a decision
 for the next authorization step, not this entry.
 
+**Recorded scope for when implementation is authorized (not yet
+authorized by this entry):** a narrowly-scoped deterministic
+forget-intent recognition fix, with positive and negative controls (same
+convention as `WEATHER_INTENT`'s own negative-control test for an
+unrelated mention of "weather"), followed by live verification of the
+full path end to end - classification, tool binding, invocation, tool
+result, and final response - not just a unit-test pass, per the same
+standard already applied to PR #132's focused regression above. Do not
+change retry behavior or broaden the safety net as part of that fix;
+this diagnosis found a routing gap, and the fix should stay a routing
+fix.
+
 **Checkpoint status: Workstream 2 baseline complete; two narrow items
 implemented and partially verified live (weather/city case confirmed,
 memory_forget case confirmed NOT resolved); acceptance not met for the
