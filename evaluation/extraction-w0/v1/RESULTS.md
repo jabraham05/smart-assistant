@@ -91,3 +91,5 @@ another design (e.g. user-confirmed entry), decided explicitly."
 report. A post-hoc fix, such as requiring a first-person word in the message
 before "me" is allowed, was designed after seeing these results. It may be
 tested only on a fresh set (W0 v2), never claimed against v1.
+
+**Decision (2026-12-15, user):** W0 v1 stays failed; WP7 stays unapproved. The extraction design is **confirmed entry only**: nothing is saved without the user's explicit confirmation. See `docs/memory-wp7-readiness.md`, "Decision after W0".

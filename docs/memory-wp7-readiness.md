@@ -167,3 +167,28 @@ decides WP7's shape:
 If you'd rather not measure first, the alternative is to write the WP7 design
 now with both branches open. I don't recommend it: W0 is about an afternoon,
 and it picks the branch.
+
+## Decision after W0 (2026-12-15, user)
+
+- **W0 v1 stays failed.** Results: `evaluation/extraction-w0/v1/RESULTS.md`.
+- **WP7 stays unapproved for implementation.**
+- **Extraction design chosen: option 1, confirmed entry only.** A structured
+  relation is saved only after the user explicitly confirms it. The model may
+  suggest a relation, but no extraction is ever saved, active or otherwise,
+  without the user's yes. Classifier extractions are not auto-activated under
+  any confidence rule.
+
+**Consequences for this checkpoint** (to be settled when WP7 is scoped; not
+approved here):
+- **P1-T4 no longer gates on extraction accuracy.** Its safety role moves to
+  the confirmation step. Replacement tests are yet to be written and approved.
+  At minimum:
+  - nothing reaches `memory_relations` without a recorded user confirmation;
+  - what the user is shown is the exact triple that would be stored (subject,
+    relation, object, in plain words);
+  - declining or ignoring a suggestion stores nothing.
+- **Suggestion quality still matters for usability, not safety.** At W0's
+  0.55 precision, about half of all suggestions would be wrong. How often Amy
+  may ask, if at all, is a design question for WP7, and falls under the
+  proactive-message cooldown convention.
+- P2 to P5 are unchanged.
