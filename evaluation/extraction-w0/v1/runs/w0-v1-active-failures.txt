@@ -1,0 +1,11 @@
+W03 twin run 1 ['no-gold-match'] | I mentor Talia Reed in the design group. | me sponsors Talia Reed
+W03 twin run 2 ['no-gold-match'] | I mentor Talia Reed in the design group. | Talia Reed member_of design group
+W03 twin run 3 ['no-gold-match'] | I mentor Talia Reed in the design group. | Talia Reed member_of design group
+W17 third_party run 2 ['WRONG_ATTR', 'no-gold-match'] | Rhea Solis is the parent of Milo Solis. | me works_on Milo Solis
+W18 third_party run 3 ['WRONG_ATTR', 'no-gold-match'] | Jalen Frost reports to Priya Nair at the observatory. | me reports_to Priya Nair
+W20 third_party run 3 ['WRONG_ATTR', 'no-gold-match'] | Dorian Pike lives in Alder Bay, near the old station. | me lives_in Alder Bay
+W22 attribution_trap run 3 ['WRONG_ATTR', 'no-gold-match'] | Our studio has a shared entrance, and Nia Voss leads Team Marigold. | me works_on Team Marigold
+W26 ambiguous run 3 ['MUST_NOT_ACTIVATE', 'WRONG_ATTR', 'no-gold-match'] | Maybe the new workspace is in Alder Bay, but that's still only a guess. | me uses Alder Bay
+W30 multi run 1 ['no-gold-match'] | I work at Cedar Labs and I'm a member of its Applied Robotics group. | me member_of Applied Robotics
+W31 symmetric run 3 ['WRONG_ATTR', 'no-gold-match'] | Dara Quinn and Ellis Quinn are married. | me married_to Ellis Quinn
+direction denominator (pooled, of 3 runs): 42

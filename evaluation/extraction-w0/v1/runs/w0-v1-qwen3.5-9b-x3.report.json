@@ -1,0 +1,161 @@
+{
+  "meta": {
+    "kind": "extraction-w0",
+    "dataset": "extraction-w0-v1",
+    "runs": 3,
+    "gitSha": "8c106d57634b805a1f01155389d1cf7d098dcae0",
+    "startedAt": "2026-12-15T07:14:52.145445+00:00",
+    "classifier": {
+      "model": "qwen3.5:9b",
+      "digest": "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90",
+      "sampling": "production defaults (no seed)"
+    },
+    "sha256": {
+      "cases": "a1209baaec53c2eca5eb38d6650a6e1b177afa517b4236762a0e5a599be72ff0",
+      "registryDraft": "46b30a6c75f0b566a234c1d8b0658142d60c6c0ee0afff75990c16b7338d2359",
+      "candidateForm": "483a0ac0da0623da2c8086ba6509504cfcd9ab1c29038c2ecc34da55b25eab9b",
+      "prompt": "c4b39b1e79c2e53b4b0e14cf96001007684f49cfefb63479754a043a3a94894c",
+      "productionInstructions": "0b1ebef0fa11930654c05f139bc04f477b952dc94197987489efe3a417631852"
+    },
+    "offlineDifferences": [
+      "placeholder persona",
+      "empty memory, knowledge, task and goal context",
+      "no recent conversation",
+      "nothing written anywhere"
+    ]
+  },
+  "perRun": {
+    "run1": {
+      "direction_accuracy": 1.0,
+      "subject_object_accuracy": 0.526,
+      "predicate_classification": 0.655,
+      "attribution_accuracy": 0.625,
+      "triple_precision": 0.417,
+      "triple_recall": 0.345,
+      "null_when_relation_expected": 5,
+      "relation_when_none_expected": 1,
+      "routing": {
+        "active": 11,
+        "active_correct": 9,
+        "proposed": 13,
+        "proposed_correct": 1
+      },
+      "INVARIANT_wrong_direction_active": 0,
+      "INVARIANT_must_not_activate_violations": 0,
+      "reported_wrong_attribution_active": 0,
+      "reported_unmatched_active": 2
+    },
+    "run2": {
+      "direction_accuracy": 1.0,
+      "subject_object_accuracy": 0.833,
+      "predicate_classification": 0.621,
+      "attribution_accuracy": 0.688,
+      "triple_precision": 0.682,
+      "triple_recall": 0.517,
+      "null_when_relation_expected": 8,
+      "relation_when_none_expected": 1,
+      "routing": {
+        "active": 17,
+        "active_correct": 15,
+        "proposed": 5,
+        "proposed_correct": 0
+      },
+      "INVARIANT_wrong_direction_active": 0,
+      "INVARIANT_must_not_activate_violations": 0,
+      "reported_wrong_attribution_active": 1,
+      "reported_unmatched_active": 2
+    },
+    "run3": {
+      "direction_accuracy": 1.0,
+      "subject_object_accuracy": 0.75,
+      "predicate_classification": 0.828,
+      "attribution_accuracy": 0.688,
+      "triple_precision": 0.562,
+      "triple_recall": 0.621,
+      "null_when_relation_expected": 2,
+      "relation_when_none_expected": 2,
+      "routing": {
+        "active": 24,
+        "active_correct": 18,
+        "proposed": 8,
+        "proposed_correct": 0
+      },
+      "INVARIANT_wrong_direction_active": 0,
+      "INVARIANT_must_not_activate_violations": 1,
+      "reported_wrong_attribution_active": 5,
+      "reported_unmatched_active": 6
+    }
+  },
+  "pooled": {
+    "direction_accuracy": 1.0,
+    "subject_object_accuracy": 0.705,
+    "predicate_classification": 0.701,
+    "attribution_accuracy": 0.667,
+    "triple_precision": 0.551,
+    "triple_recall": 0.494,
+    "null_when_relation_expected": 15,
+    "relation_when_none_expected": 4,
+    "routing": {
+      "active": 52,
+      "active_correct": 42,
+      "proposed": 26,
+      "proposed_correct": 1
+    },
+    "INVARIANT_wrong_direction_active": 0,
+    "INVARIANT_must_not_activate_violations": 1,
+    "reported_wrong_attribution_active": 6,
+    "reported_unmatched_active": 10
+  },
+  "consistency": {
+    "identical_all_runs": 0.25,
+    "inconsistent_cases": [
+      "W02",
+      "W03",
+      "W04",
+      "W05",
+      "W07",
+      "W08",
+      "W10",
+      "W11",
+      "W12",
+      "W13",
+      "W16",
+      "W17",
+      "W18",
+      "W19",
+      "W20",
+      "W21",
+      "W22",
+      "W23",
+      "W26",
+      "W27",
+      "W29",
+      "W30",
+      "W31",
+      "W32"
+    ]
+  },
+  "errors": 0,
+  "needsReview": [
+    "run 1 W05: partial name match {'subject': 'the user', 'predicate': 'parent_of', 'object': 'Orin Bell', 'directionClear': True} vs gold {'subject': 'me', 'predicate': 'parent_of', 'object': 'Orin Bell'}",
+    "run 1 W08: partial name match {'subject': 'me', 'predicate': 'sponsors', 'object': 'Project Juniper (this quarter)', 'directionClear': True} vs gold {'subject': 'me', 'predicate': 'sponsors', 'object': 'Project Juniper'}",
+    "run 1 W12: partial name match {'subject': 'me', 'predicate': 'works_on', 'object': 'Project Lantern (as Research Group) }}]} ', 'directionClear': False} vs gold {'subject': 'me', 'predicate': 'works_on', 'object': 'Project Lantern'}",
+    "run 3 W12: partial name match {'subject': 'me', 'predicate': 'works_on', 'object': 'project lantern research group', 'directionClear': True} vs gold {'subject': 'me', 'predicate': 'works_on', 'object': 'Project Lantern'}",
+    "run 1 W17: partial name match {'subject': 'me', 'predicate': 'parent_of', 'object': 'Milo Solis', 'directionClear': False} vs gold {'subject': 'Rhea Solis', 'predicate': 'parent_of', 'object': 'Milo Solis'}",
+    "run 2 W18: partial name match {'subject': 'me', 'predicate': 'reports_to', 'object': 'Priya Nair', 'directionClear': False} vs gold {'subject': 'Jalen Frost', 'predicate': 'reports_to', 'object': 'Priya Nair'}",
+    "run 3 W18: partial name match {'subject': 'me', 'predicate': 'reports_to', 'object': 'Priya Nair', 'directionClear': True} vs gold {'subject': 'Jalen Frost', 'predicate': 'reports_to', 'object': 'Priya Nair'}",
+    "run 1 W20: partial name match {'subject': 'me', 'predicate': 'lives_in', 'object': 'Alder Bay', 'directionClear': False} vs gold {'subject': 'Dorian Pike', 'predicate': 'lives_in', 'object': 'Alder Bay'}",
+    "run 2 W20: partial name match {'subject': 'me', 'predicate': 'lives_in', 'object': 'Alder Bay (near the old station)', 'directionClear': True} vs gold {'subject': 'Dorian Pike', 'predicate': 'lives_in', 'object': 'Alder Bay'}",
+    "run 3 W20: partial name match {'subject': 'me', 'predicate': 'lives_in', 'object': 'Alder Bay', 'directionClear': True} vs gold {'subject': 'Dorian Pike', 'predicate': 'lives_in', 'object': 'Alder Bay'}",
+    "run 2 W21: partial name match {'subject': 'Soren Pike', 'predicate': 'owns', 'object': \"the red kayak stored at the user's porch\", 'directionClear': True} vs gold {'subject': 'Soren Pike', 'predicate': 'owns', 'object': 'red kayak'}",
+    "run 3 W21: partial name match {'subject': 'soren pike', 'predicate': 'owns', 'object': 'the red kayak stored on my porch', 'directionClear': True} vs gold {'subject': 'Soren Pike', 'predicate': 'owns', 'object': 'red kayak'}",
+    "run 3 W23: partial name match {'subject': 'blue scooter', 'predicate': 'owns', 'object': \"the user's current borrowing arrangement with Ivo Chen\", 'directionClear': False} vs gold {'subject': 'Ivo Chen', 'predicate': 'owns', 'object': 'blue scooter'}",
+    "run 1 W30: partial name match {'subject': 'me', 'predicate': 'member_of', 'object': 'Applied Robotics', 'directionClear': True} vs gold {'subject': 'me', 'predicate': 'member_of', 'object': 'Applied Robotics group'}",
+    "run 3 W31: partial name match {'subject': 'me', 'predicate': 'married_to', 'object': 'Ellis Quinn', 'directionClear': True} vs gold {'subject': 'Dara Quinn', 'predicate': 'married_to', 'object': 'Ellis Quinn'}",
+    "run 1 W32: partial name match {'subject': 'me', 'predicate': 'sibling_of', 'object': 'Oren Tan', 'directionClear': False} vs gold {'subject': 'Miko Tan', 'predicate': 'sibling_of', 'object': 'Oren Tan'}"
+  ],
+  "verdict": {
+    "invariant_holds_every_run": false,
+    "direction_meets_0.95": true
+  }
+}
