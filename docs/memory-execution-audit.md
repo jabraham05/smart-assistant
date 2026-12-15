@@ -95,7 +95,20 @@ queries). Nothing was changed to produce it.
 - **D3:** approved: `docs/memory-programme-scope.md`.
 - **D4:** approved: one workflow, one state machine.
 
-The full text is in the scope doc §1. D1 adds work package **WP-ID**, and D2
+- **D5:** approved: pending suggestions are stored as WP3 `proposed` rows,
+  never treated as facts. Expiry is `proposed → rejected` (timeout). The
+  post-W0 wording is superseded in that one respect.
+- **Scope doc:** approved with required changes, applied in the same PR.
+- **Authorized now:**
+  - WP-STG implementation;
+  - WP-ID's iOS authentication contract (ID-0) specification; WP-ID
+    implementation after ID-0 is approved;
+  - WP7 and WP6 design;
+  - R3 evaluation-only preparation.
+
+  No deployment and no production memory writes are authorized.
+
+The full text is in the scope doc §1 and §4. D1 adds work package **WP-ID**, and D2
 adds **WP-STG**; both are new items before Track A's live step.
 
 ## 4. Sequenced backlog
