@@ -531,8 +531,13 @@ services:
       context: ./agent-service
       dockerfile: Dockerfile
     restart: unless-stopped
+    # Bound to loopback only (interim ID-0 network containment, 2026-12-15):
+    # other devices on the LAN/Tailscale can no longer reach agent-service.
+    # This is NOT authentication - /webhook still trusts the caller's userId,
+    # so any local process can use it as any user until WP-ID (the ID-0
+    # contract, PR #139) is implemented; it then removes this host port.
     ports:
-      - "3010:3010"
+      - "127.0.0.1:3010:3010"
     environment:
       PORT: "3010"
       OLLAMA_HOST: http://ollama:11434
