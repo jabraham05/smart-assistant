@@ -88,6 +88,16 @@ queries). Nothing was changed to produce it.
 | **D3** | Put the plan of record in the repo: restate WP6–WP11 scope for review | WP6, WP8–WP10 | one short doc; the transcript is the source, and you approve the text |
 | **D4** | WP7 confirmation vs the WP10 review queue | WP7 design | WP7 builds the confirmation step (chat-first, one suggestion at a time); WP10 becomes the web list over the same `proposed` state. One state machine (WP3's) |
 
+**Decided 2026-12-15 (user):**
+- **D1:** approved with a correction: a configured, immutable **owner ID**,
+  not `admin`. The backend resolves it; clients can't choose it.
+- **D2:** approved with stated isolation requirements.
+- **D3:** approved: `docs/memory-programme-scope.md`.
+- **D4:** approved: one workflow, one state machine.
+
+The full text is in the scope doc §1. D1 adds work package **WP-ID**, and D2
+adds **WP-STG**; both are new items before Track A's live step.
+
 ## 4. Sequenced backlog
 
 Each implementation item passes four checkpoints in order: **I**
