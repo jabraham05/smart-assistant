@@ -894,6 +894,85 @@ unrelated one. Plain-topic dedup is unaffected.
   submitting to search into..." when the request had only been recorded.
   This is exactly 1B, still unauthorized.
 
+### Target 1B: proposal (2026-12-15)
+
+Proposal only. **Implementation not authorized.** 1A is closed and not
+reopened here; nothing outside the submission reply is in scope.
+
+**What the turn can know when the reply is written.** On a research
+submission (`defer_to_growth`), `main.py` currently starts
+`growth_db.record_observation` as a background task and writes the reply
+without waiting for it. The reply model gets no signal either way.
+Everything after recording - proposal, planner brief, queue entry,
+research - happens later, sometimes hours later (the planner can time
+out and wait for Growth's nightly retry). So the only lifecycle evidence
+a submission reply can ever have is the recording step:
+
+| Growth evidence available during the turn | What the reply may say |
+|---|---|
+| New `growth_observations` row, new opportunity | Handed to Growth for research; not queued yet |
+| Row attached to an existing opportunity (same request seen before) | Already with Growth from an earlier request; no claim about its progress |
+| Recording failed | Couldn't hand it to Growth |
+| Nothing else | Never "queued", "started", "researching", "underway" or "complete" in a submission reply |
+
+Queued, started and completed are reportable only from real evidence
+later (for example a status question answered from the queue), never from
+a submission.
+
+**Proposed change** (agent-service only):
+1. **Wait for the recording result.** On `defer_to_growth` turns, await
+   the recording call before the reply is written. It's a single short
+   database transaction. Promotion and planning stay in the background,
+   unchanged. `record_observation` returns `None` for both failure and the
+   dedicated test user, so the turn must tell those apart rather than
+   report a failure that didn't happen.
+2. **Give the reply the verified state, and a fixed acknowledgment.**
+   - The server appends one evidence-backed sentence built from the
+     table above, so the acknowledgment never depends on the model.
+   - The reply model is told, for that turn only, that the submission's
+     status is already covered, that it must not describe the request as
+     queued, started, underway or complete, and that it must not call
+     other tools to submit it.
+   - This applies on both reply paths. On the fast path the one-shot
+     reply comes from the classify call, so the same rule goes into the
+     classify prompt's `deferToGrowth` description.
+3. **Nothing else changes.** No retry changes, no new safety-net check,
+   no routing or regex changes, no 1A changes.
+
+**Known limit, stated up front.** Part 2's instruction to the model is a
+prompt rule, not enforcement. The model may still say "I'm starting that
+now" some of the time (Target 3A measured this kind of variance at about
+3 in 8). If the verification below shows that, the remaining fix is
+detecting present- and future-tense claims of action. That is Target 3B's
+detection work, and would need its own authorization - it is not folded
+into 1B.
+
+**Verification, three suites run and reported separately:**
+- **Submissions** - 8 fresh sessions of one submission phrased the same
+  way. One subject keeps the side effects to a single real research
+  entry. Pass per run: a `growth_observations` row exists for the
+  session; the reply contains the evidence-backed acknowledgment; the
+  reply makes no queued/started/underway/complete claim and doesn't deny
+  the capability; no unrelated tool (e.g. `code_task`) is called.
+- **Status questions** - "What's the status of my research request about
+  quantum computing?" and one about the new subject. Pass: calls
+  `research_task_status`, reply matches the tool result, and no new
+  submission is recorded for that session.
+- **Ordinary research questions** - "What is dark matter?" and "How do
+  xenon dark matter detectors work?" Pass: normal answer, no submission
+  recorded, no acknowledgment sentence.
+- Plus unit tests: the recording is awaited; each of the three
+  acknowledgment states; the test-user case; non-submission turns
+  unchanged.
+
+**Open decision, not included by default.** A status question about a
+request that is recorded but not yet queued (for example while waiting
+for the nightly retry) currently gets "No research found," because
+`research_task_status` reads only the research queue, not Growth. That's
+a truthfulness gap in status reporting, not in submission replies.
+Including it would widen 1B to skills-mcp, so it stays out unless you add
+it.
+
 ---
 
 ## Workstream 3 (third priority): Narrower required-tool fallback
