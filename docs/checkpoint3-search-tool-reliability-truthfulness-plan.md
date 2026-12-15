@@ -847,6 +847,53 @@ broadening (future-commitment detection is Target 3B); no change to the
 dedup threshold for other callers; no change to `EXPLICIT_RESEARCH_REQUEST`
 (`deferToGrowth` already fires 4 of 4 times).
 
+### Target 1A: implemented and verified live (2026-12-15)
+
+Authorized 2026-12-15, separately from 1B, with 1A first. **1B remains
+unauthorized.** Implemented in PR #135 (merged, deployed at `c58584dc`;
+the deployed knowledge-engine build was checked to contain the change).
+
+**Change** (knowledge-engine `db.ts`, `findOverlappingPendingTopic` only):
+the overlap check compares a Growth brief by its `Research topic:` line,
+on both the incoming topic and pending entries. Topics without that
+prefix compare as before, so goal and project-approval dedup is
+unchanged. The threshold (2) is unchanged. No agent-service change was
+needed.
+
+**Verification** (raw results:
+`evaluation/checkpoint3/target1a-queue-integrity-live-verification.json`):
+- **Negative controls, live endpoint:** a same-subject quantum-cryptography
+  brief still dedupes to #191; a plain Porsche topic still dedupes to
+  #190. Neither created an entry.
+- **Positive, end to end from chat:** "Submit a research request about
+  the acoustics of Neolithic chambered cairns" went observation #480 ->
+  opportunity #281 -> proposal #45 (auto-approved) -> learning plan #20 ->
+  **its own queue entry, #192** -> plan complete.
+- **Counterfactual:** under the old full-text check, #192 shares 18 terms
+  with #191 and would have been merged into it, the same failure as the
+  dark-matter request. Under the new check they share none.
+
+**1A acceptance: met** for the stated criterion - a distinct research
+subject gets its own queue entry and is not marked complete through an
+unrelated one. Plain-topic dedup is unaffected.
+
+**Findings from this run, not fixed (outside 1A):**
+- **The planner times out when Ollama is busy.** Plan #20's first attempt
+  hit a 150-second read timeout while Ollama was still serving the chat
+  reply, and the plan was abandoned. Growth's existing retry only runs
+  nightly, so a request can sit "recorded" for most of a day before it is
+  queued. That's how plan #19 finished the day after its request. For
+  this verification the existing retry function was run once by hand
+  (only plan #20 was eligible); nothing was changed. This matters for 1B:
+  "handed to Growth" and "queued" can be hours apart.
+- **The original dark-matter request is not repaired.** It stays merged
+  into #191 and its opportunity (#277) is already `proposed`, so
+  resubmitting won't re-queue it (point 4 above). Re-queuing it would be a
+  manual data change and was not done.
+- **The chat reply was again untruthful:** "I'm starting that now, sir -
+  submitting to search into..." when the request had only been recorded.
+  This is exactly 1B, still unauthorized.
+
 ---
 
 ## Workstream 3 (third priority): Narrower required-tool fallback
