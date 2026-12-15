@@ -1,0 +1,5 @@
+# Build context for staging images built from this directory: only the files
+# they copy (keeps .env.staging out of every build context).
+*
+!seed.mjs
+!postgres-init.sh
