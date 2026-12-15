@@ -520,6 +520,9 @@ Read-only, no code changes, no implementation authorized by this section.
 Implementation freeze held throughout.
 
 **1. Research-submit: intent is lost at classification, not execution.**
+*(Superseded 2026-12-15 - this diagnosis was wrong. Kept as written for
+the audit trail; see "Target 1: investigation-to-proposal" below for the
+corrected chain.)*
 "Submit a research request about dark matter detection methods" called
 `status_overview()` with no args, which returned an unrelated dump of
 coding tasks and research-queue entries. Traced via `respond.py`:
@@ -669,16 +672,30 @@ fix, if and when one is authorized.
 superseding the earlier flip-count framing:**
 
 1. **Research-submit capability exposure and truthful completion
-   reporting.** Traced above: no path exists for the model to actually
-   submit a new research request (not a missing regex alone - the
-   capability itself isn't exposed as a callable action), and the
-   fallback behavior both calls the wrong tool and reports a
-   self-contradicting false completion. Two separable questions for a
-   future fix to scope independently: (a) should `defer_to_growth`'s
-   coverage widen (regex and/or model-judgment), and (b) should the
-   reply-formatting/leakage bug (raw reasoning text reaching the user)
-   be fixed regardless, since it would resurface on any other routing
-   miss too.
+   reporting.** *(Summary amended 2026-12-15; see "Target 1:
+   investigation-to-proposal" below.)* Growth records the request, but
+   its queue deduplication can merge distinct research subjects based on
+   generic shared brief headings. The request may consequently be marked
+   complete without receiving its own queue entry. Separately, the model
+   is not informed about the background submission and produces
+   inconsistent, sometimes dishonest responses. Evidence limitation: the
+   merge for the original request is inferred from code order and a
+   reproduced overlap against the live queue, not directly observed -
+   the 2026-12-09/10 logs were lost to redeploys. Split into two
+   separately authorizable criteria: **1A research queue integrity**
+   (distinct research requests must receive distinct queue entries) and
+   **1B truthful submission reporting** (responses must accurately
+   represent the background handoff without claiming unverified
+   execution). Both proposal only, not authorized.
+   - *Superseded diagnosis (kept for the audit trail, retracted
+     2026-12-15):* "no path exists for the model to actually submit a new
+     research request ... the fallback behavior both calls the wrong tool
+     and reports a self-contradicting false completion," with proposed
+     questions about widening `defer_to_growth`'s coverage and fixing
+     reasoning-text leakage. Retracted because `deferToGrowth` fired on
+     every run (`growth_observations` rows 461, 472, 475, 477); the
+     request is lost downstream in Growth's queue, not at
+     classification.
 2. **Calendar argument validation and exception observability.** Traced
    above: a malformed `calculate` call and a timezone-missing
    `calendar_event` call are the first incorrect transformations, but
@@ -722,8 +739,15 @@ session (`cp3b-ws2b-research-2-14e1bd`, row 461) and all three of today's
 runs (rows 472, 475, 477). `EXPLICIT_RESEARCH_REQUEST` doesn't match this
 phrasing, but the classify model's own `deferToGrowth` judgment does. The
 request reaches Growth. It is lost later, and the chat reply separately
-misreports it. The ledger's Target 1 wording above still reflects the old
-diagnosis; it is left unchanged pending a decision on amending it.
+misreports it. The ledger's Target 1 summary above was amended to match
+(2026-12-15); the old diagnosis is kept there, marked superseded.
+
+**Execution states are distinct.** This chain shows five states that must
+never be reported as interchangeable: accepted by Growth, recorded in its
+database, placed in the research queue, started, and completed. The
+current system recorded the request and then reported "complete" without
+it ever being queued. 1A and 1B both depend on keeping these states
+separate.
 
 **Full chain, traced live (3 fresh-session runs of "Submit a research
 request about dark matter detection methods.") plus the Growth and
