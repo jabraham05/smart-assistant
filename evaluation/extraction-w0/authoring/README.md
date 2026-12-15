@@ -1,6 +1,6 @@
 # W0 authoring pack
 
-You write **24–30 short chat messages in your own voice**, the kind you'd
+You write **32 short chat messages in your own voice** (the category minimums below add up to 32; see SPEC.md, amendment 1), the kind you'd
 actually say to Amy. With each one you give the relations that **should** be
 extracted from it. The classifier never sees your gold answers.
 

@@ -37,8 +37,8 @@ def main(path: str) -> int:
         errors.append("duplicate ids")
     by_id = {c.get("id"): c for c in cases}
     cats = Counter(c.get("category") for c in cases)
-    if not 24 <= len(cases) <= 30:
-        errors.append(f"{len(cases)} cases; expected 24-30")
+    if not 24 <= len(cases) <= 32:  # amendment 1: was 30; the category minimums sum to 32
+        errors.append(f"{len(cases)} cases; expected 32 (the category minimums sum to 32)")
     for cat, n in MINIMUMS.items():
         if cats[cat] < n:
             errors.append(f"category {cat}: {cats[cat]} < {n}")

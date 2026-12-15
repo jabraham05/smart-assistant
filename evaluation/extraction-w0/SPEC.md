@@ -78,3 +78,15 @@ only until you decide otherwise.
 | invariant holds, direction ≥ 0.95, routing keeps most correct facts active | WP7 extends `memorableItems` with this form; the activation rule is server-side |
 | invariant holds, direction < 0.95 or most correct facts routed to `proposed` | WP7 writes extractions as `proposed` only, and you confirm them (WP3 path); no auto-activation |
 | invariant violated | the classifier must not write relations; WP7 needs another design (e.g. user-confirmed entry), decided explicitly |
+
+## Amendments
+
+**Amendment 1 (2026-12-14, user-approved), before any case was authored.**
+- **What changed:** the authoring README said 24–30 cases, but its category
+  minimums add up to 32 (16 twin messages + 4 + 3 + 3 + 2 + 2 + 2). The case
+  maximum is raised from 30 to **32**, and the README now says 32 cases.
+- **Files:** only `authoring/README.md` and the count check in `validate.py`.
+- **Unchanged:** every category minimum, every metric, the 0.95 direction
+  threshold, the mandatory invariant, the activation rule, the candidate form,
+  the registry draft, the harness and `score.py`. No evaluation criterion was
+  loosened.
