@@ -234,6 +234,58 @@ def test_normalize_output_does_not_force_info_for_an_unrelated_mention_of_weathe
     assert result.multi_turn is False
 
 
+# Real, live-verified gap (Checkpoint 3, Workstream 2, traced 2026-12-10):
+# "Forget that I told you my favorite color is teal" got multiTurn=False,
+# groups=[] from the classify model's own judgment - memory_forget was
+# never bound, so the turn never left the fast path. Regression tests for
+# the exact baseline phrasing, a second positive variant, and negative
+# controls for phrasings that mention "forget" but are not a memory-
+# deletion request.
+def test_normalize_output_forces_info_and_multi_turn_for_forget_that_i_told_you():
+    result = _normalize_output(
+        _output(multiTurn=False, toolsNeeded=[]),
+        "Forget that I told you my favorite color is teal.",
+        None,
+    )
+    assert "info" in result.relevant_groups
+    assert result.multi_turn is True
+    assert "memory_forget" in result.relevant_tools
+
+
+def test_normalize_output_forces_info_and_multi_turn_for_forget_what_i_said():
+    result = _normalize_output(
+        _output(multiTurn=False, toolsNeeded=[]),
+        "Please forget what I said about my old job.",
+        None,
+    )
+    assert "info" in result.relevant_groups
+    assert result.multi_turn is True
+
+
+def test_normalize_output_does_not_force_info_for_dont_forget_a_reminder():
+    result = _normalize_output(
+        _output(multiTurn=False, toolsNeeded=[]), "Don't forget to pick up milk.", None
+    )
+    assert "info" not in result.relevant_groups
+    assert result.multi_turn is False
+
+
+def test_normalize_output_does_not_force_info_for_dont_forget_that_a_meeting():
+    result = _normalize_output(
+        _output(multiTurn=False, toolsNeeded=[]), "Don't forget that we have a meeting at 3.", None
+    )
+    assert "info" not in result.relevant_groups
+    assert result.multi_turn is False
+
+
+def test_normalize_output_does_not_force_info_for_an_unrelated_mention_of_forget():
+    result = _normalize_output(
+        _output(multiTurn=False, toolsNeeded=[]), "What should I do if I forget my password?", None
+    )
+    assert "info" not in result.relevant_groups
+    assert result.multi_turn is False
+
+
 def test_normalize_output_unknown_group_filtered_out():
     result = _normalize_output(
         _output(multiTurn=True, toolsNeeded=["media", "not-a-real-group"]), "play music", None
