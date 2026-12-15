@@ -192,3 +192,17 @@ approved here):
   may ask, if at all, is a design question for WP7, and falls under the
   proactive-message cooldown convention.
 - P2 to P5 are unchanged.
+
+## Amendment (2026-12-15, user decision D5)
+
+One phrase of the post-W0 decision is superseded: "no extraction is ever
+saved, active or otherwise, without the user's yes". It now reads:
+
+> Nothing becomes an active relation without explicit, recorded user
+> confirmation. Unconfirmed suggestions may be persisted as proposed
+> relations for review, but are never treated as facts.
+
+This lets chat (WP7) and the web review (WP10) share one proposal record
+(D4). It does **not** reverse W0's failed result, and it authorizes no
+automatic activation. The transitions, the expiry rule and the tests are in
+`docs/memory-programme-scope.md` (WP7, C-T1…C-T10).
