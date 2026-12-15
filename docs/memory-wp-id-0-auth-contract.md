@@ -17,10 +17,20 @@ change. WP-ID implementation starts only after you approve this document
 | chat-ui web (`chat-ui/src/lib/identity.ts`) | the browser picks `userId` from a build-time list in localStorage, default `"test"` | **client-chosen identity** |
 | chat-ui `/api/chat` (`app/api/chat/route.ts` → `lib/n8n-client.ts`) | forwards the client's `userId` unchanged to `http://agent-service:3010/webhook` | trusts the client |
 | agent-service `POST /webhook` (`agent-service/src/main.py`) | `user_id = body.userId or "test"`. **No authentication of any kind** | **anyone who can reach it can chat, and write memory, as any user** |
-| agent-service exposure (`docker-compose.yml`) | published on **`0.0.0.0:3010`**. No consumer in the repo uses the host port; all use `agent-service:3010` inside Docker | **bypasses chat-ui's password entirely** from the LAN, or from any network that reaches the host |
+| agent-service exposure (`docker-compose.yml`) | published on **all interfaces, port 3010** (verified 2026-12-15, §1a) | **bypasses chat-ui's password entirely from the home Wi-Fi** |
 | discord-bot (`discord-bot/src/chat-client.ts`) | posts to the same `/webhook` with `userId` = the Discord user's ID | a third, uncontrolled identity source; not covered by D1's "both clients" |
 | agent-service `GET /user-profile?user_id=` (`profile_routes.py`) and chat-ui `/api/amy/user-profile?userId=` | identity from a query parameter | client-chosen identity for reads |
 | memory-engine | already per-caller tokens, with the user from `X-Amy-User-Id` only for allow-listed acting users (WP2/WP3) | correct design; `MEMORY_ACTING_USERS` is empty |
+
+### 1a. Who uses host port 3010 (checked 2026-12-15)
+
+| source | finding |
+|---|---|
+| repo, all file types | **5 developer harnesses** default to `http://localhost:3010/webhook`: `scripts/chat.mjs`, `eval-harness.mjs`, `regression-suite.mjs`, `lookup-questions-test.mjs`, `lookup-questions-test-2.mjs`. Copies are in other worktrees. (An earlier search missed them because it skipped `.mjs` files.) Services and clients (chat-ui, iOS, discord-bot, n8n) use `agent-service:3010` inside Docker |
+| AI coding sessions | Claude and Codex session transcripts on this host contain `localhost:3010` calls. Today's only turn since the 20:22 UTC restart was an end-to-end test session (`cp3t1a-e2e-…`) |
+| this host, outside the repo | no matches in Documents, Projects, source, tool configuration folders or PowerShell profiles; no scheduled task mentions 3010; no active connection at the time of the check. A full home-directory search timed out, so this covers the likely locations, not every file |
+| other machines | **can't be verified from here.** agent-service doesn't log source addresses (no access log), and its logs start at the last restart |
+| reachability | Docker listens on 3010 on all interfaces. Windows Firewall allows Docker Desktop inbound on every port **for the Public profile**, and the home **Wi-Fi is classified Public**: other devices on the home Wi-Fi can reach it. Tailscale is classified Private, with no Docker allow rule, so it's most likely blocked from the tailnet (not tested from another device) |
 
 **Consequence.** Fixing the clients isn't enough. As long as `/webhook` is
 open and published, D1's "clients cannot choose user IDs" is false. The
@@ -86,9 +96,15 @@ logs in with the password. Revisit if the password ever has to change often.
   `MEMORY_ACTING_USERS` is exactly `AMY_OWNER_ID`, plus the test identities
   only where the flag is on. agent-service refuses to start if they disagree
   (ID-T4).
-- **Port 3010 stops being published on the host** (an internal network
-  only). Nothing in the repo uses it from the host. **Confirm no manual or
-  off-repo use before rollout** (open item).
+- **Port 3010 is bound to `127.0.0.1` only** (`"127.0.0.1:3010:3010"`), not
+  unpublished.
+  - The developer harnesses and local AI sessions (§1a) keep working.
+  - The home-Wi-Fi exposure closes.
+  - Under `enforce`, the harnesses also need a caller token: a
+    `dev-harness` caller that may assert test identities only, never the
+    owner.
+  - Removing the host port entirely is possible later, if the harnesses
+    move to `docker exec` or the staging network.
 
 ### 3.3 Reads
 
@@ -157,7 +173,7 @@ change networking beyond unpublishing 3010.
 | ID-T5 | test identities can't be asserted when `AMY_ALLOW_TEST_IDENTITIES` is off | agent-service |
 | ID-T6 | iOS with a missing, revoked or unknown device token → 401 and no memory touched; revoking in chat-ui takes effect on the next request | integration |
 | ID-T7 | `/webhook` without a valid caller token → 401/503, including from inside the Docker network | agent-service |
-| ID-T8 | port 3010 isn't reachable from the host | staging (the WP-STG connectivity harness), then L |
+| ID-T8 | port 3010 accepts only loopback connections: unreachable on the Wi-Fi and Tailscale addresses; `/webhook` refuses a `dev-harness` caller asserting the owner | WP-STG connectivity harness for the token rule; L: a connection attempt from another device on the Wi-Fi |
 | ID-T9 | Discord: a listed user ID → owner; any other → refused, with no memory or LLM call | discord-bot + agent-service |
 | ID-T10 | no raw token appears in any table or log (grep test over logs from a full test run) | CI |
 | ID-T11 | the credentials table stores hashes only; a stolen row can't authenticate | unit |
@@ -177,11 +193,11 @@ under `AMY_OWNER_ID`, with 0 turns under any client-chosen ID.
    stateless tokens still work, on non-memory routes only.
 3. iOS: stop sending `userId`; send a device name at login. Re-login once.
 4. discord-bot: its caller token; `DISCORD_OWNER_USER_IDS`.
-5. Switch agent-service to `enforce`; unpublish 3010; set
-   `MEMORY_ACTING_USERS=<owner>`.
+5. Switch agent-service to `enforce`; give the developer harnesses a
+   `dev-harness` caller token; set `MEMORY_ACTING_USERS=<owner>`.
 6. Verify ID-T2/T6/T8 live. Only then may WP7's real-user writes start.
 
-**Rollback:** set `AGENT_SERVICE_AUTH=log` and republish 3010. Credentials
+**Rollback:** set `AGENT_SERVICE_AUTH=log`. The 127.0.0.1 binding can stay. Credentials
 stay valid. No data migration to undo, except the optional Honcho peer
 rename (§3.5).
 
@@ -202,7 +218,10 @@ Tailscale/HTTPS setup itself.
 5. **Discord:** include it in WP-ID with an allow-listed owner mapping
    (recommended; otherwise it remains an open, client-chosen identity path),
    or disable Discord until a later package.
-6. **Unpublishing port 3010:** confirm nothing outside the repo uses it.
+6. **Port 3010:** bind it to `127.0.0.1` (recommended, per §1a), or
+   unpublish it and move the harnesses. Independently of WP-ID, the
+   loopback binding could be applied now, as a separately approved
+   production change, to close the Wi-Fi exposure.
 7. **Credentials storage:** a dedicated `auth` database owned by chat-ui
    (recommended), or a table in agent-service's database with verification
    through agent-service.
