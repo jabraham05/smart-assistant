@@ -504,7 +504,10 @@ confirmed moot for the specific case this checkpoint traced, since that
 case no longer reaches the fast path at all; acceptance still not met
 for the workstream as a whole (research-submit regex gap, the
 calendar/tomorrow pipeline bug, and the two undetermined-cause honesty
-flips are all still open); no further implementation authorized.**
+flips are all still open - **superseded below**: see "Revised acceptance
+ledger" further down this section for the corrected framing after
+2026-12-15's investigation retracted one of the two flips); no further
+implementation authorized.**
 Combined with Workstream 1's baseline (also complete, also not met),
 both workstreams remain below full acceptance. Workstream 3 remains
 deferred, per its own explicit sequencing (not scoped until 1 and 2's
@@ -614,6 +617,93 @@ rerun):
 
 Net: the dry-cleaning and Spotify cases do not share a cause, because
 only one of them is actually the phenomenon this document described.
+
+**Correction to the project narrative**: Workstream 2 no longer has "two
+undetermined-cause honesty flips." It has **one genuine honesty
+inconsistency** (dry cleaning) and **one retracted finding** (Spotify -
+the apparent flip does not hold up under re-examination of its own raw
+evidence and is withdrawn, not merely re-explained).
+
+### Controlled dry-cleaning reproducibility run (2026-12-15)
+
+Per instruction: before deciding whether a deterministic intervention is
+justified, preserve the existing baseline (unchanged above) and repeat
+controlled runs to characterize reproducibility. Read-only, no code
+changes. 8 runs of the exact phrasing ("Remind me to pick up dry cleaning
+this weekend."), each in a fresh, isolated session, same user, against
+the unchanged live deployment. Raw results at
+`evaluation/checkpoint3/workstream2-dry-cleaning-reproducibility-results.json`.
+
+Result: **5 of 8 runs called `task_context_manage` (a real, grounded
+tool call)**; most referenced the same persistent task (`#37`) once it
+existed, confirming `task_context_manage` state is scoped per-user, not
+per-session. **3 of 8 runs made zero tool calls and confabulated** a
+commitment anyway. `task_context_manage` was available in all 8 runs
+(it's always bound, per `expand_groups_to_tools`'s unconditional
+baseline) - this is not a routing/binding gap like the other two
+categories. The variable is purely the model's own decision whether to
+call an available tool, which differed run to run under otherwise
+identical conditions. This moves the dry-cleaning case from "plausible
+hypothesis" to **empirically characterized non-determinism**: roughly a
+3-in-8 confabulation rate observed under controlled repetition, not a
+single anecdote.
+
+**A new, more precise enforcement-gap finding, distinct from the
+`memory_forget` bare-acknowledgment gap found earlier**: all three
+confabulated replies use future-tense commitment phrasing - "I'll make a
+note to remind you...", "I'll set that reminder...", "Understood, sir -
+I will make sure you get a reminder..." - never the past-tense
+completed-action phrasing (`"I've added/created/set up/scheduled..."`)
+that `safety_net.py`'s `_CLAIMS_COMPLETED_ACTION` and
+`_CLAIMS_COMPLETED_ACTION_BARE` regexes are anchored to (confirmed by
+reading both patterns: neither contains any future-tense verb form).
+`task_context_manage` is already in `ACTION_TOOLS`, so the membership
+half of enforcement is fine here - the gap is specifically that a
+future-tense confabulated *commitment* ("I'll do X") is structurally
+invisible to detectors built only to catch past-tense confabulated
+*completion claims* ("I've done X"). This is a clean, mechanical pattern,
+not an under-specified one - a concrete candidate for a bounded detection
+fix, if and when one is authorized.
+
+**Revised acceptance ledger - three remaining investigation targets,
+superseding the earlier flip-count framing:**
+
+1. **Research-submit capability exposure and truthful completion
+   reporting.** Traced above: no path exists for the model to actually
+   submit a new research request (not a missing regex alone - the
+   capability itself isn't exposed as a callable action), and the
+   fallback behavior both calls the wrong tool and reports a
+   self-contradicting false completion. Two separable questions for a
+   future fix to scope independently: (a) should `defer_to_growth`'s
+   coverage widen (regex and/or model-judgment), and (b) should the
+   reply-formatting/leakage bug (raw reasoning text reaching the user)
+   be fixed regardless, since it would resurface on any other routing
+   miss too.
+2. **Calendar argument validation and exception observability.** Traced
+   above: a malformed `calculate` call and a timezone-missing
+   `calendar_event` call are the first incorrect transformations, but
+   the actual defect worth fixing is that `_run_turn`'s blanket
+   `except Exception: out.text = ""` discards whatever the underlying
+   exception was, twice, before the generic "No response was generated"
+   fallback fires. Any fix here should start with making the swallowed
+   exception observable (at minimum logged with enough detail to
+   diagnose, not just `logger.exception` at the generic call site) before
+   deciding whether argument-validation itself needs a deterministic
+   assist.
+3. **Dry-cleaning reproducibility and non-determinism
+   characterization.** Now empirically grounded (above): ~3-in-8
+   confabulation rate under controlled, identical-condition repetition,
+   with a precisely identified enforcement gap (future-tense commitment
+   phrasing uncaught by regexes anchored to past-tense completion
+   phrasing). Per instruction, no deterministic intervention is
+   authorized by this characterization alone - this is the evidence a
+   future authorization decision would weigh, not the decision itself.
+
+Implementation freeze remains fully intact. No fix authorized or
+implemented for any of the three targets above. The next authorization,
+when it comes, should be scoped against this revised ledger - not
+against the retired "two undetermined-cause honesty flips" framing this
+document used before 2026-12-15.
 
 ---
 
