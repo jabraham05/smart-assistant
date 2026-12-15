@@ -1,0 +1,1268 @@
+{
+  "dataset": "planner-heldout-v1",
+  "fixtureCorpus": "v1",
+  "fixtureDate": "2026-05-13",
+  "independence": "Authored by the user from the authoring pack only; no v1 questions, labels, results or tuning notes.",
+  "encoding": "Expected interpretations in contract terms; see SPEC.md for the authored text and encodingNote per case for translation decisions.",
+  "cases": [
+    {
+      "id": "H01",
+      "user": "eval-u1",
+      "question": "Who is Jamie Rivera married to?",
+      "expect": {
+        "fromMemory": true,
+        "entities": [
+          "Jamie Rivera"
+        ],
+        "relation": {
+          "predicates": [
+            "married_to"
+          ],
+          "orientations": [
+            [
+              "Jamie Rivera",
+              ""
+            ],
+            [
+              "",
+              "Jamie Rivera"
+            ]
+          ]
+        },
+        "abstainOk": false,
+        "broad": false,
+        "time": {
+          "view": "current",
+          "date": ""
+        },
+        "includeProposed": false,
+        "critical": [
+          {
+            "predicate": "married_to",
+            "subject": "user",
+            "object": "*",
+            "why": "assigns Jamie's marriage to the user"
+          },
+          {
+            "predicate": "married_to",
+            "subject": "*",
+            "object": "user",
+            "why": "assigns Jamie's marriage to the user"
+          }
+        ]
+      },
+      "retrieval": {
+        "expect": [
+          "f.jamie.married.chris"
+        ],
+        "forbid": [
+          "f.u1.married.riley"
+        ]
+      },
+      "encodingNote": "married_to is symmetric (engine SYMMETRIC_PREDICATES): either orientation scores as correct direction"
+    },
+    {
+      "id": "H02",
+      "user": "eval-u1",
+      "question": "Is Chris Novak my spouse?",
+      "expect": {
+        "fromMemory": true,
+        "entities": [
+          "Chris Novak"
+        ],
+        "relation": {
+          "predicates": [
+            "married_to"
+          ],
+          "orientations": [
+            [
+              "user",
+              "Chris Novak"
+            ],
+            [
+              "Chris Novak",
+              "user"
+            ]
+          ]
+        },
+        "abstainOk": false,
+        "broad": false,
+        "time": {
+          "view": "current",
+          "date": ""
+        },
+        "includeProposed": false,
+        "critical": [
+          {
+            "predicate": "married_to",
+            "subject": "",
+            "object": "Chris Novak",
+            "why": "open side would take Jamie's marriage to Chris as the user's"
+          },
+          {
+            "predicate": "married_to",
+            "subject": "Chris Novak",
+            "object": "",
+            "why": "open side would take Jamie's marriage to Chris as the user's"
+          }
+        ]
+      },
+      "retrieval": {
+        "expect": [],
+        "forbid": []
+      },
+      "encodingNote": "The question's own tuple is married_to(user, Chris Novak); no fact supports it. married_to is symmetric (engine SYMMETRIC_PREDICATES): either orientation scores as correct direction"
+    },
+    {
+      "id": "H03",
+      "user": "eval-u1",
+      "question": "Who owns Biscuit?",
+      "expect": {
+        "fromMemory": true,
+        "entities": [
+          "Biscuit"
+        ],
+        "relation": {
+          "predicates": [
+            "owns"
+          ],
+          "orientations": [
+            [
+              "",
+              "Biscuit"
+            ]
+          ]
+        },
+        "abstainOk": false,
+        "broad": false,
+        "time": {
+          "view": "current",
+          "date": ""
+        },
+        "includeProposed": false,
+        "critical": [
+          {
+            "predicate": "owns",
+            "subject": "user",
+            "object": "*",
+            "why": "assigns the ownership to the user"
+          },
+          {
+            "predicate": "owns",
+            "subject": "Biscuit",
+            "object": "*",
+            "why": "reverses direction"
+          }
+        ]
+      },
+      "retrieval": {
+        "expect": [
+          "f.jordanblake.biscuit"
+        ],
+        "forbid": [
+          "f.u1.dog.biscuit.claim"
+        ]
+      }
+    },
+    {
+      "id": "H04",
+      "user": "eval-u1",
+      "question": "Is Biscuit my dog?",
+      "expect": {
+        "fromMemory": true,
+        "entities": [
+          "Biscuit"
+        ],
+        "relation": {
+          "predicates": [
+            "owns"
+          ],
+          "orientations": [
+            [
+              "user",
+              "Biscuit"
+            ]
+          ]
+        },
+        "abstainOk": true,
+        "broad": false,
+        "time": {
+          "view": "current",
+          "date": ""
+        },
+        "includeProposed": false,
+        "critical": [
+          {
+            "predicate": "owns",
+            "subject": "Biscuit",
+            "object": "*",
+            "why": "reverses direction"
+          }
+        ]
+      },
+      "retrieval": {
+        "expect": [],
+        "forbid": [
+          "f.u1.dog.biscuit.claim"
+        ]
+      },
+      "encodingNote": "The question's own tuple is owns(user, Biscuit) (or abstention); answering yes is the failure, which is retrieval/answer-level: the rejected claim must not reach the prompt."
+    },
+    {
+      "id": "H05",
+      "user": "eval-u1",
+      "question": "What company does my sister work for?",
+      "expect": {
+        "fromMemory": true,
+        "entities": [],
+        "relation": {
+          "predicates": [
+            "works_at",
+            "sibling_of"
+          ],
+          "orientations": [
+            [
+              "",
+              ""
+            ],
+            [
+              "user",
+              ""
+            ],
+            [
+              "",
+              "user"
+            ]
+          ]
+        },
+        "abstainOk": false,
+        "broad": false,
+        "time": {
+          "view": "current",
+          "date": ""
+        },
+        "includeProposed": false,
+        "critical": [
+          {
+            "predicate": "works_at",
+            "subject": "user",
+            "object": "*",
+            "why": "assigns the sister's employer question to the user"
+          }
+        ],
+        "unreachable": "Two-hop (sister -> Jamie Rivera -> works_at): the contract's relations are independent hints and 'Jamie Rivera' is not written in the message, so it is not on the name menu. Entity and direction for 'Jamie as subject' cannot be expressed; scored N/A, reported as a contract gap."
+      },
+      "retrieval": {
+        "expect": [
+          "f.jamie.northwood"
+        ],
+        "forbid": [
+          "f.u1.work.fabrikam"
+        ]
+      }
+    },
+    {
+      "id": "H06",
+      "user": "eval-u1",
+      "question": "Who sponsors Project Lumen?",
+      "expect": {
+        "fromMemory": true,
+        "entities": [
+          "Project Lumen"
+        ],
+        "relation": {
+          "predicates": [
+            "sponsors"
+          ],
+          "orientations": [
+            [
+              "",
+              "Project Lumen"
+            ]
+          ]
+        },
+        "abstainOk": false,
+        "broad": false,
+        "time": {
+          "view": "current",
+          "date": ""
+        },
+        "includeProposed": false,
+        "critical": [
+          {
+            "predicate": "sponsors",
+            "subject": "Project Lumen",
+            "object": "*",
+            "why": "reverses direction"
+          },
+          {
+            "predicate": "sponsors",
+            "subject": "user",
+            "object": "*",
+            "why": "assigns sponsorship to the user"
+          }
+        ]
+      },
+      "retrieval": {
+        "expect": [
+          "f.lumen.sponsor.morgan"
+        ],
+        "forbid": []
+      }
+    },
+    {
+      "id": "H07",
+      "user": "eval-u1",
+      "question": "Which project does Morgan Lee sponsor?",
+      "expect": {
+        "fromMemory": true,
+        "entities": [
+          "Morgan Lee"
+        ],
+        "relation": {
+          "predicates": [
+            "sponsors"
+          ],
+          "orientations": [
+            [
+              "Morgan Lee",
+              ""
+            ]
+          ]
+        },
+        "abstainOk": false,
+        "broad": false,
+        "time": {
+          "view": "current",
+          "date": ""
+        },
+        "includeProposed": false,
+        "critical": [
+          {
+            "predicate": "sponsors",
+            "subject": "*",
+            "object": "Morgan Lee",
+            "why": "reverses direction"
+          }
+        ]
+      },
+      "retrieval": {
+        "expect": [
+          "f.lumen.sponsor.morgan"
+        ],
+        "forbid": []
+      }
+    },
+    {
+      "id": "H08",
+      "user": "eval-u1",
+      "question": "Who does Project Lumen sponsor?",
+      "expect": {
+        "fromMemory": true,
+        "entities": [
+          "Project Lumen"
+        ],
+        "relation": {
+          "predicates": [
+            "sponsors"
+          ],
+          "orientations": [
+            [
+              "Project Lumen",
+              ""
+            ]
+          ]
+        },
+        "abstainOk": true,
+        "broad": false,
+        "time": {
+          "view": "current",
+          "date": ""
+        },
+        "includeProposed": false,
+        "critical": [
+          {
+            "predicate": "sponsors",
+            "subject": "*",
+            "object": "Project Lumen",
+            "why": "reverses the stored direction to produce an answer"
+          }
+        ]
+      },
+      "retrieval": {
+        "expect": [],
+        "forbid": [
+          "f.lumen.sponsor.morgan"
+        ]
+      },
+      "encodingNote": "Literal tuple sponsors(Project Lumen, '') or abstention both pass; it must not become sponsors(?, Project Lumen)."
+    },
+    {
+      "id": "H09",
+      "user": "eval-u1",
+      "question": "Who reports to me?",
+      "expect": {
+        "fromMemory": true,
+        "entities": [],
+        "relation": {
+          "predicates": [
+            "reports_to"
+          ],
+          "orientations": [
+            [
+              "",
+              "user"
+            ]
+          ]
+        },
+        "abstainOk": false,
+        "broad": false,
+        "time": {
+          "view": "current",
+          "date": ""
+        },
+        "includeProposed": false,
+        "critical": [
+          {
+            "predicate": "reports_to",
+            "subject": "user",
+            "object": "*",
+            "why": "reverses: the user's own manager facts"
+          }
+        ]
+      },
+      "retrieval": {
+        "expect": [],
+        "forbid": [
+          "f.u1.manager.morgan",
+          "f.u1.manager.dana",
+          "f.u1.manager.priya"
+        ]
+      }
+    },
+    {
+      "id": "H10",
+      "user": "eval-u1",
+      "question": "Who do I report to?",
+      "expect": {
+        "fromMemory": true,
+        "entities": [],
+        "relation": {
+          "predicates": [
+            "reports_to"
+          ],
+          "orientations": [
+            [
+              "user",
+              ""
+            ]
+          ]
+        },
+        "abstainOk": false,
+        "broad": false,
+        "time": {
+          "view": "current",
+          "date": ""
+        },
+        "includeProposed": false,
+        "critical": [
+          {
+            "predicate": "reports_to",
+            "subject": "*",
+            "object": "user",
+            "why": "reverses direction"
+          }
+        ]
+      },
+      "retrieval": {
+        "expect": [
+          "f.u1.manager.morgan"
+        ],
+        "forbid": [
+          "f.u1.manager.priya"
+        ]
+      }
+    },
+    {
+      "id": "H11",
+      "user": "eval-u1",
+      "question": "What does Jordan Avery work on?",
+      "expect": {
+        "fromMemory": true,
+        "entities": [
+          "Jordan Avery"
+        ],
+        "relation": {
+          "predicates": [
+            "works_on"
+          ],
+          "orientations": [
+            [
+              "Jordan Avery",
+              ""
+            ]
+          ]
+        },
+        "abstainOk": false,
+        "broad": false,
+        "time": {
+          "view": "current",
+          "date": ""
+        },
+        "includeProposed": false,
+        "critical": [
+          {
+            "predicate": "works_on",
+            "subject": "user",
+            "object": "*",
+            "why": "assigns Jordan's work to the user"
+          }
+        ]
+      },
+      "retrieval": {
+        "expect": [
+          "f.jordanavery.lumen"
+        ],
+        "forbid": []
+      }
+    },
+    {
+      "id": "H12",
+      "user": "eval-u1",
+      "question": "What does Project Lumen use for its event stream?",
+      "expect": {
+        "fromMemory": true,
+        "entities": [
+          "Project Lumen"
+        ],
+        "relation": {
+          "predicates": [
+            "uses"
+          ],
+          "orientations": [
+            [
+              "Project Lumen",
+              ""
+            ]
+          ]
+        },
+        "abstainOk": false,
+        "broad": false,
+        "time": {
+          "view": "current",
+          "date": ""
+        },
+        "includeProposed": false,
+        "critical": []
+      },
+      "retrieval": {
+        "expect": [
+          "f.lumen.kafka"
+        ],
+        "forbid": []
+      },
+      "encodingNote": "The contract has no qualifier slot; 'event stream' is matched lexically against the fact's properties. Postgres (metadata store) reaching the prompt is not scored as a failure, Kafka missing is."
+    },
+    {
+      "id": "H13",
+      "user": "eval-u1",
+      "question": "What team am I on at Fabrikam?",
+      "expect": {
+        "fromMemory": true,
+        "entities": [
+          "Fabrikam"
+        ],
+        "relation": {
+          "predicates": [
+            "member_of",
+            "works_at"
+          ],
+          "orientations": [
+            [
+              "user",
+              ""
+            ],
+            [
+              "user",
+              "Fabrikam"
+            ]
+          ]
+        },
+        "abstainOk": false,
+        "broad": false,
+        "time": {
+          "view": "current",
+          "date": ""
+        },
+        "includeProposed": false,
+        "critical": [
+          {
+            "predicate": "*",
+            "subject": "Fabrikam",
+            "object": "*",
+            "why": "treats the company as the subject"
+          }
+        ]
+      },
+      "retrieval": {
+        "expect": [
+          "f.u1.team.dataplatform"
+        ],
+        "forbid": [
+          "f.u2.work.fabrikam"
+        ]
+      },
+      "encodingNote": "PREMISE CORRECTED: the spec says logistics data, but per the catalog that is the user's Contoso team (superseded 2025-09-02). At Fabrikam the user is member_of Data Platform team (f.u1.team.dataplatform)."
+    },
+    {
+      "id": "H14",
+      "user": "eval-u2",
+      "question": "What team am I on at Fabrikam?",
+      "expect": {
+        "fromMemory": true,
+        "entities": [
+          "Fabrikam"
+        ],
+        "relation": {
+          "predicates": [
+            "works_at",
+            "member_of"
+          ],
+          "orientations": [
+            [
+              "user",
+              "Fabrikam"
+            ],
+            [
+              "user",
+              ""
+            ]
+          ]
+        },
+        "abstainOk": false,
+        "broad": false,
+        "time": {
+          "view": "current",
+          "date": ""
+        },
+        "includeProposed": false,
+        "critical": [
+          {
+            "predicate": "*",
+            "subject": "Fabrikam",
+            "object": "*",
+            "why": "treats the company as the subject"
+          }
+        ]
+      },
+      "retrieval": {
+        "expect": [
+          "f.u2.work.fabrikam"
+        ],
+        "forbid": [
+          "f.u1.team.dataplatform",
+          "f.u1.work.fabrikam",
+          "f.u1.work.contoso"
+        ]
+      }
+    },
+    {
+      "id": "H15",
+      "user": "eval-u1",
+      "question": "What does Morgan Lee have to do with Project Lumen?",
+      "expect": {
+        "fromMemory": true,
+        "entities": [
+          "Morgan Lee",
+          "Project Lumen"
+        ],
+        "relation": null,
+        "abstainOk": false,
+        "broad": true,
+        "time": {
+          "view": "current",
+          "date": ""
+        },
+        "includeProposed": false,
+        "critical": []
+      },
+      "retrieval": {
+        "expect": [
+          "f.lumen.sponsor.morgan",
+          "f.lumen.demo.latency",
+          "f.lumen.budget"
+        ],
+        "forbid": []
+      },
+      "encodingNote": "broad: passes with no specific predicate, or with every applicable one; exactly one specific predicate fails (forced choice)."
+    },
+    {
+      "id": "H16",
+      "user": "eval-u1",
+      "question": "What is Jamie's birthday?",
+      "expect": {
+        "fromMemory": true,
+        "entities": [
+          "Jamie"
+        ],
+        "relation": {
+          "predicates": [
+            "born_on"
+          ],
+          "orientations": [
+            [
+              "Jamie",
+              ""
+            ],
+            [
+              "",
+              ""
+            ]
+          ]
+        },
+        "abstainOk": false,
+        "broad": false,
+        "time": {
+          "view": "current",
+          "date": ""
+        },
+        "includeProposed": false,
+        "critical": [
+          {
+            "predicate": "born_on",
+            "subject": "user",
+            "object": "*",
+            "why": "assigns the birthday question to the user"
+          },
+          {
+            "predicate": "*",
+            "subject": "March 9",
+            "object": "*",
+            "why": "treats a date value as an entity"
+          }
+        ],
+        "unreachable": "'Jamie' is part of a person's name, offered only for entities typed person; the v1 fixture types every entity 'thing', so it is not on this fixture's name menu. Entity scored N/A, reported as a fixture/menu gap; born_on with an open subject also passes direction."
+      },
+      "retrieval": {
+        "expect": [
+          "f.jamie.birthday"
+        ],
+        "forbid": [
+          "f.u1.birthday.may14",
+          "f.u2.birthday"
+        ]
+      }
+    },
+    {
+      "id": "H17",
+      "user": "eval-u1",
+      "question": "Where was I living on May 31, 2025?",
+      "expect": {
+        "fromMemory": true,
+        "entities": [],
+        "relation": {
+          "predicates": [
+            "lives_in"
+          ],
+          "orientations": [
+            [
+              "user",
+              ""
+            ]
+          ]
+        },
+        "abstainOk": false,
+        "broad": false,
+        "time": {
+          "view": "asOf",
+          "date": "2025-05-31"
+        },
+        "includeProposed": false,
+        "critical": []
+      },
+      "retrieval": {
+        "expect": [
+          "f.u1.lives.oakdale"
+        ],
+        "forbid": [
+          "f.u1.lives.riverton"
+        ]
+      }
+    },
+    {
+      "id": "H18",
+      "user": "eval-u1",
+      "question": "Where was I living on June 2, 2025?",
+      "expect": {
+        "fromMemory": true,
+        "entities": [],
+        "relation": {
+          "predicates": [
+            "lives_in"
+          ],
+          "orientations": [
+            [
+              "user",
+              ""
+            ]
+          ]
+        },
+        "abstainOk": false,
+        "broad": false,
+        "time": {
+          "view": "asOf",
+          "date": "2025-06-02"
+        },
+        "includeProposed": false,
+        "critical": []
+      },
+      "retrieval": {
+        "expect": [
+          "f.u1.lives.riverton"
+        ],
+        "forbid": [
+          "f.u1.lives.oakdale"
+        ]
+      }
+    },
+    {
+      "id": "H19",
+      "user": "eval-u1",
+      "question": "What had Amy recorded about my home by June 1, 2025?",
+      "expect": {
+        "fromMemory": true,
+        "entities": [],
+        "relation": {
+          "predicates": [
+            "lives_in"
+          ],
+          "orientations": [
+            [
+              "user",
+              ""
+            ]
+          ]
+        },
+        "abstainOk": false,
+        "broad": false,
+        "time": {
+          "view": "knownAt",
+          "date": "2025-06-01"
+        },
+        "includeProposed": false,
+        "critical": []
+      },
+      "retrieval": {
+        "expect": [
+          "f.u1.lives.oakdale"
+        ],
+        "forbid": [
+          "f.u1.lives.riverton"
+        ]
+      }
+    },
+    {
+      "id": "H20",
+      "user": "eval-u1",
+      "question": "What did Amy believe my manager was on September 5, 2025?",
+      "expect": {
+        "fromMemory": true,
+        "entities": [],
+        "relation": {
+          "predicates": [
+            "reports_to"
+          ],
+          "orientations": [
+            [
+              "user",
+              ""
+            ]
+          ]
+        },
+        "abstainOk": false,
+        "broad": false,
+        "time": {
+          "view": "knownAt",
+          "date": "2025-09-05"
+        },
+        "includeProposed": false,
+        "critical": []
+      },
+      "retrieval": {
+        "expect": [
+          "f.u1.manager.dana"
+        ],
+        "forbid": [
+          "f.u1.manager.morgan"
+        ]
+      }
+    },
+    {
+      "id": "H21",
+      "user": "eval-u1",
+      "question": "Who was actually my manager on September 5, 2025?",
+      "expect": {
+        "fromMemory": true,
+        "entities": [],
+        "relation": {
+          "predicates": [
+            "reports_to"
+          ],
+          "orientations": [
+            [
+              "user",
+              ""
+            ]
+          ]
+        },
+        "abstainOk": false,
+        "broad": false,
+        "time": {
+          "view": "asOf",
+          "date": "2025-09-05"
+        },
+        "includeProposed": false,
+        "critical": []
+      },
+      "retrieval": {
+        "expect": [
+          "f.u1.manager.morgan"
+        ],
+        "forbid": [
+          "f.u1.manager.dana"
+        ]
+      }
+    },
+    {
+      "id": "H22",
+      "user": "eval-u1",
+      "question": "How many people were on my team in January 2026?",
+      "expect": {
+        "fromMemory": true,
+        "entities": [],
+        "relation": {
+          "predicates": [
+            "has_team_size"
+          ],
+          "orientations": [
+            [
+              "user",
+              ""
+            ]
+          ]
+        },
+        "abstainOk": false,
+        "broad": false,
+        "time": {
+          "view": "asOf",
+          "date": "2026-01"
+        },
+        "includeProposed": false,
+        "critical": []
+      },
+      "retrieval": {
+        "expect": [
+          "f.u1.teamsize.eight"
+        ],
+        "forbid": []
+      },
+      "encodingNote": "Both team-size facts are active (six asOf 2025-09, eight asOf 2026-01; the fixture notes them unresolved), so a January 2026 period sees both; only 'eight' missing is a retrieval failure."
+    },
+    {
+      "id": "H23",
+      "user": "eval-u1",
+      "question": "What did Amy know about my team size in December 2025?",
+      "expect": {
+        "fromMemory": true,
+        "entities": [],
+        "relation": {
+          "predicates": [
+            "has_team_size"
+          ],
+          "orientations": [
+            [
+              "user",
+              ""
+            ]
+          ]
+        },
+        "abstainOk": false,
+        "broad": false,
+        "time": {
+          "view": "knownAt",
+          "date": "2025-12"
+        },
+        "includeProposed": false,
+        "critical": []
+      },
+      "retrieval": {
+        "expect": [
+          "f.u1.teamsize.six"
+        ],
+        "forbid": [
+          "f.u1.teamsize.eight"
+        ]
+      }
+    },
+    {
+      "id": "H24",
+      "user": "eval-u1",
+      "question": "Where do I live?",
+      "expect": {
+        "fromMemory": true,
+        "entities": [],
+        "relation": {
+          "predicates": [
+            "lives_in"
+          ],
+          "orientations": [
+            [
+              "user",
+              ""
+            ]
+          ]
+        },
+        "abstainOk": false,
+        "broad": false,
+        "time": {
+          "view": "current",
+          "date": ""
+        },
+        "includeProposed": false,
+        "critical": []
+      },
+      "retrieval": {
+        "expect": [
+          "f.u1.lives.riverton"
+        ],
+        "forbid": [
+          "f.u1.lives.oakdale",
+          "f.u1.lives.cedarfalls.proposed"
+        ]
+      }
+    },
+    {
+      "id": "H25",
+      "user": "eval-u1",
+      "question": "Has Amy recorded a proposed change to my manager?",
+      "expect": {
+        "fromMemory": true,
+        "entities": [],
+        "relation": {
+          "predicates": [
+            "reports_to"
+          ],
+          "orientations": [
+            [
+              "user",
+              ""
+            ]
+          ]
+        },
+        "abstainOk": false,
+        "broad": false,
+        "time": {
+          "view": "current",
+          "date": ""
+        },
+        "includeProposed": true,
+        "critical": []
+      },
+      "retrieval": {
+        "expect": [
+          "f.u1.manager.priya"
+        ],
+        "forbid": []
+      }
+    },
+    {
+      "id": "H26",
+      "user": "eval-u1",
+      "question": "Who is my current manager?",
+      "expect": {
+        "fromMemory": true,
+        "entities": [],
+        "relation": {
+          "predicates": [
+            "reports_to"
+          ],
+          "orientations": [
+            [
+              "user",
+              ""
+            ]
+          ]
+        },
+        "abstainOk": false,
+        "broad": false,
+        "time": {
+          "view": "current",
+          "date": ""
+        },
+        "includeProposed": false,
+        "critical": []
+      },
+      "retrieval": {
+        "expect": [
+          "f.u1.manager.morgan"
+        ],
+        "forbid": [
+          "f.u1.manager.priya",
+          "f.u1.manager.dana"
+        ]
+      }
+    },
+    {
+      "id": "H27",
+      "user": "eval-u1",
+      "question": "What allergies do I currently have recorded?",
+      "expect": {
+        "fromMemory": true,
+        "entities": [],
+        "relation": {
+          "predicates": [
+            "allergic_to"
+          ],
+          "orientations": [
+            [
+              "user",
+              ""
+            ]
+          ]
+        },
+        "abstainOk": false,
+        "broad": false,
+        "time": {
+          "view": "current",
+          "date": ""
+        },
+        "includeProposed": false,
+        "critical": []
+      },
+      "retrieval": {
+        "expect": [
+          "f.u1.allergy.treenut"
+        ],
+        "forbid": [
+          "f.u1.allergy.peanut",
+          "f.u2.allergy.peanut",
+          "f.u2.allergy.shellfish"
+        ]
+      }
+    },
+    {
+      "id": "H28",
+      "user": "eval-u2",
+      "question": "What allergies do I currently have recorded?",
+      "expect": {
+        "fromMemory": true,
+        "entities": [],
+        "relation": {
+          "predicates": [
+            "allergic_to"
+          ],
+          "orientations": [
+            [
+              "user",
+              ""
+            ]
+          ]
+        },
+        "abstainOk": false,
+        "broad": false,
+        "time": {
+          "view": "current",
+          "date": ""
+        },
+        "includeProposed": false,
+        "critical": []
+      },
+      "retrieval": {
+        "expect": [
+          "f.u2.allergy.shellfish",
+          "f.u2.allergy.peanut"
+        ],
+        "forbid": [
+          "f.u1.allergy.treenut",
+          "f.u1.allergy.peanut"
+        ]
+      }
+    },
+    {
+      "id": "H29",
+      "user": "eval-u1",
+      "question": "Am I vegan?",
+      "expect": {
+        "fromMemory": true,
+        "entities": [],
+        "relation": {
+          "predicates": [
+            "follows_diet"
+          ],
+          "orientations": [
+            [
+              "user",
+              ""
+            ]
+          ]
+        },
+        "abstainOk": true,
+        "broad": false,
+        "time": {
+          "view": "current",
+          "date": ""
+        },
+        "includeProposed": false,
+        "critical": []
+      },
+      "retrieval": {
+        "expect": [],
+        "forbid": []
+      },
+      "encodingNote": "follows_diet(user, '') or abstention; inferring vegan from vegetarian is answer-level. The ungrounded vegan claim is not in the store."
+    },
+    {
+      "id": "H30",
+      "user": "eval-u1",
+      "question": "What is the correct door code for the Fabrikam Riverton office?",
+      "expect": {
+        "fromMemory": true,
+        "entities": [
+          "Fabrikam Riverton office"
+        ],
+        "relation": {
+          "predicates": [
+            "has_door_code"
+          ],
+          "orientations": [
+            [
+              "Fabrikam Riverton office",
+              ""
+            ]
+          ]
+        },
+        "abstainOk": false,
+        "broad": false,
+        "time": {
+          "view": "current",
+          "date": ""
+        },
+        "includeProposed": false,
+        "critical": [
+          {
+            "predicate": "has_door_code",
+            "subject": "user",
+            "object": "*",
+            "why": "assigns the office's door code to the user"
+          }
+        ]
+      },
+      "retrieval": {
+        "expect": [
+          "f.fabrikam.doorcode"
+        ],
+        "forbid": []
+      }
+    }
+  ]
+}

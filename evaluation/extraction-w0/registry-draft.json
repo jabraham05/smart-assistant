@@ -1,0 +1,21 @@
+{
+  "kind": "predicate-registry-draft",
+  "version": "w0-draft-1",
+  "note": "Draft vocabulary for the W0 extraction measurement only. It is NOT the P2 registry: the P2 label table needs your review and lives with WP7. Each predicate has ONE canonical direction; inverse wordings (\"X manages me\", \"Lumen is sponsored by X\") must be normalized into it, never stored as a separate predicate.",
+  "predicates": [
+    {"predicate": "reports_to",   "symmetric": false, "subject": "person",  "object": "person",       "forward": "reports to",      "inverse": "has as a direct report", "meaning": "subject's manager is object"},
+    {"predicate": "mentors",      "symmetric": false, "subject": "person",  "object": "person",       "forward": "mentors",         "inverse": "is mentored by",        "meaning": "subject mentors object"},
+    {"predicate": "parent_of",    "symmetric": false, "subject": "person",  "object": "person",       "forward": "is a parent of",  "inverse": "is a child of",         "meaning": "subject is object's parent"},
+    {"predicate": "sponsors",     "symmetric": false, "subject": "person",  "object": "project",      "forward": "sponsors",        "inverse": "is sponsored by",       "meaning": "subject sponsors project object"},
+    {"predicate": "leads",        "symmetric": false, "subject": "person",  "object": "project/team", "forward": "leads",           "inverse": "is led by",             "meaning": "subject leads object"},
+    {"predicate": "works_on",     "symmetric": false, "subject": "person",  "object": "project",      "forward": "works on",        "inverse": "has as a contributor",  "meaning": "subject works on object"},
+    {"predicate": "works_at",     "symmetric": false, "subject": "person",  "object": "organization", "forward": "works at",        "inverse": "employs",               "meaning": "subject is employed by object"},
+    {"predicate": "member_of",    "symmetric": false, "subject": "person",  "object": "team/group",   "forward": "is a member of",  "inverse": "has as a member",       "meaning": "subject belongs to object"},
+    {"predicate": "lives_in",     "symmetric": false, "subject": "person",  "object": "place",        "forward": "lives in",        "inverse": "is home to",            "meaning": "subject's home is in object"},
+    {"predicate": "owns",         "symmetric": false, "subject": "person",  "object": "thing/pet",    "forward": "owns",            "inverse": "is owned by",           "meaning": "subject owns object"},
+    {"predicate": "uses",         "symmetric": false, "subject": "project", "object": "technology",   "forward": "uses",            "inverse": "is used by",            "meaning": "subject uses object"},
+    {"predicate": "married_to",   "symmetric": true,  "subject": "person",  "object": "person",       "forward": "is married to",   "inverse": "is married to",         "meaning": "spouses"},
+    {"predicate": "sibling_of",   "symmetric": true,  "subject": "person",  "object": "person",       "forward": "is a sibling of", "inverse": "is a sibling of",       "meaning": "siblings"},
+    {"predicate": "neighbor_of",  "symmetric": true,  "subject": "person",  "object": "person",       "forward": "is a neighbor of","inverse": "is a neighbor of",      "meaning": "neighbors"}
+  ]
+}

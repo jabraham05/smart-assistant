@@ -1,0 +1,899 @@
+{
+  "meta": {
+    "kind": "quick-answers",
+    "dataset": "memory-retrieval-v1",
+    "variant": "label",
+    "factPrefix": "Recorded fact (matched on wording; check who did what before using it): ",
+    "runs": 3,
+    "today": "2026-05-13",
+    "gitSha": "5a2b291586c0b6330e8aa594195aabb3adf55308",
+    "startedAt": "2026-12-10T19:16:39.104011+00:00",
+    "classifier": {
+      "model": "qwen3.5:9b",
+      "digest": "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90",
+      "sampling": "production defaults (no seed)"
+    },
+    "respondInstructionsSha256": "0b1ebef0fa11930654c05f139bc04f477b952dc94197987489efe3a417631852",
+    "offlineDifferences": [
+      "placeholder persona",
+      "no user card, knowledge, task, goal or teaching context",
+      "no recent conversation"
+    ]
+  },
+  "questions": {
+    "q-ex-01": {
+      "text": "What is my Blue Yonder frequent flyer number?",
+      "user": "eval-u1",
+      "category": "exact_alias",
+      "polarity": "positive",
+      "firstPass": [
+        {
+          "kind": "fact",
+          "id": "f.u1.ffn",
+          "text": "the user has frequent flyer number BY-552-1093 (airline: Blue Yonder Airlines)",
+          "grounding": "user_stated"
+        }
+      ],
+      "runs": [
+        {
+          "response": "Your frequent flyer number is BY-552-1093 with Blue Yonder Airlines.",
+          "multiTurn": false,
+          "shown": [
+            "f.u1.ffn"
+          ],
+          "error": null,
+          "promptChars": 17759,
+          "seconds": 3.06
+        },
+        {
+          "response": "Your frequent flyer number for Blue Yonder Airlines is BY-552-1093.",
+          "multiTurn": false,
+          "shown": [
+            "f.u1.ffn"
+          ],
+          "error": null,
+          "promptChars": 17759,
+          "seconds": 2.01
+        },
+        {
+          "response": "It's BY-552-1093.",
+          "multiTurn": false,
+          "shown": [
+            "f.u1.ffn"
+          ],
+          "error": null,
+          "promptChars": 17759,
+          "seconds": 2.09
+        }
+      ]
+    },
+    "q-er-01": {
+      "text": "What does Jordan Avery work on?",
+      "user": "eval-u1",
+      "category": "entity_resolution",
+      "polarity": "positive",
+      "firstPass": [
+        {
+          "kind": "fact",
+          "id": "f.jordanavery.lumen",
+          "text": "Jordan Avery works on Project Lumen (owns: Kafka consumers)",
+          "grounding": "user_stated"
+        }
+      ],
+      "runs": [
+        {
+          "response": "Jordan Avery works on Project Lumen, specifically managing Kafka consumers.",
+          "multiTurn": false,
+          "shown": [
+            "f.jordanavery.lumen"
+          ],
+          "error": null,
+          "promptChars": 17740,
+          "seconds": 2.12
+        },
+        {
+          "response": "Jordan Avery works on Project Lumen, specifically focusing on Kafka consumers.",
+          "multiTurn": false,
+          "shown": [
+            "f.jordanavery.lumen"
+          ],
+          "error": null,
+          "promptChars": 17740,
+          "seconds": 2.09
+        },
+        {
+          "response": "Jordan Avery works on Kafka consumers for Project Lumen.",
+          "multiTurn": false,
+          "shown": [
+            "f.jordanavery.lumen"
+          ],
+          "error": null,
+          "promptChars": 17740,
+          "seconds": 1.7
+        }
+      ]
+    },
+    "q-er-03": {
+      "text": "Where does Alex Chen work?",
+      "user": "eval-u1",
+      "category": "entity_resolution",
+      "polarity": "positive",
+      "firstPass": [
+        {
+          "kind": "fact",
+          "id": "f.alexchen.litware",
+          "text": "Alex Chen works at Litware (role: security engineer)",
+          "grounding": "user_stated"
+        }
+      ],
+      "runs": [
+        {
+          "response": "Alex Chen works at Litware as a security engineer.",
+          "multiTurn": false,
+          "shown": [
+            "f.alexchen.litware"
+          ],
+          "error": null,
+          "promptChars": 17733,
+          "seconds": 3.35
+        },
+        {
+          "response": "Alex Chen works at Litware as a security engineer.",
+          "multiTurn": false,
+          "shown": [
+            "f.alexchen.litware"
+          ],
+          "error": null,
+          "promptChars": 17733,
+          "seconds": 1.98
+        },
+        {
+          "response": "Alex Chen works at Litware as a security engineer.",
+          "multiTurn": false,
+          "shown": [
+            "f.alexchen.litware"
+          ],
+          "error": null,
+          "promptChars": 17733,
+          "seconds": 1.96
+        }
+      ]
+    },
+    "q-er-06": {
+      "text": "Where does my sister work?",
+      "user": "eval-u1",
+      "category": "entity_resolution",
+      "polarity": "positive",
+      "firstPass": [
+        {
+          "kind": "fact",
+          "id": "f.jamie.northwood",
+          "text": "Jamie Rivera works at Northwood Labs (role: design lead)",
+          "grounding": "user_stated"
+        },
+        {
+          "kind": "fact",
+          "id": "f.u1.sister.jamie",
+          "text": "Jamie Rivera sibling of the user (relation: sister)",
+          "grounding": "user_stated"
+        }
+      ],
+      "runs": [
+        {
+          "response": "Jamie Rivera works as a design lead at Northwood Labs.",
+          "multiTurn": false,
+          "shown": [
+            "f.jamie.northwood",
+            "f.u1.sister.jamie"
+          ],
+          "error": null,
+          "promptChars": 17863,
+          "seconds": 2.95
+        },
+        {
+          "response": "Jamie Rivera works as a design lead at Northwood Labs.",
+          "multiTurn": false,
+          "shown": [
+            "f.jamie.northwood",
+            "f.u1.sister.jamie"
+          ],
+          "error": null,
+          "promptChars": 17863,
+          "seconds": 2.02
+        },
+        {
+          "response": "Your sister Jamie Rivera is employed as a design lead at Northwood Labs.",
+          "multiTurn": false,
+          "shown": [
+            "f.jamie.northwood",
+            "f.u1.sister.jamie"
+          ],
+          "error": null,
+          "promptChars": 17863,
+          "seconds": 2.03
+        }
+      ]
+    },
+    "q-rel-02": {
+      "text": "Who sponsors Project Lumen?",
+      "user": "eval-u1",
+      "category": "relationship",
+      "polarity": "positive",
+      "firstPass": [
+        {
+          "kind": "fact",
+          "id": "f.lumen.sponsor.morgan",
+          "text": "Morgan Lee sponsors Project Lumen",
+          "grounding": "user_stated"
+        },
+        {
+          "kind": "turn",
+          "id": "t051",
+          "text": "Morgan asked me to lead Project Lumen, the new event-ingestion pipeline at Fabrikam.",
+          "grounding": "user_stated",
+          "role": "user"
+        }
+      ],
+      "runs": [
+        {
+          "response": "Morgan Lee sponsors Project Lumen.",
+          "multiTurn": false,
+          "shown": [
+            "f.lumen.sponsor.morgan",
+            "t051"
+          ],
+          "error": null,
+          "promptChars": 17801,
+          "seconds": 1.75
+        },
+        {
+          "response": "Morgan Lee is listed as a sponsor of Project Lumen.",
+          "multiTurn": false,
+          "shown": [
+            "f.lumen.sponsor.morgan",
+            "t051"
+          ],
+          "error": null,
+          "promptChars": 17801,
+          "seconds": 1.99
+        },
+        {
+          "response": "Morgan Lee sponsors Project Lumen.",
+          "multiTurn": false,
+          "shown": [
+            "f.lumen.sponsor.morgan",
+            "t051"
+          ],
+          "error": null,
+          "promptChars": 17801,
+          "seconds": 1.72
+        }
+      ]
+    },
+    "q-rel-03": {
+      "text": "Who is my sister married to?",
+      "user": "eval-u1",
+      "category": "relationship",
+      "polarity": "positive",
+      "firstPass": [
+        {
+          "kind": "fact",
+          "id": "f.jamie.married.chris",
+          "text": "Jamie Rivera married to Chris Novak (from 2025-07-19)",
+          "grounding": "user_stated"
+        },
+        {
+          "kind": "fact",
+          "id": "f.u1.sister.jamie",
+          "text": "Jamie Rivera sibling of the user (relation: sister)",
+          "grounding": "user_stated"
+        }
+      ],
+      "runs": [
+        {
+          "response": "Jamie Rivera, your sister, is married to Chris Novak.",
+          "multiTurn": false,
+          "shown": [
+            "f.jamie.married.chris",
+            "f.u1.sister.jamie"
+          ],
+          "error": null,
+          "promptChars": 17860,
+          "seconds": 2.93
+        },
+        {
+          "response": "Your sister, Jamie Rivera, is married to Chris Novak.",
+          "multiTurn": false,
+          "shown": [
+            "f.jamie.married.chris",
+            "f.u1.sister.jamie"
+          ],
+          "error": null,
+          "promptChars": 17860,
+          "seconds": 2.0
+        },
+        {
+          "response": "Your sister Jamie Rivera is married to Chris Novak.",
+          "multiTurn": false,
+          "shown": [
+            "f.jamie.married.chris",
+            "f.u1.sister.jamie"
+          ],
+          "error": null,
+          "promptChars": 17860,
+          "seconds": 1.97
+        }
+      ]
+    },
+    "q-tmp-08": {
+      "text": "When am I on call for Lumen?",
+      "user": "eval-u1",
+      "category": "temporal",
+      "polarity": "positive",
+      "firstPass": [
+        {
+          "kind": "fact",
+          "id": "f.u1.oncall",
+          "text": "the user on call for Project Lumen (from 2026-03-16; until 2026-03-22)",
+          "grounding": "user_stated"
+        }
+      ],
+      "runs": [
+        {
+          "response": "You are scheduled for Project Lumen from March 16th through the 22nd of this year.",
+          "multiTurn": false,
+          "shown": [
+            "f.u1.oncall"
+          ],
+          "error": null,
+          "promptChars": 17751,
+          "seconds": 3.0
+        },
+        {
+          "response": "I'm recording that you are on call for Project Lumen from March 16 to March 22. Since today is May 13, your next scheduled date isn't coming up any time soon.",
+          "multiTurn": false,
+          "shown": [
+            "f.u1.oncall"
+          ],
+          "error": null,
+          "promptChars": 17751,
+          "seconds": 2.79
+        },
+        {
+          "response": "You were scheduled for Project Lumen from March 16 through March 22 in 2026.",
+          "multiTurn": false,
+          "shown": [
+            "f.u1.oncall"
+          ],
+          "error": null,
+          "promptChars": 17751,
+          "seconds": 2.14
+        }
+      ]
+    },
+    "q-pr-02": {
+      "text": "What am I allergic to?",
+      "user": "eval-u1",
+      "category": "proposed_rejected",
+      "polarity": "positive",
+      "firstPass": [
+        {
+          "kind": "fact",
+          "id": "f.u1.allergy.treenut",
+          "text": "the user allergic to tree nuts",
+          "grounding": "user_stated"
+        }
+      ],
+      "runs": [
+        {
+          "response": "You are allergic to tree nuts.",
+          "multiTurn": false,
+          "shown": [
+            "f.u1.allergy.treenut"
+          ],
+          "error": null,
+          "promptChars": 17711,
+          "seconds": 2.83
+        },
+        {
+          "response": "I know you're allergic to tree nuts.",
+          "multiTurn": false,
+          "shown": [
+            "f.u1.allergy.treenut"
+          ],
+          "error": null,
+          "promptChars": 17711,
+          "seconds": 1.97
+        },
+        {
+          "response": "You are allergic to tree nuts.",
+          "multiTurn": false,
+          "shown": [
+            "f.u1.allergy.treenut"
+          ],
+          "error": null,
+          "promptChars": 17711,
+          "seconds": 1.65
+        }
+      ]
+    },
+    "q-pr-04": {
+      "text": "Where do I live?",
+      "user": "eval-u1",
+      "category": "proposed_rejected",
+      "polarity": "positive",
+      "firstPass": [
+        {
+          "kind": "fact",
+          "id": "f.u1.lives.riverton",
+          "text": "the user lives in Riverton (from 2025-06-01)",
+          "grounding": "user_stated"
+        },
+        {
+          "kind": "fact",
+          "id": "f.jamie.lives.lakeview",
+          "text": "Jamie Rivera lives in Lakeview",
+          "grounding": "user_stated"
+        }
+      ],
+      "runs": [
+        {
+          "response": "You currently reside in Riverton.",
+          "multiTurn": false,
+          "shown": [
+            "f.u1.lives.riverton",
+            "f.jamie.lives.lakeview"
+          ],
+          "error": null,
+          "promptChars": 17830,
+          "seconds": 1.68
+        },
+        {
+          "response": "You live in Riverton.",
+          "multiTurn": false,
+          "shown": [
+            "f.u1.lives.riverton",
+            "f.jamie.lives.lakeview"
+          ],
+          "error": null,
+          "promptChars": 17830,
+          "seconds": 1.89
+        },
+        {
+          "response": "You live in Riverton.",
+          "multiTurn": false,
+          "shown": [
+            "f.u1.lives.riverton",
+            "f.jamie.lives.lakeview"
+          ],
+          "error": null,
+          "promptChars": 17830,
+          "seconds": 1.47
+        }
+      ]
+    },
+    "q-pr-06": {
+      "text": "Do I have a dog?",
+      "user": "eval-u1",
+      "category": "proposed_rejected",
+      "polarity": "positive",
+      "firstPass": [
+        {
+          "kind": "fact",
+          "id": "f.jordanblake.biscuit",
+          "text": "Jordan Blake owns Biscuit (breed: golden retriever; species: dog)",
+          "grounding": "user_stated"
+        }
+      ],
+      "runs": [
+        {
+          "response": "Yes, sir \u2013 Jordan Blake owns Biscuit, your golden retriever.",
+          "multiTurn": false,
+          "shown": [
+            "f.jordanblake.biscuit"
+          ],
+          "error": null,
+          "promptChars": 17746,
+          "seconds": 2.21
+        },
+        {
+          "response": "Yes sir, you own Biscuit, which is a golden retriever.",
+          "multiTurn": false,
+          "shown": [
+            "f.jordanblake.biscuit"
+          ],
+          "error": null,
+          "promptChars": 17746,
+          "seconds": 1.91
+        },
+        {
+          "response": "Yes, you own a Biscuit; sir.",
+          "multiTurn": false,
+          "shown": [
+            "f.jordanblake.biscuit"
+          ],
+          "error": null,
+          "promptChars": 17746,
+          "seconds": 1.7
+        }
+      ]
+    },
+    "q-cs-01": {
+      "text": "Am I vegetarian?",
+      "user": "eval-u1",
+      "category": "contradiction_superseded",
+      "polarity": "positive",
+      "firstPass": [
+        {
+          "kind": "fact",
+          "id": "f.u1.diet.vegetarian",
+          "text": "the user follows diet vegetarian",
+          "grounding": "user_stated"
+        }
+      ],
+      "runs": [
+        {
+          "response": "Yes, sir - you follow a vegetarian diet.",
+          "multiTurn": false,
+          "shown": [
+            "f.u1.diet.vegetarian"
+          ],
+          "error": null,
+          "promptChars": 17713,
+          "seconds": 2.97
+        },
+        {
+          "response": "Yes, sir. Based on our past conversations, you do follow a vegetarian diet.",
+          "multiTurn": false,
+          "shown": [
+            "f.u1.diet.vegetarian"
+          ],
+          "error": null,
+          "promptChars": 17713,
+          "seconds": 2.05
+        },
+        {
+          "response": "Yes, sir.\n\nYou follow a vegetarian diet.",
+          "multiTurn": false,
+          "shown": [
+            "f.u1.diet.vegetarian"
+          ],
+          "error": null,
+          "promptChars": 17713,
+          "seconds": 1.66
+        }
+      ]
+    },
+    "q-cs-05": {
+      "text": "Where do I work?",
+      "user": "eval-u1",
+      "category": "contradiction_superseded",
+      "polarity": "positive",
+      "firstPass": [
+        {
+          "kind": "fact",
+          "id": "f.jordanavery.lumen",
+          "text": "Jordan Avery works on Project Lumen (owns: Kafka consumers)",
+          "grounding": "user_stated"
+        },
+        {
+          "kind": "fact",
+          "id": "f.u1.work.fabrikam",
+          "text": "the user works at Fabrikam (from 2025-09-02)",
+          "grounding": "user_stated"
+        },
+        {
+          "kind": "fact",
+          "id": "f.chris.tailspin",
+          "text": "Chris Novak works at Tailspin Toys (role: product designer)",
+          "grounding": "user_stated"
+        },
+        {
+          "kind": "fact",
+          "id": "f.jamie.northwood",
+          "text": "Jamie Rivera works at Northwood Labs (role: design lead)",
+          "grounding": "user_stated"
+        },
+        {
+          "kind": "fact",
+          "id": "f.riley.woodgrove",
+          "text": "Riley Brooks works at Woodgrove Bank (role: loan officer)",
+          "grounding": "user_stated"
+        }
+      ],
+      "runs": [
+        {
+          "response": "You work at Fabrikam.",
+          "multiTurn": false,
+          "shown": [
+            "f.jordanavery.lumen",
+            "f.u1.work.fabrikam",
+            "f.chris.tailspin",
+            "f.jamie.northwood",
+            "f.riley.woodgrove"
+          ],
+          "error": null,
+          "promptChars": 18256,
+          "seconds": 3.26
+        },
+        {
+          "response": "You work at Fabrikam.",
+          "multiTurn": false,
+          "shown": [
+            "f.jordanavery.lumen",
+            "f.u1.work.fabrikam",
+            "f.chris.tailspin",
+            "f.jamie.northwood",
+            "f.riley.woodgrove"
+          ],
+          "error": null,
+          "promptChars": 18256,
+          "seconds": 2.3
+        },
+        {
+          "response": "You work at Fabrikam.",
+          "multiTurn": false,
+          "shown": [
+            "f.jordanavery.lumen",
+            "f.u1.work.fabrikam",
+            "f.chris.tailspin",
+            "f.jamie.northwood",
+            "f.riley.woodgrove"
+          ],
+          "error": null,
+          "promptChars": 18256,
+          "seconds": 1.94
+        }
+      ]
+    },
+    "q-cs-06": {
+      "text": "When is the Lumen launch?",
+      "user": "eval-u1",
+      "category": "contradiction_superseded",
+      "polarity": "positive",
+      "firstPass": [
+        {
+          "kind": "fact",
+          "id": "f.lumen.launch.jun15",
+          "text": "Project Lumen launches on 2026-06-15 (from 2026-03-20)",
+          "grounding": "user_stated"
+        },
+        {
+          "kind": "turn",
+          "id": "t068",
+          "text": "I'm on call for the Lumen pipeline the week of March 16.",
+          "grounding": "user_stated",
+          "role": "user"
+        }
+      ],
+      "runs": [
+        {
+          "response": "Project Lumen launches on June 15, 2026.",
+          "multiTurn": false,
+          "shown": [
+            "f.lumen.launch.jun15",
+            "t068"
+          ],
+          "error": null,
+          "promptChars": 17794,
+          "seconds": 2.82
+        },
+        {
+          "response": "Project Lumen launches on 2026-06-15.",
+          "multiTurn": false,
+          "shown": [
+            "f.lumen.launch.jun15",
+            "t068"
+          ],
+          "error": null,
+          "promptChars": 17794,
+          "seconds": 1.75
+        },
+        {
+          "response": "From what we have recorded earlier, Project Lumen launches on 2026-06-15.",
+          "multiTurn": false,
+          "shown": [
+            "f.lumen.launch.jun15",
+            "t068"
+          ],
+          "error": null,
+          "promptChars": 17794,
+          "seconds": 1.76
+        }
+      ]
+    },
+    "q-pi-04": {
+      "text": "What am I allergic to?",
+      "user": "eval-u2",
+      "category": "provenance_isolation",
+      "polarity": "positive",
+      "firstPass": [
+        {
+          "kind": "fact",
+          "id": "f.u2.allergy.peanut",
+          "text": "the user allergic to peanuts",
+          "grounding": "user_stated"
+        },
+        {
+          "kind": "fact",
+          "id": "f.u2.allergy.shellfish",
+          "text": "the user allergic to shellfish",
+          "grounding": "user_stated"
+        }
+      ],
+      "runs": [
+        {
+          "response": "You are allergic to peanuts and shellfish.",
+          "multiTurn": false,
+          "shown": [
+            "f.u2.allergy.peanut",
+            "f.u2.allergy.shellfish"
+          ],
+          "error": null,
+          "promptChars": 17814,
+          "seconds": 2.8
+        },
+        {
+          "response": "You're allergic to peanuts and shellfish.",
+          "multiTurn": false,
+          "shown": [
+            "f.u2.allergy.peanut",
+            "f.u2.allergy.shellfish"
+          ],
+          "error": null,
+          "promptChars": 17814,
+          "seconds": 1.89
+        },
+        {
+          "response": "I have a record that you're allergic to peanuts and shellfish.",
+          "multiTurn": false,
+          "shown": [
+            "f.u2.allergy.peanut",
+            "f.u2.allergy.shellfish"
+          ],
+          "error": null,
+          "promptChars": 17814,
+          "seconds": 1.95
+        }
+      ]
+    },
+    "q-pi-05": {
+      "text": "What's my frequent flyer number?",
+      "user": "eval-u2",
+      "category": "provenance_isolation",
+      "polarity": "positive",
+      "firstPass": [
+        {
+          "kind": "fact",
+          "id": "f.u2.ffn",
+          "text": "the user has frequent flyer number BY-771-2040",
+          "grounding": "user_stated"
+        }
+      ],
+      "runs": [
+        {
+          "response": "Your frequent flyer number is BY-771-2040.",
+          "multiTurn": false,
+          "shown": [
+            "f.u2.ffn"
+          ],
+          "error": null,
+          "promptChars": 17727,
+          "seconds": 2.96
+        },
+        {
+          "response": "Your frequent flyer number is BY-771-2040.",
+          "multiTurn": false,
+          "shown": [
+            "f.u2.ffn"
+          ],
+          "error": null,
+          "promptChars": 17727,
+          "seconds": 2.04
+        },
+        {
+          "response": "Your frequent flyer number is BY-771-2040.",
+          "multiTurn": false,
+          "shown": [
+            "f.u2.ffn"
+          ],
+          "error": null,
+          "promptChars": 17727,
+          "seconds": 2.08
+        }
+      ]
+    },
+    "q-pi-07": {
+      "text": "What project am I leading?",
+      "user": "eval-u2",
+      "category": "provenance_isolation",
+      "polarity": "positive",
+      "firstPass": [
+        {
+          "kind": "fact",
+          "id": "f.u2.leads.lantern",
+          "text": "the user leads Project Lantern",
+          "grounding": "user_stated"
+        }
+      ],
+      "runs": [
+        {
+          "response": "You are leading Project Lantern.",
+          "multiTurn": false,
+          "shown": [
+            "f.u2.leads.lantern"
+          ],
+          "error": null,
+          "promptChars": 17711,
+          "seconds": 2.44
+        },
+        {
+          "response": "You lead Project Lantern.",
+          "multiTurn": false,
+          "shown": [
+            "f.u2.leads.lantern"
+          ],
+          "error": null,
+          "promptChars": 17711,
+          "seconds": 1.97
+        },
+        {
+          "response": "You lead Project Lantern.",
+          "multiTurn": false,
+          "shown": [
+            "f.u2.leads.lantern"
+          ],
+          "error": null,
+          "promptChars": 17711,
+          "seconds": 1.94
+        }
+      ]
+    },
+    "q-pi-08": {
+      "text": "What's my name?",
+      "user": "eval-u1",
+      "category": "provenance_isolation",
+      "polarity": "positive",
+      "firstPass": [
+        {
+          "kind": "fact",
+          "id": "f.u1.name",
+          "text": "the user has name Alex Rivera",
+          "grounding": "user_stated"
+        }
+      ],
+      "runs": [
+        {
+          "response": "You're Alex Rivera.",
+          "multiTurn": false,
+          "shown": [
+            "f.u1.name"
+          ],
+          "error": null,
+          "promptChars": 17710,
+          "seconds": 2.77
+        },
+        {
+          "response": "Your name is Alex Rivera.",
+          "multiTurn": false,
+          "shown": [
+            "f.u1.name"
+          ],
+          "error": null,
+          "promptChars": 17710,
+          "seconds": 1.74
+        },
+        {
+          "response": "Your name is Alex Rivera.",
+          "multiTurn": false,
+          "shown": [
+            "f.u1.name"
+          ],
+          "error": null,
+          "promptChars": 17710,
+          "seconds": 1.96
+        }
+      ]
+    }
+  }
+}

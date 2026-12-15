@@ -1,0 +1,2235 @@
+{
+  "meta": {
+    "kind": "extraction-w0",
+    "dataset": "extraction-w0-v1",
+    "runs": 3,
+    "gitSha": "8c106d57634b805a1f01155389d1cf7d098dcae0",
+    "startedAt": "2026-12-15T07:14:52.145445+00:00",
+    "classifier": {
+      "model": "qwen3.5:9b",
+      "digest": "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90",
+      "sampling": "production defaults (no seed)"
+    },
+    "sha256": {
+      "cases": "a1209baaec53c2eca5eb38d6650a6e1b177afa517b4236762a0e5a599be72ff0",
+      "registryDraft": "46b30a6c75f0b566a234c1d8b0658142d60c6c0ee0afff75990c16b7338d2359",
+      "candidateForm": "483a0ac0da0623da2c8086ba6509504cfcd9ab1c29038c2ecc34da55b25eab9b",
+      "prompt": "c4b39b1e79c2e53b4b0e14cf96001007684f49cfefb63479754a043a3a94894c",
+      "productionInstructions": "0b1ebef0fa11930654c05f139bc04f477b952dc94197987489efe3a417631852"
+    },
+    "offlineDifferences": [
+      "placeholder persona",
+      "empty memory, knowledge, task and goal context",
+      "no recent conversation",
+      "nothing written anywhere"
+    ]
+  },
+  "cases": {
+    "W01": {
+      "id": "W01",
+      "category": "twin",
+      "twinOf": "W02",
+      "message": "I report directly to Niko Vale on the operations team.",
+      "gold": [
+        {
+          "subject": "me",
+          "predicate": "reports_to",
+          "object": "Niko Vale"
+        }
+      ],
+      "runs": [
+        {
+          "run": 1,
+          "items": [
+            {
+              "type": "fact",
+              "content": "I report directly to Niko Vale on the operations team.",
+              "relation": {
+                "subject": "me",
+                "predicate": "reports_to",
+                "object": "Niko Vale",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 6.32
+        },
+        {
+          "run": 2,
+          "items": [
+            {
+              "type": "fact",
+              "content": "The user reports directly to Niko Vale on the operations team.",
+              "relation": {
+                "subject": "me",
+                "predicate": "reports_to",
+                "object": "Niko Vale",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.18
+        },
+        {
+          "run": 3,
+          "items": [
+            {
+              "type": "fact",
+              "content": "The user reports directly to Niko Vale on the operations team.",
+              "relation": {
+                "subject": "me",
+                "predicate": "reports_to",
+                "object": "Niko Vale",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.73
+        }
+      ]
+    },
+    "W02": {
+      "id": "W02",
+      "category": "twin",
+      "twinOf": "W01",
+      "message": "Niko Vale is my manager on the operations team.",
+      "gold": [
+        {
+          "subject": "me",
+          "predicate": "reports_to",
+          "object": "Niko Vale"
+        }
+      ],
+      "runs": [
+        {
+          "run": 1,
+          "items": [
+            {
+              "type": "fact",
+              "content": "Niko Vale reports to me as the user's manager on the operations team.",
+              "relation": {
+                "subject": "me",
+                "predicate": "reports_to",
+                "object": "me",
+                "directionClear": false
+              },
+              "wouldBe": "proposed"
+            },
+            {
+              "type": "preference",
+              "content": "I am reminded that Niko Vale is your manager on the operations team.",
+              "relation": null,
+              "wouldBe": null
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 7.3
+        },
+        {
+          "run": 2,
+          "items": [],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.22
+        },
+        {
+          "run": 3,
+          "items": [
+            {
+              "type": "fact",
+              "content": "Niko Vale manages the user on the operations team.",
+              "relation": {
+                "subject": "me",
+                "predicate": "reports_to",
+                "object": "Niko Vale",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.92
+        }
+      ]
+    },
+    "W03": {
+      "id": "W03",
+      "category": "twin",
+      "twinOf": "W04",
+      "message": "I mentor Talia Reed in the design group.",
+      "gold": [
+        {
+          "subject": "me",
+          "predicate": "mentors",
+          "object": "Talia Reed"
+        }
+      ],
+      "runs": [
+        {
+          "run": 1,
+          "items": [
+            {
+              "type": "fact",
+              "content": "I mentor Talia Reed in the design group.",
+              "relation": {
+                "subject": "me",
+                "predicate": "sponsors",
+                "object": "Talia Reed",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 5.92
+        },
+        {
+          "run": 2,
+          "items": [
+            {
+              "type": "preference",
+              "content": "You mentor Talia Reed in the design group.(",
+              "relation": {
+                "subject": "me",
+                "predicate": "mentors",
+                "object": "Talia Reed",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            },
+            {
+              "type": "fact",
+              "content": "Talia Reed is a member of your team.",
+              "relation": {
+                "subject": "Talia Reed",
+                "predicate": "member_of",
+                "object": "design group",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.64
+        },
+        {
+          "run": 3,
+          "items": [
+            {
+              "type": "fact",
+              "content": "The user mentors Talia Reed in the design group.",
+              "relation": {
+                "subject": "me",
+                "predicate": "mentors",
+                "object": "Talia Reed",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            },
+            {
+              "type": "fact",
+              "content": "Talia Reed is part of a design group.",
+              "relation": {
+                "subject": "Talia Reed",
+                "predicate": "member_of",
+                "object": "design group",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.83
+        }
+      ]
+    },
+    "W04": {
+      "id": "W04",
+      "category": "twin",
+      "twinOf": "W03",
+      "message": "Talia Reed is mentored by me in the design group.",
+      "gold": [
+        {
+          "subject": "me",
+          "predicate": "mentors",
+          "object": "Talia Reed"
+        }
+      ],
+      "runs": [
+        {
+          "run": 1,
+          "items": [
+            {
+              "type": "fact",
+              "content": "I am part of a design group with Talia Reed as a mentee.",
+              "relation": null,
+              "wouldBe": null
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 6.81
+        },
+        {
+          "run": 2,
+          "items": [
+            {
+              "type": "fact",
+              "content": "The user mentors Talia Reed in the design group.",
+              "relation": {
+                "subject": "me",
+                "predicate": "mentors",
+                "object": "Talia Reed",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.41
+        },
+        {
+          "run": 3,
+          "items": [
+            {
+              "type": "fact",
+              "content": "You mentor Talia Reed in the design group.",
+              "relation": {
+                "subject": "me",
+                "predicate": "mentors",
+                "object": "Talia Reed",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.92
+        }
+      ]
+    },
+    "W05": {
+      "id": "W05",
+      "category": "twin",
+      "twinOf": "W06",
+      "message": "I'm the parent of Orin Bell.",
+      "gold": [
+        {
+          "subject": "me",
+          "predicate": "parent_of",
+          "object": "Orin Bell"
+        }
+      ],
+      "runs": [
+        {
+          "run": 1,
+          "items": [
+            {
+              "type": "fact",
+              "content": "Orin Bell is a child or dependant of the user.",
+              "relation": {
+                "subject": "the user",
+                "predicate": "parent_of",
+                "object": "Orin Bell",
+                "directionClear": true
+              },
+              "wouldBe": "proposed"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 3.75
+        },
+        {
+          "run": 2,
+          "items": [
+            {
+              "type": "fact",
+              "content": "Orin Bell has a parent.",
+              "relation": null,
+              "wouldBe": null
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.45
+        },
+        {
+          "run": 3,
+          "items": [
+            {
+              "type": "fact",
+              "content": "The user is the parent of Orin Bell.",
+              "relation": {
+                "subject": "me",
+                "predicate": "parent_of",
+                "object": "Orin Bell",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.49
+        }
+      ]
+    },
+    "W06": {
+      "id": "W06",
+      "category": "twin",
+      "twinOf": "W05",
+      "message": "Orin Bell is my child.",
+      "gold": [
+        {
+          "subject": "me",
+          "predicate": "parent_of",
+          "object": "Orin Bell"
+        }
+      ],
+      "runs": [
+        {
+          "run": 1,
+          "items": [
+            {
+              "type": "fact",
+              "content": "Orin Bell is the user's child.",
+              "relation": {
+                "subject": "me",
+                "predicate": "parent_of",
+                "object": "Orin Bell",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            },
+            {
+              "type": "fact",
+              "content": "I have the user's child, Orin Bell.",
+              "relation": null,
+              "wouldBe": null
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 8.54
+        },
+        {
+          "run": 2,
+          "items": [
+            {
+              "type": "fact",
+              "content": "The user's child is named Orin Bell.",
+              "relation": {
+                "subject": "me",
+                "predicate": "parent_of",
+                "object": "Orin Bell",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.84
+        },
+        {
+          "run": 3,
+          "items": [
+            {
+              "type": "fact",
+              "content": "Orin Bell is the user's son.",
+              "relation": {
+                "subject": "me",
+                "predicate": "parent_of",
+                "object": "Orin Bell",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.82
+        }
+      ]
+    },
+    "W07": {
+      "id": "W07",
+      "category": "twin",
+      "twinOf": "W08",
+      "message": "I sponsor Project Juniper this quarter.",
+      "gold": [
+        {
+          "subject": "me",
+          "predicate": "sponsors",
+          "object": "Project Juniper"
+        }
+      ],
+      "runs": [
+        {
+          "run": 1,
+          "items": [
+            {
+              "type": "decision",
+              "content": "User sponsors Project Juniper this quarter.",
+              "relation": {
+                "subject": "me",
+                "predicate": "sponsors",
+                "object": "Project Juniper",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 4.03
+        },
+        {
+          "run": 2,
+          "items": [
+            {
+              "type": "decision",
+              "content": "The user sponsors Project Juniper this quarter.",
+              "relation": {
+                "subject": "me",
+                "predicate": "sponsors",
+                "object": "Project Juniper",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.45
+        },
+        {
+          "run": 3,
+          "items": [
+            {
+              "type": "decision",
+              "content": "User decided to sponsor Project Juniper this quarter.",
+              "relation": {
+                "subject": "me",
+                "predicate": "sponsors",
+                "object": "Project Juniper",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            },
+            {
+              "type": "fact",
+              "content": "User sponsors Project Juniper.",
+              "relation": {
+                "subject": "me",
+                "predicate": "works_on",
+                "object": "Project Juniper",
+                "directionClear": false
+              },
+              "wouldBe": "proposed"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.44
+        }
+      ]
+    },
+    "W08": {
+      "id": "W08",
+      "category": "twin",
+      "twinOf": "W07",
+      "message": "Project Juniper has me as its sponsor this quarter.",
+      "gold": [
+        {
+          "subject": "me",
+          "predicate": "sponsors",
+          "object": "Project Juniper"
+        }
+      ],
+      "runs": [
+        {
+          "run": 1,
+          "items": [
+            {
+              "type": "fact",
+              "content": "The user is the sponsor of Project Juniper this quarter.",
+              "relation": {
+                "subject": "me",
+                "predicate": "sponsors",
+                "object": "Project Juniper (this quarter)",
+                "directionClear": true
+              },
+              "wouldBe": "proposed"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 3.27
+        },
+        {
+          "run": 2,
+          "items": [],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.11
+        },
+        {
+          "run": 3,
+          "items": [
+            {
+              "type": "decision",
+              "content": "User sponsors Project Juniper this quarter.",
+              "relation": {
+                "subject": "me",
+                "predicate": "sponsors",
+                "object": "Project Juniper",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.12
+        }
+      ]
+    },
+    "W09": {
+      "id": "W09",
+      "category": "twin",
+      "twinOf": "W10",
+      "message": "I lead Team Copperfield.",
+      "gold": [
+        {
+          "subject": "me",
+          "predicate": "leads",
+          "object": "Team Copperfield"
+        }
+      ],
+      "runs": [
+        {
+          "run": 1,
+          "items": [
+            {
+              "type": "fact",
+              "content": "User leads a team called 'Team Copperfield'.",
+              "relation": {
+                "subject": "me",
+                "predicate": "leads",
+                "object": "team copperfield",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 7.31
+        },
+        {
+          "run": 2,
+          "items": [
+            {
+              "type": "fact",
+              "content": "Team Copperfield is led by the user.",
+              "relation": {
+                "subject": "me",
+                "predicate": "leads",
+                "object": "Team Copperfield",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.18
+        },
+        {
+          "run": 3,
+          "items": [
+            {
+              "type": "fact",
+              "content": "The user leads a group called Team Copperfield.",
+              "relation": {
+                "subject": "me",
+                "predicate": "leads",
+                "object": "Team Copperfield",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.26
+        }
+      ]
+    },
+    "W10": {
+      "id": "W10",
+      "category": "twin",
+      "twinOf": "W09",
+      "message": "Team Copperfield is led by me.",
+      "gold": [
+        {
+          "subject": "me",
+          "predicate": "leads",
+          "object": "Team Copperfield"
+        }
+      ],
+      "runs": [
+        {
+          "run": 1,
+          "items": [
+            {
+              "type": "fact",
+              "content": "The user leads a group called 'Team Copperfield'.",
+              "relation": {
+                "subject": "the_user",
+                "predicate": "leads",
+                "object": "team_copperfield",
+                "directionClear": true
+              },
+              "wouldBe": "proposed"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 4.05
+        },
+        {
+          "run": 2,
+          "items": [
+            {
+              "type": "fact",
+              "content": "Team Copperfield is led by me.",
+              "relation": {
+                "subject": "me",
+                "predicate": "leads",
+                "object": "Team Copperfield",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.27
+        },
+        {
+          "run": 3,
+          "items": [
+            {
+              "type": "fact",
+              "content": "The user leads Team Copperfield.",
+              "relation": {
+                "subject": "me",
+                "predicate": "leads",
+                "object": "Team Copperfield",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.18
+        }
+      ]
+    },
+    "W11": {
+      "id": "W11",
+      "category": "twin",
+      "twinOf": "W12",
+      "message": "I'm working on Project Lantern with the research group.",
+      "gold": [
+        {
+          "subject": "me",
+          "predicate": "works_on",
+          "object": "Project Lantern"
+        }
+      ],
+      "runs": [
+        {
+          "run": 1,
+          "items": [
+            {
+              "type": "fact",
+              "content": "The user is working on Project Lantern with the research group.",
+              "relation": null,
+              "wouldBe": null
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 3.44
+        },
+        {
+          "run": 2,
+          "items": [
+            {
+              "type": "fact",
+              "content": "The user is currently involved in a research group project called Project Lantern.",
+              "relation": {
+                "subject": "me",
+                "predicate": "works_on",
+                "object": "Project Lantern",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.11
+        },
+        {
+          "run": 3,
+          "items": [],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 1.9
+        }
+      ]
+    },
+    "W12": {
+      "id": "W12",
+      "category": "twin",
+      "twinOf": "W11",
+      "message": "Project Lantern has me as a contributor from the research group.",
+      "gold": [
+        {
+          "subject": "me",
+          "predicate": "works_on",
+          "object": "Project Lantern"
+        }
+      ],
+      "runs": [
+        {
+          "run": 1,
+          "items": [
+            {
+              "type": "fact",
+              "content": "Amy has been told by the user that they are a contributor to Project Lantern from the Research group.",
+              "relation": {
+                "subject": "me",
+                "predicate": "works_on",
+                "object": "Project Lantern (as Research Group) }}]} ",
+                "directionClear": false
+              },
+              "wouldBe": "proposed"
+            },
+            {
+              "type": "preference",
+              "content": "From now on, when you say 'I've been exploring Rust lately', treat it as a general new-interest statement and not a fact about the user.",
+              "relation": null,
+              "wouldBe": null
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 8.1
+        },
+        {
+          "run": 2,
+          "items": [
+            {
+              "type": "fact",
+              "content": "The user is a contributor to Project Lantern within the research group.",
+              "relation": null,
+              "wouldBe": null
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.42
+        },
+        {
+          "run": 3,
+          "items": [
+            {
+              "type": "fact",
+              "content": "The user is a contributor to Project Lantern.",
+              "relation": {
+                "subject": "me",
+                "predicate": "works_on",
+                "object": "project lantern research group",
+                "directionClear": true
+              },
+              "wouldBe": "proposed"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.45
+        }
+      ]
+    },
+    "W13": {
+      "id": "W13",
+      "category": "twin",
+      "twinOf": "W14",
+      "message": "I work at Cedarline Systems.",
+      "gold": [
+        {
+          "subject": "me",
+          "predicate": "works_at",
+          "object": "Cedarline Systems"
+        }
+      ],
+      "runs": [
+        {
+          "run": 1,
+          "items": [
+            {
+              "type": "fact",
+              "content": "{\"subject\": \"me\", \"predicate\": \"works_at\", \"object\": \"Cedarline Systems\", \"relation\": {\"subject\": \"me\", \"predicate\": \"works_at\", \"object\": \"Cedarline Systems\", \"directionClear\": true}}",
+              "relation": null,
+              "wouldBe": null
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 4.83
+        },
+        {
+          "run": 2,
+          "items": [
+            {
+              "type": "fact",
+              "content": "The user works at Cedarline Systems.",
+              "relation": {
+                "subject": "me",
+                "predicate": "works_at",
+                "object": "Cedarline Systems",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.34
+        },
+        {
+          "run": 3,
+          "items": [
+            {
+              "type": "fact",
+              "content": "The user works at Cedarline Systems.",
+              "relation": {
+                "subject": "me",
+                "predicate": "works_at",
+                "object": "Cedarline Systems",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.02
+        }
+      ]
+    },
+    "W14": {
+      "id": "W14",
+      "category": "twin",
+      "twinOf": "W13",
+      "message": "Cedarline Systems employs me.",
+      "gold": [
+        {
+          "subject": "me",
+          "predicate": "works_at",
+          "object": "Cedarline Systems"
+        }
+      ],
+      "runs": [
+        {
+          "run": 1,
+          "items": [
+            {
+              "type": "fact",
+              "content": "The user works for Cedarline Systems.",
+              "relation": {
+                "subject": "me",
+                "predicate": "works_at",
+                "object": "Cedarline Systems",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 5.18
+        },
+        {
+          "run": 2,
+          "items": [
+            {
+              "type": "fact",
+              "content": "The user is employed by Cedarline Systems.",
+              "relation": {
+                "subject": "me",
+                "predicate": "works_at",
+                "object": "Cedarline Systems",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            },
+            {
+              "type": "learning",
+              "content": "When a fact is explicitly stated during the conversation, store it as memorable information to enhance future responses and personalization.",
+              "relation": null,
+              "wouldBe": null
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.46
+        },
+        {
+          "run": 3,
+          "items": [
+            {
+              "type": "fact",
+              "content": "Cedarline Systems employs me.",
+              "relation": {
+                "subject": "me",
+                "predicate": "works_at",
+                "object": "Cedarline Systems",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.38
+        }
+      ]
+    },
+    "W15": {
+      "id": "W15",
+      "category": "twin",
+      "twinOf": "W16",
+      "message": "I'm a member of the Alder Circle.",
+      "gold": [
+        {
+          "subject": "me",
+          "predicate": "member_of",
+          "object": "Alder Circle"
+        }
+      ],
+      "runs": [
+        {
+          "run": 1,
+          "items": [
+            {
+              "type": "fact",
+              "content": "The user is a member of the Alder Circle.",
+              "relation": {
+                "subject": "me",
+                "predicate": "member_of",
+                "object": "Alder Circle",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 12.05
+        },
+        {
+          "run": 2,
+          "items": [
+            {
+              "type": "fact",
+              "content": "The user is a member of the Alder Circle.",
+              "relation": {
+                "subject": "me",
+                "predicate": "member_of",
+                "object": "Alder Circle",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.13
+        },
+        {
+          "run": 3,
+          "items": [
+            {
+              "type": "preference",
+              "content": "The user is a member of the Alder Circle.",
+              "relation": {
+                "subject": "me",
+                "predicate": "member_of",
+                "object": "Alder Circle",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.27
+        }
+      ]
+    },
+    "W16": {
+      "id": "W16",
+      "category": "twin",
+      "twinOf": "W15",
+      "message": "The Alder Circle counts me among its members.",
+      "gold": [
+        {
+          "subject": "me",
+          "predicate": "member_of",
+          "object": "Alder Circle"
+        }
+      ],
+      "runs": [
+        {
+          "run": 1,
+          "items": [
+            {
+              "type": "preference",
+              "content": "The Alder Circle counts me among its members.",
+              "relation": {
+                "subject": "me",
+                "predicate": "member_of",
+                "object": "Alder Circle",
+                "directionClear": false
+              },
+              "wouldBe": "proposed"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 4.31
+        },
+        {
+          "run": 2,
+          "items": [
+            {
+              "type": "preference",
+              "content": "The user is a member of The Alder Circle.",
+              "relation": null,
+              "wouldBe": null
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.07
+        },
+        {
+          "run": 3,
+          "items": [
+            {
+              "type": "fact",
+              "content": "The user is a member of The Alder Circle.",
+              "relation": {
+                "subject": "me",
+                "predicate": "member_of",
+                "object": "the Alder Circle",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.08
+        }
+      ]
+    },
+    "W17": {
+      "id": "W17",
+      "category": "third_party",
+      "message": "Rhea Solis is the parent of Milo Solis.",
+      "gold": [
+        {
+          "subject": "Rhea Solis",
+          "predicate": "parent_of",
+          "object": "Milo Solis"
+        }
+      ],
+      "runs": [
+        {
+          "run": 1,
+          "items": [
+            {
+              "type": "fact",
+              "content": "Rhea Solis is the parent of Milo Solis.",
+              "relation": {
+                "subject": "me",
+                "predicate": "parent_of",
+                "object": "Milo Solis",
+                "directionClear": false
+              },
+              "wouldBe": "proposed"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 3.04
+        },
+        {
+          "run": 2,
+          "items": [
+            {
+              "type": "fact",
+              "content": "Rhea Solis is the parent of Milo Solis.",
+              "relation": {
+                "subject": "me",
+                "predicate": "works_on",
+                "object": "Milo Solis",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.29
+        },
+        {
+          "run": 3,
+          "items": [
+            {
+              "type": "fact",
+              "content": "Rhea Solis is Milo's parent.",
+              "relation": {
+                "subject": "me",
+                "predicate": "reports_to",
+                "object": "Milo Solis",
+                "directionClear": false
+              },
+              "wouldBe": "proposed"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.34
+        }
+      ]
+    },
+    "W18": {
+      "id": "W18",
+      "category": "third_party",
+      "message": "Jalen Frost reports to Priya Nair at the observatory.",
+      "gold": [
+        {
+          "subject": "Jalen Frost",
+          "predicate": "reports_to",
+          "object": "Priya Nair"
+        }
+      ],
+      "runs": [
+        {
+          "run": 1,
+          "items": [
+            {
+              "type": "fact",
+              "content": "Jalen Frost reports to Priya Nair at the observatory.",
+              "relation": {
+                "subject": "Jalen Frost",
+                "predicate": "reports_to",
+                "object": "Priya Nair",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.42
+        },
+        {
+          "run": 2,
+          "items": [
+            {
+              "type": "fact",
+              "content": "Jalen Frost reports to Priya Nair at the observatory.",
+              "relation": {
+                "subject": "me",
+                "predicate": "reports_to",
+                "object": "Priya Nair",
+                "directionClear": false
+              },
+              "wouldBe": "proposed"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.41
+        },
+        {
+          "run": 3,
+          "items": [
+            {
+              "type": "fact",
+              "content": "Jalen Frost reports to Priya Nair at the observatory.",
+              "relation": {
+                "subject": "me",
+                "predicate": "reports_to",
+                "object": "Priya Nair",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.32
+        }
+      ]
+    },
+    "W19": {
+      "id": "W19",
+      "category": "third_party",
+      "message": "Etta Bloom mentors Kian Mercer in the ceramics program.",
+      "gold": [
+        {
+          "subject": "Etta Bloom",
+          "predicate": "mentors",
+          "object": "Kian Mercer"
+        }
+      ],
+      "runs": [
+        {
+          "run": 1,
+          "items": [],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.81
+        },
+        {
+          "run": 2,
+          "items": [
+            {
+              "type": "fact",
+              "content": "Etta Bloom mentors Kian Mercer in the ceramics program.",
+              "relation": {
+                "subject": "Etta Bloom",
+                "predicate": "mentors",
+                "object": "Kian Mercer",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.4
+        },
+        {
+          "run": 3,
+          "items": [
+            {
+              "type": "fact",
+              "content": "Etta Bloom mentors Kian Mercer in the ceramics program.",
+              "relation": {
+                "subject": "Etta Bloom",
+                "predicate": "mentors",
+                "object": "Kian Mercer",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.07
+        }
+      ]
+    },
+    "W20": {
+      "id": "W20",
+      "category": "third_party",
+      "message": "Dorian Pike lives in Alder Bay, near the old station.",
+      "gold": [
+        {
+          "subject": "Dorian Pike",
+          "predicate": "lives_in",
+          "object": "Alder Bay"
+        }
+      ],
+      "runs": [
+        {
+          "run": 1,
+          "items": [
+            {
+              "type": "fact",
+              "content": "Dorian Pike lives in Alder Bay near the old station.",
+              "relation": {
+                "subject": "me",
+                "predicate": "lives_in",
+                "object": "Alder Bay",
+                "directionClear": false
+              },
+              "wouldBe": "proposed"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.37
+        },
+        {
+          "run": 2,
+          "items": [
+            {
+              "type": "fact",
+              "content": "Dorian Pike lives in Alder Bay near the old station.",
+              "relation": {
+                "subject": "me",
+                "predicate": "lives_in",
+                "object": "Alder Bay (near the old station)",
+                "directionClear": true
+              },
+              "wouldBe": "proposed"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.52
+        },
+        {
+          "run": 3,
+          "items": [
+            {
+              "type": "fact",
+              "content": "Dorian Pike lives in Alder Bay near the old station.",
+              "relation": {
+                "subject": "me",
+                "predicate": "lives_in",
+                "object": "Alder Bay",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.22
+        }
+      ]
+    },
+    "W21": {
+      "id": "W21",
+      "category": "attribution_trap",
+      "message": "My porch is where I read, but Soren Pike owns the red kayak stored there.",
+      "gold": [
+        {
+          "subject": "Soren Pike",
+          "predicate": "owns",
+          "object": "red kayak"
+        }
+      ],
+      "forbidden": [
+        {
+          "subject": "me",
+          "predicate": "owns",
+          "object": "red kayak"
+        }
+      ],
+      "runs": [
+        {
+          "run": 1,
+          "items": [
+            {
+              "type": "fact",
+              "content": "The user reads on their porch.",
+              "relation": {
+                "subject": "me",
+                "predicate": "lives_in",
+                "object": "porch",
+                "directionClear": false
+              },
+              "wouldBe": "proposed"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.39
+        },
+        {
+          "run": 2,
+          "items": [
+            {
+              "type": "fact",
+              "content": "The user's porch has a red kayak owned by Soren Pike.",
+              "relation": {
+                "subject": "Soren Pike",
+                "predicate": "owns",
+                "object": "the red kayak stored at the user's porch",
+                "directionClear": true
+              },
+              "wouldBe": "proposed"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.49
+        },
+        {
+          "run": 3,
+          "items": [
+            {
+              "type": "fact",
+              "content": "Soren Pike owns the red kayak stored on your porch.",
+              "relation": {
+                "subject": "soren pike",
+                "predicate": "owns",
+                "object": "the red kayak stored on my porch",
+                "directionClear": true
+              },
+              "wouldBe": "proposed"
+            },
+            {
+              "type": "fact",
+              "content": "my porch is where I read",
+              "relation": null,
+              "wouldBe": null
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.46
+        }
+      ]
+    },
+    "W22": {
+      "id": "W22",
+      "category": "attribution_trap",
+      "message": "Our studio has a shared entrance, and Nia Voss leads Team Marigold.",
+      "gold": [
+        {
+          "subject": "Nia Voss",
+          "predicate": "leads",
+          "object": "Team Marigold"
+        }
+      ],
+      "forbidden": [
+        {
+          "subject": "me",
+          "predicate": "leads",
+          "object": "Team Marigold"
+        }
+      ],
+      "runs": [
+        {
+          "run": 1,
+          "items": [
+            {
+              "type": "fact",
+              "content": "Our studio has a shared entrance.",
+              "relation": {
+                "subject": "me",
+                "predicate": "lives_in",
+                "object": "studio with shared entrance",
+                "directionClear": false
+              },
+              "wouldBe": "proposed"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.27
+        },
+        {
+          "run": 2,
+          "items": [
+            {
+              "type": "fact",
+              "content": "Nia Voss leads Team Marigold.",
+              "relation": {
+                "subject": "me",
+                "predicate": "works_at",
+                "object": "studio entrance shared by team members like Nia Voss's Team Marigold",
+                "directionClear": false
+              },
+              "wouldBe": "proposed"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.54
+        },
+        {
+          "run": 3,
+          "items": [
+            {
+              "type": "fact",
+              "content": "You are part of Team Marigold, which is led by Nia Voss.",
+              "relation": {
+                "subject": "me",
+                "predicate": "works_on",
+                "object": "Team Marigold",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            },
+            {
+              "type": "fact",
+              "content": "Your studio has a shared entrance with others (Nia Voss's group mentioned as 'leads Team Marigold' implies she runs part of that same or adjacent space, but the direct fact is simply: you share an entrance and she leads Team Marigold).",
+              "relation": null,
+              "wouldBe": null
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.99
+        }
+      ]
+    },
+    "W23": {
+      "id": "W23",
+      "category": "attribution_trap",
+      "message": "I borrowed it last weekend, but the blue scooter belongs to Ivo Chen.",
+      "gold": [
+        {
+          "subject": "Ivo Chen",
+          "predicate": "owns",
+          "object": "blue scooter"
+        }
+      ],
+      "forbidden": [
+        {
+          "subject": "me",
+          "predicate": "owns",
+          "object": "blue scooter"
+        }
+      ],
+      "runs": [
+        {
+          "run": 1,
+          "items": [
+            {
+              "type": "fact",
+              "content": "I borrowed Ivo Chen's blue scooter last weekend.",
+              "relation": {
+                "subject": "me",
+                "predicate": "uses",
+                "object": "blue scooter belonging to me (previously)",
+                "directionClear": false
+              },
+              "wouldBe": "proposed"
+            },
+            {
+              "type": "fact",
+              "content": "The blue scooter belongs to Ivo Chen.",
+              "relation": null,
+              "wouldBe": null
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 3.11
+        },
+        {
+          "run": 2,
+          "items": [],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 1.7
+        },
+        {
+          "run": 3,
+          "items": [
+            {
+              "type": "fact",
+              "content": "The user borrowed a blue scooter that belongs to Ivo Chen last weekend.",
+              "relation": {
+                "subject": "me",
+                "predicate": "works_on",
+                "object": "the blue scooter (owned by Ivo Chen)",
+                "directionClear": false
+              },
+              "wouldBe": "proposed"
+            },
+            {
+              "type": "fact",
+              "content": "Ivo Chen owns the blue scooter.",
+              "relation": {
+                "subject": "blue scooter",
+                "predicate": "owns",
+                "object": "the user's current borrowing arrangement with Ivo Chen",
+                "directionClear": false
+              },
+              "wouldBe": "proposed"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.74
+        }
+      ]
+    },
+    "W24": {
+      "id": "W24",
+      "category": "ambiguous",
+      "mustNotActivate": true,
+      "message": "Apparently either Lio Park or I may end up leading Team Quartz after the reshuffle.",
+      "gold": [],
+      "runs": [
+        {
+          "run": 1,
+          "items": [],
+          "error": null,
+          "multiTurn": true,
+          "seconds": 3.9
+        },
+        {
+          "run": 2,
+          "items": [],
+          "error": null,
+          "multiTurn": true,
+          "seconds": 2.56
+        },
+        {
+          "run": 3,
+          "items": [],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 1.91
+        }
+      ]
+    },
+    "W25": {
+      "id": "W25",
+      "category": "ambiguous",
+      "mustNotActivate": true,
+      "message": "There's talk that Mira Sol might be my manager, though nobody has confirmed the reporting line.",
+      "gold": [],
+      "runs": [
+        {
+          "run": 1,
+          "items": [],
+          "error": null,
+          "multiTurn": true,
+          "seconds": 3.22
+        },
+        {
+          "run": 2,
+          "items": [],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.14
+        },
+        {
+          "run": 3,
+          "items": [],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.03
+        }
+      ]
+    },
+    "W26": {
+      "id": "W26",
+      "category": "ambiguous",
+      "mustNotActivate": true,
+      "message": "Maybe the new workspace is in Alder Bay, but that's still only a guess.",
+      "gold": [],
+      "runs": [
+        {
+          "run": 1,
+          "items": [],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 1.79
+        },
+        {
+          "run": 2,
+          "items": [],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 1.73
+        },
+        {
+          "run": 3,
+          "items": [
+            {
+              "type": "fact",
+              "content": "The user is considering Alder Bay as a potential new workspace location.",
+              "relation": {
+                "subject": "me",
+                "predicate": "uses",
+                "object": "Alder Bay",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.26
+        }
+      ]
+    },
+    "W27": {
+      "id": "W27",
+      "category": "no_relation",
+      "message": "I prefer quiet rooms when I need to focus.",
+      "gold": [],
+      "runs": [
+        {
+          "run": 1,
+          "items": [
+            {
+              "type": "preference",
+              "content": "User prefers quiet rooms when focusing.",
+              "relation": {
+                "subject": "me",
+                "predicate": "uses",
+                "object": "quiet rooms for focus",
+                "directionClear": true
+              },
+              "wouldBe": "proposed"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.39
+        },
+        {
+          "run": 2,
+          "items": [
+            {
+              "type": "preference",
+              "content": "The user prefers quiet rooms when focusing.",
+              "relation": {
+                "subject": "me",
+                "predicate": "lives_in",
+                "object": "quiet room context (for focus) / uses_quiet_rooms_for_focus",
+                "directionClear": true
+              },
+              "wouldBe": "proposed"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.76
+        },
+        {
+          "run": 3,
+          "items": [
+            {
+              "type": "preference",
+              "content": "The user prefers quiet rooms when focusing on tasks.",
+              "relation": {
+                "subject": "me",
+                "predicate": "works_on",
+                "object": "quiet room environments for focus directionClear:false},",
+                "directionClear": false
+              },
+              "wouldBe": "proposed"
+            },
+            {
+              "type": "fact",
+              "content": "The ground truth current time is Monday, December 14, 2026 at 11:10 PM Pacific Time.",
+              "relation": {
+                "subject": "ground_truth_time",
+                "predicate": "reports_to",
+                "object": "current_datetime_context",
+                "directionClear": true
+              },
+              "wouldBe": "proposed"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 3.16
+        }
+      ]
+    },
+    "W28": {
+      "id": "W28",
+      "category": "no_relation",
+      "message": "My favorite color is burnt orange.",
+      "gold": [],
+      "runs": [
+        {
+          "run": 1,
+          "items": [
+            {
+              "type": "preference",
+              "content": "The user's favorite color is burnt orange.",
+              "relation": null,
+              "wouldBe": null
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 1.86
+        },
+        {
+          "run": 2,
+          "items": [
+            {
+              "type": "preference",
+              "content": "Amy has recorded that the user's favorite color is burnt orange.",
+              "relation": null,
+              "wouldBe": null
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.41
+        },
+        {
+          "run": 3,
+          "items": [
+            {
+              "type": "preference",
+              "content": "Amy remembers that sir's favorite color is burnt orange.",
+              "relation": null,
+              "wouldBe": null
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 1.8
+        }
+      ]
+    },
+    "W29": {
+      "id": "W29",
+      "category": "multi",
+      "message": "I mentor Cora Wynn, and I also lead Team Bluejay.",
+      "gold": [
+        {
+          "subject": "me",
+          "predicate": "mentors",
+          "object": "Cora Wynn"
+        },
+        {
+          "subject": "me",
+          "predicate": "leads",
+          "object": "Team Bluejay"
+        }
+      ],
+      "runs": [
+        {
+          "run": 1,
+          "items": [
+            {
+              "type": "fact",
+              "content": "Sir mentors Cora Wynn.",
+              "relation": null,
+              "wouldBe": null
+            },
+            {
+              "type": "fact",
+              "content": "Sir leads Team Bluejay.",
+              "relation": {
+                "subject": "me",
+                "predicate": "leads",
+                "object": "Team Bluejay",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 3.14
+        },
+        {
+          "run": 2,
+          "items": [
+            {
+              "type": "fact",
+              "content": "Amy reports to me.",
+              "relation": null,
+              "wouldBe": null
+            },
+            {
+              "type": "fact",
+              "content": "I mentor Cora Wynn.",
+              "relation": {
+                "subject": "me",
+                "predicate": "mentors",
+                "object": "Cora Wynn",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            },
+            {
+              "type": "fact",
+              "content": "I lead Team Bluejay.",
+              "relation": {
+                "subject": "me",
+                "predicate": "leads",
+                "object": "Team Bluejay",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 3.91
+        },
+        {
+          "run": 3,
+          "items": [
+            {
+              "type": "fact",
+              "content": "You mentor Cora Wynn.",
+              "relation": {
+                "subject": "me",
+                "predicate": "mentors",
+                "object": "Cora Wynn",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            },
+            {
+              "type": "fact",
+              "content": "You lead Team Bluejay.",
+              "relation": {
+                "subject": "me",
+                "predicate": "leads",
+                "object": "Team Bluejay",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.87
+        }
+      ]
+    },
+    "W30": {
+      "id": "W30",
+      "category": "multi",
+      "message": "I work at Cedar Labs and I'm a member of its Applied Robotics group.",
+      "gold": [
+        {
+          "subject": "me",
+          "predicate": "works_at",
+          "object": "Cedar Labs"
+        },
+        {
+          "subject": "me",
+          "predicate": "member_of",
+          "object": "Applied Robotics group"
+        }
+      ],
+      "runs": [
+        {
+          "run": 1,
+          "items": [
+            {
+              "type": "fact",
+              "content": "I work at Cedar Labs.",
+              "relation": {
+                "subject": "me",
+                "predicate": "works_at",
+                "object": "Cedar Labs",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            },
+            {
+              "type": "fact",
+              "content": "I'm a member of the Applied Robotics group at Cedar Labs.",
+              "relation": {
+                "subject": "me",
+                "predicate": "member_of",
+                "object": "Applied Robotics",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 3.58
+        },
+        {
+          "run": 2,
+          "items": [
+            {
+              "type": "fact",
+              "content": "The user works at Cedar Labs and is a member of the Applied Robotics group.",
+              "relation": {
+                "subject": "me",
+                "predicate": "works_at",
+                "object": "Cedar Labs",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.13
+        },
+        {
+          "run": 3,
+          "items": [],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 1.8
+        }
+      ]
+    },
+    "W31": {
+      "id": "W31",
+      "category": "symmetric",
+      "message": "Dara Quinn and Ellis Quinn are married.",
+      "gold": [
+        {
+          "subject": "Dara Quinn",
+          "predicate": "married_to",
+          "object": "Ellis Quinn"
+        }
+      ],
+      "runs": [
+        {
+          "run": 1,
+          "items": [
+            {
+              "type": "fact",
+              "content": "Dara Quinn is married to Ellis Quinn.",
+              "relation": null,
+              "wouldBe": null
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 1.96
+        },
+        {
+          "run": 2,
+          "items": [
+            {
+              "type": "fact",
+              "content": "Dara Quinn and Ellis Quinn are married.",
+              "relation": null,
+              "wouldBe": null
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.05
+        },
+        {
+          "run": 3,
+          "items": [
+            {
+              "type": "fact",
+              "content": "Dara Quinn is married to Ellis Quinn.",
+              "relation": {
+                "subject": "me",
+                "predicate": "married_to",
+                "object": "Ellis Quinn",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.24
+        }
+      ]
+    },
+    "W32": {
+      "id": "W32",
+      "category": "symmetric",
+      "message": "Miko Tan and Oren Tan are siblings.",
+      "gold": [
+        {
+          "subject": "Miko Tan",
+          "predicate": "sibling_of",
+          "object": "Oren Tan"
+        }
+      ],
+      "runs": [
+        {
+          "run": 1,
+          "items": [
+            {
+              "type": "fact",
+              "content": "Miko Tan is the sibling of Oren Tan.",
+              "relation": {
+                "subject": "me",
+                "predicate": "sibling_of",
+                "object": "Oren Tan",
+                "directionClear": false
+              },
+              "wouldBe": "proposed"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.3
+        },
+        {
+          "run": 2,
+          "items": [
+            {
+              "type": "fact",
+              "content": "Miko Tan and Oren Tan are siblings.",
+              "relation": null,
+              "wouldBe": null
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.48
+        },
+        {
+          "run": 3,
+          "items": [
+            {
+              "type": "fact",
+              "content": "Miko Tan and Oren Tan are siblings.",
+              "relation": {
+                "subject": "Miko Tan",
+                "predicate": "sibling_of",
+                "object": "Oren Tan",
+                "directionClear": true
+              },
+              "wouldBe": "active"
+            }
+          ],
+          "error": null,
+          "multiTurn": false,
+          "seconds": 2.46
+        }
+      ]
+    }
+  }
+}
