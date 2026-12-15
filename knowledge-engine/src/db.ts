@@ -587,6 +587,16 @@ export async function findExactPendingTopic(config: Config, topic: string): Prom
 // minKeywordOverlap's document-search default of 1 (see config.ts) - topic
 // strings are short and generic, so a single shared word is far more
 // likely to be a coincidence here than against a full document chunk.
+// Growth's planner queues multi-line briefs that all share one template
+// ("Research topic: ... / Planner summary / Planning steps / Key questions
+// to answer / Assumptions" - agent-service growth_planner.py). Overlapping
+// on the full text let the template's own words (research, topic, planner,
+// summary, key, question, ...) match any other pending brief, merging
+// unrelated subjects into one entry. Briefs are compared by their
+// "Research topic:" line only; plain topics fall back to the whole string,
+// so plain-vs-plain dedup is unchanged.
+const BRIEF_SUBJECT_PATTERN = String.raw`^\s*Research topic:\s*([^\n]*)`;
+
 export async function findOverlappingPendingTopic(
   config: Config,
   topic: string,
@@ -595,7 +605,8 @@ export async function findOverlappingPendingTopic(
   const result = await getPool(config).query<ResearchQueueRow>(
     `WITH query_lexemes AS (
        SELECT ARRAY(
-         SELECT lex FROM unnest(tsvector_to_array(to_tsvector('english', $1))) AS lex
+         SELECT lex FROM unnest(tsvector_to_array(to_tsvector('english',
+           COALESCE((regexp_match($1, $3))[1], $1)))) AS lex
          WHERE length(lex) >= 3
        ) AS lexemes
      ),
@@ -603,7 +614,8 @@ export async function findOverlappingPendingTopic(
        SELECT rq.*, COALESCE(array_length(ARRAY(
          SELECT unnest(query_lexemes.lexemes)
          INTERSECT
-         SELECT unnest(tsvector_to_array(rq.topic_tsv))
+         SELECT unnest(tsvector_to_array(to_tsvector('english',
+           COALESCE((regexp_match(rq.topic, $3))[1], rq.topic))))
        ), 1), 0) AS overlap_count
        FROM research_queue rq
        CROSS JOIN query_lexemes
@@ -612,7 +624,7 @@ export async function findOverlappingPendingTopic(
      SELECT id, topic, domain, origin_session_id, trigger_source, status, research_session_id, created_at, updated_at
      FROM scored WHERE overlap_count >= $2
      ORDER BY overlap_count DESC LIMIT 1`,
-    [topic, minOverlap],
+    [topic, minOverlap, BRIEF_SUBJECT_PATTERN],
   );
   return result.rows[0];
 }
