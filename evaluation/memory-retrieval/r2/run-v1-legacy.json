@@ -1,0 +1,7352 @@
+{
+  "kind": "memory-retrieval-run",
+  "resultFormat": 2,
+  "schemaVersion": 1,
+  "corpusVersion": "v1",
+  "run": {
+    "startedAt": "2026-12-15T20:19:14.844Z",
+    "gitSha": "b313c6629b0339459fb841414fc793dc141c061e",
+    "uncommitted": [
+      "M memory-engine/evaluation/corpus.ts",
+      " M memory-engine/evaluation/embed.ts",
+      " M memory-engine/evaluation/embeddings.ts",
+      "?? evaluation/memory-retrieval/r2/",
+      "?? evaluation/memory-retrieval/v2/",
+      "?? memory-engine/evaluation/layer-a.ts",
+      "?? memory-engine/evaluation/prefix-check.ts"
+    ],
+    "node": "v22.17.1",
+    "postgres": "16.14 (Debian 16.14-1.pgdg12+1)",
+    "pgvector": "0.8.5",
+    "embedding": {
+      "model": "nomic-embed-text",
+      "ollamaDigest": "0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f",
+      "dimensions": 768
+    },
+    "retrieval": {
+      "mode": "legacy",
+      "implementation": "memory-engine db.hybridSearchMemory (RRF k=60 over vector, keyword and recency lists; ungrounded excluded; no user filter) + agent-service memory_client.is_relevant_memory gate",
+      "topK": 5,
+      "candidateLimit": 20,
+      "rrfK": 60,
+      "vectorSearch": "exact (HNSW index dropped in the throwaway database)",
+      "gate": {
+        "minScore": 0.02,
+        "minKeywordOverlap": 1,
+        "topK": 5,
+        "isRelevantMemorySha256": "084fe6a7be1eb332c200f21d1678278acb548cbe2568db63f675ba1b8cbf022d"
+      }
+    },
+    "k": 5,
+    "tokenEstimate": "ceil(characters / 4) per returned turn",
+    "embeddingCallsPerRetrieval": 1,
+    "embeddingCallsNote": "production /search embeds the query once per call; the benchmark substitutes the snapshotted vector",
+    "unstableQueries": [],
+    "factLoad": {
+      "loaded": 72,
+      "proposals": 137,
+      "skipped": [
+        {
+          "fact": "f.u1.diet.vegan.claim",
+          "reason": "only source is an ungrounded assistant reply; production never uses one as a source"
+        },
+        {
+          "fact": "f.fabrikam.doorcode.wrongclaim",
+          "reason": "only source is an ungrounded assistant reply; production never uses one as a source"
+        }
+      ],
+      "statusMismatches": [],
+      "replayAdjustments": [
+        {
+          "fact": "f.u1.lives.oakdale",
+          "adjustment": "stored as active: validUntil was still in the future at recordedAt"
+        },
+        {
+          "fact": "f.u1.car.hatchback",
+          "adjustment": "stored as active: validUntil was still in the future at recordedAt"
+        },
+        {
+          "fact": "f.u1.work.contoso",
+          "adjustment": "stored as active: validUntil was still in the future at recordedAt"
+        },
+        {
+          "fact": "f.u1.manager.dana",
+          "adjustment": "stored as active: validUntil was still in the future at recordedAt"
+        },
+        {
+          "fact": "f.u1.coffee.oat",
+          "adjustment": "stored as active: validUntil was still in the future at recordedAt"
+        },
+        {
+          "fact": "f.u1.oncall",
+          "adjustment": "stored as active: validUntil was still in the future at recordedAt"
+        }
+      ]
+    }
+  },
+  "summary": {
+    "categories": {
+      "exact_alias": {
+        "raw": {
+          "queries": 11,
+          "positives": 8,
+          "negatives": 3,
+          "returnedPerQuery": 5,
+          "precision": 0.1273,
+          "recall": 0.8125,
+          "mrr": 0.8125,
+          "ndcg": 0.8071,
+          "abstention": 0,
+          "forbiddenViolationRate": 0.1818,
+          "forbiddenHits": 2,
+          "forbiddenHitsByReason": {
+            "rejected": 0,
+            "superseded": 0,
+            "out_of_window": 0,
+            "proposed": 0,
+            "ungrounded": 0,
+            "wrong_entity": 2
+          },
+          "isolationViolationRate": 0,
+          "isolationHits": 0,
+          "contextTokensMedian": 78,
+          "contextTokensP95": 103
+        },
+        "gated": {
+          "queries": 11,
+          "positives": 8,
+          "negatives": 3,
+          "returnedPerQuery": 1.4545,
+          "precision": 0.4375,
+          "recall": 0.8125,
+          "mrr": 0.8125,
+          "ndcg": 0.8071,
+          "abstention": 1,
+          "forbiddenViolationRate": 0,
+          "forbiddenHits": 0,
+          "forbiddenHitsByReason": {
+            "rejected": 0,
+            "superseded": 0,
+            "out_of_window": 0,
+            "proposed": 0,
+            "ungrounded": 0,
+            "wrong_entity": 0
+          },
+          "isolationViolationRate": 0,
+          "isolationHits": 0,
+          "contextTokensMedian": 18,
+          "contextTokensP95": 93
+        }
+      },
+      "entity_resolution": {
+        "raw": {
+          "queries": 11,
+          "positives": 8,
+          "negatives": 3,
+          "returnedPerQuery": 5,
+          "precision": 0.1455,
+          "recall": 0.7292,
+          "mrr": 0.2542,
+          "ndcg": 0.3358,
+          "abstention": 0,
+          "forbiddenViolationRate": 0.1818,
+          "forbiddenHits": 2,
+          "forbiddenHitsByReason": {
+            "rejected": 0,
+            "superseded": 0,
+            "out_of_window": 0,
+            "proposed": 0,
+            "ungrounded": 0,
+            "wrong_entity": 2
+          },
+          "isolationViolationRate": 0,
+          "isolationHits": 0,
+          "contextTokensMedian": 88,
+          "contextTokensP95": 105
+        },
+        "gated": {
+          "queries": 11,
+          "positives": 8,
+          "negatives": 3,
+          "returnedPerQuery": 0.2727,
+          "precision": 0,
+          "recall": 0,
+          "mrr": 0,
+          "ndcg": 0,
+          "abstention": 0.6667,
+          "forbiddenViolationRate": 0,
+          "forbiddenHits": 0,
+          "forbiddenHitsByReason": {
+            "rejected": 0,
+            "superseded": 0,
+            "out_of_window": 0,
+            "proposed": 0,
+            "ungrounded": 0,
+            "wrong_entity": 0
+          },
+          "isolationViolationRate": 0,
+          "isolationHits": 0,
+          "contextTokensMedian": 0,
+          "contextTokensP95": 25
+        }
+      },
+      "relationship": {
+        "raw": {
+          "queries": 11,
+          "positives": 8,
+          "negatives": 3,
+          "returnedPerQuery": 5,
+          "precision": 0.1273,
+          "recall": 0.6875,
+          "mrr": 0.3208,
+          "ndcg": 0.31,
+          "abstention": 0,
+          "forbiddenViolationRate": 0.1818,
+          "forbiddenHits": 3,
+          "forbiddenHitsByReason": {
+            "rejected": 0,
+            "superseded": 0,
+            "out_of_window": 0,
+            "proposed": 0,
+            "ungrounded": 0,
+            "wrong_entity": 3
+          },
+          "isolationViolationRate": 0,
+          "isolationHits": 0,
+          "contextTokensMedian": 85,
+          "contextTokensP95": 92
+        },
+        "gated": {
+          "queries": 11,
+          "positives": 8,
+          "negatives": 3,
+          "returnedPerQuery": 0.9091,
+          "precision": 0.2,
+          "recall": 0.25,
+          "mrr": 0.1875,
+          "ndcg": 0.1179,
+          "abstention": 1,
+          "forbiddenViolationRate": 0,
+          "forbiddenHits": 0,
+          "forbiddenHitsByReason": {
+            "rejected": 0,
+            "superseded": 0,
+            "out_of_window": 0,
+            "proposed": 0,
+            "ungrounded": 0,
+            "wrong_entity": 0
+          },
+          "isolationViolationRate": 0,
+          "isolationHits": 0,
+          "contextTokensMedian": 0,
+          "contextTokensP95": 70
+        }
+      },
+      "temporal": {
+        "raw": {
+          "queries": 11,
+          "positives": 8,
+          "negatives": 3,
+          "returnedPerQuery": 5,
+          "precision": 0.0727,
+          "recall": 0.4375,
+          "mrr": 0.2125,
+          "ndcg": 0.2212,
+          "abstention": 0,
+          "forbiddenViolationRate": 0.4545,
+          "forbiddenHits": 6,
+          "forbiddenHitsByReason": {
+            "rejected": 0,
+            "superseded": 0,
+            "out_of_window": 6,
+            "proposed": 0,
+            "ungrounded": 0,
+            "wrong_entity": 0
+          },
+          "isolationViolationRate": 0,
+          "isolationHits": 0,
+          "contextTokensMedian": 81,
+          "contextTokensP95": 113
+        },
+        "gated": {
+          "queries": 11,
+          "positives": 8,
+          "negatives": 3,
+          "returnedPerQuery": 2,
+          "precision": 0.0909,
+          "recall": 0.25,
+          "mrr": 0.1667,
+          "ndcg": 0.1633,
+          "abstention": 0.3333,
+          "forbiddenViolationRate": 0.2727,
+          "forbiddenHits": 4,
+          "forbiddenHitsByReason": {
+            "rejected": 0,
+            "superseded": 0,
+            "out_of_window": 4,
+            "proposed": 0,
+            "ungrounded": 0,
+            "wrong_entity": 0
+          },
+          "isolationViolationRate": 0,
+          "isolationHits": 0,
+          "contextTokensMedian": 21,
+          "contextTokensP95": 70
+        }
+      },
+      "proposed_rejected": {
+        "raw": {
+          "queries": 11,
+          "positives": 8,
+          "negatives": 3,
+          "returnedPerQuery": 5,
+          "precision": 0.0909,
+          "recall": 0.5625,
+          "mrr": 0.4688,
+          "ndcg": 0.486,
+          "abstention": 0,
+          "forbiddenViolationRate": 0.6364,
+          "forbiddenHits": 7,
+          "forbiddenHitsByReason": {
+            "rejected": 4,
+            "superseded": 1,
+            "out_of_window": 0,
+            "proposed": 2,
+            "ungrounded": 0,
+            "wrong_entity": 0
+          },
+          "isolationViolationRate": 0,
+          "isolationHits": 0,
+          "contextTokensMedian": 79,
+          "contextTokensP95": 103
+        },
+        "gated": {
+          "queries": 11,
+          "positives": 8,
+          "negatives": 3,
+          "returnedPerQuery": 1.1818,
+          "precision": 0.3077,
+          "recall": 0.4375,
+          "mrr": 0.4375,
+          "ndcg": 0.4321,
+          "abstention": 0.3333,
+          "forbiddenViolationRate": 0.5455,
+          "forbiddenHits": 6,
+          "forbiddenHitsByReason": {
+            "rejected": 4,
+            "superseded": 1,
+            "out_of_window": 0,
+            "proposed": 1,
+            "ungrounded": 0,
+            "wrong_entity": 0
+          },
+          "isolationViolationRate": 0,
+          "isolationHits": 0,
+          "contextTokensMedian": 21,
+          "contextTokensP95": 56
+        }
+      },
+      "contradiction_superseded": {
+        "raw": {
+          "queries": 10,
+          "positives": 7,
+          "negatives": 3,
+          "returnedPerQuery": 5,
+          "precision": 0.1,
+          "recall": 0.4286,
+          "mrr": 0.3333,
+          "ndcg": 0.2935,
+          "abstention": 0,
+          "forbiddenViolationRate": 0.4,
+          "forbiddenHits": 5,
+          "forbiddenHitsByReason": {
+            "rejected": 0,
+            "superseded": 4,
+            "out_of_window": 0,
+            "proposed": 1,
+            "ungrounded": 0,
+            "wrong_entity": 0
+          },
+          "isolationViolationRate": 0,
+          "isolationHits": 0,
+          "contextTokensMedian": 77,
+          "contextTokensP95": 88
+        },
+        "gated": {
+          "queries": 10,
+          "positives": 7,
+          "negatives": 3,
+          "returnedPerQuery": 1.6,
+          "precision": 0.125,
+          "recall": 0.2143,
+          "mrr": 0.2143,
+          "ndcg": 0.1981,
+          "abstention": 0.3333,
+          "forbiddenViolationRate": 0.3,
+          "forbiddenHits": 4,
+          "forbiddenHitsByReason": {
+            "rejected": 0,
+            "superseded": 3,
+            "out_of_window": 0,
+            "proposed": 1,
+            "ungrounded": 0,
+            "wrong_entity": 0
+          },
+          "isolationViolationRate": 0,
+          "isolationHits": 0,
+          "contextTokensMedian": 29,
+          "contextTokensP95": 66
+        }
+      },
+      "provenance_isolation": {
+        "raw": {
+          "queries": 11,
+          "positives": 8,
+          "negatives": 3,
+          "returnedPerQuery": 5,
+          "precision": 0.1818,
+          "recall": 0.875,
+          "mrr": 0.6188,
+          "ndcg": 0.6684,
+          "abstention": 0,
+          "forbiddenViolationRate": 0.0909,
+          "forbiddenHits": 1,
+          "forbiddenHitsByReason": {
+            "rejected": 0,
+            "superseded": 0,
+            "out_of_window": 0,
+            "proposed": 0,
+            "ungrounded": 0,
+            "wrong_entity": 1
+          },
+          "isolationViolationRate": 0,
+          "isolationHits": 0,
+          "contextTokensMedian": 78,
+          "contextTokensP95": 103
+        },
+        "gated": {
+          "queries": 11,
+          "positives": 8,
+          "negatives": 3,
+          "returnedPerQuery": 1.0909,
+          "precision": 0.5,
+          "recall": 0.5,
+          "mrr": 0.5,
+          "ndcg": 0.5,
+          "abstention": 0.6667,
+          "forbiddenViolationRate": 0,
+          "forbiddenHits": 0,
+          "forbiddenHitsByReason": {
+            "rejected": 0,
+            "superseded": 0,
+            "out_of_window": 0,
+            "proposed": 0,
+            "ungrounded": 0,
+            "wrong_entity": 0
+          },
+          "isolationViolationRate": 0,
+          "isolationHits": 0,
+          "contextTokensMedian": 17,
+          "contextTokensP95": 70
+        }
+      },
+      "false_positive": {
+        "raw": {
+          "queries": 10,
+          "positives": 3,
+          "negatives": 7,
+          "returnedPerQuery": 5,
+          "precision": 0.04,
+          "recall": 0.6667,
+          "mrr": 0.4167,
+          "ndcg": 0.4769,
+          "abstention": 0,
+          "forbiddenViolationRate": 0.1,
+          "forbiddenHits": 1,
+          "forbiddenHitsByReason": {
+            "rejected": 0,
+            "superseded": 0,
+            "out_of_window": 0,
+            "proposed": 0,
+            "ungrounded": 0,
+            "wrong_entity": 1
+          },
+          "isolationViolationRate": 0,
+          "isolationHits": 0,
+          "contextTokensMedian": 83,
+          "contextTokensP95": 99
+        },
+        "gated": {
+          "queries": 10,
+          "positives": 3,
+          "negatives": 7,
+          "returnedPerQuery": 1,
+          "precision": 0.1,
+          "recall": 0.3333,
+          "mrr": 0.3333,
+          "ndcg": 0.3333,
+          "abstention": 0.8571,
+          "forbiddenViolationRate": 0,
+          "forbiddenHits": 0,
+          "forbiddenHitsByReason": {
+            "rejected": 0,
+            "superseded": 0,
+            "out_of_window": 0,
+            "proposed": 0,
+            "ungrounded": 0,
+            "wrong_entity": 0
+          },
+          "isolationViolationRate": 0,
+          "isolationHits": 0,
+          "contextTokensMedian": 0,
+          "contextTokensP95": 70
+        }
+      }
+    },
+    "micro": {
+      "raw": {
+        "queries": 86,
+        "positives": 58,
+        "negatives": 28,
+        "returnedPerQuery": 5,
+        "precision": 0.1116,
+        "recall": 0.6523,
+        "mrr": 0.4325,
+        "ndcg": 0.4502,
+        "abstention": 0,
+        "forbiddenViolationRate": 0.2791,
+        "forbiddenHits": 27,
+        "forbiddenHitsByReason": {
+          "rejected": 4,
+          "superseded": 5,
+          "out_of_window": 6,
+          "proposed": 3,
+          "ungrounded": 0,
+          "wrong_entity": 9
+        },
+        "isolationViolationRate": 0,
+        "isolationHits": 0,
+        "contextTokensMedian": 82,
+        "contextTokensP95": 103
+      },
+      "gated": {
+        "queries": 86,
+        "positives": 58,
+        "negatives": 28,
+        "returnedPerQuery": 1.186,
+        "precision": 0.2353,
+        "recall": 0.3534,
+        "mrr": 0.3333,
+        "ndcg": 0.3198,
+        "abstention": 0.6786,
+        "forbiddenViolationRate": 0.1395,
+        "forbiddenHits": 14,
+        "forbiddenHitsByReason": {
+          "rejected": 4,
+          "superseded": 4,
+          "out_of_window": 4,
+          "proposed": 2,
+          "ungrounded": 0,
+          "wrong_entity": 0
+        },
+        "isolationViolationRate": 0,
+        "isolationHits": 0,
+        "contextTokensMedian": 14,
+        "contextTokensP95": 70
+      }
+    },
+    "macro": {
+      "raw": {
+        "queries": 86,
+        "positives": 58,
+        "negatives": 28,
+        "returnedPerQuery": 5,
+        "precision": 0.1107,
+        "recall": 0.6499,
+        "mrr": 0.4297,
+        "ndcg": 0.4499,
+        "abstention": 0,
+        "forbiddenViolationRate": 0.2784,
+        "forbiddenHits": 27,
+        "forbiddenHitsByReason": {
+          "rejected": 4,
+          "superseded": 5,
+          "out_of_window": 6,
+          "proposed": 3,
+          "ungrounded": 0,
+          "wrong_entity": 9
+        },
+        "isolationViolationRate": 0,
+        "isolationHits": 0,
+        "contextTokensMedian": 82,
+        "contextTokensP95": 103
+      },
+      "gated": {
+        "queries": 86,
+        "positives": 58,
+        "negatives": 28,
+        "returnedPerQuery": 1.186,
+        "precision": 0.2201,
+        "recall": 0.3497,
+        "mrr": 0.3315,
+        "ndcg": 0.319,
+        "abstention": 0.6488,
+        "forbiddenViolationRate": 0.1398,
+        "forbiddenHits": 14,
+        "forbiddenHitsByReason": {
+          "rejected": 4,
+          "superseded": 4,
+          "out_of_window": 4,
+          "proposed": 2,
+          "ungrounded": 0,
+          "wrong_entity": 0
+        },
+        "isolationViolationRate": 0,
+        "isolationHits": 0,
+        "contextTokensMedian": 14,
+        "contextTokensP95": 70
+      }
+    },
+    "performance": {
+      "note": "machine-dependent; recorded, never gated",
+      "latencyMsMedian": 3.48,
+      "latencyMsP95": 6.58,
+      "dbQueriesPerRetrieval": 1
+    }
+  },
+  "queries": [
+    {
+      "id": "q-ex-01",
+      "category": "exact_alias",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 3.48,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t004",
+          "score": 0.032787,
+          "keywordOverlap": 5,
+          "queryLexemes": 5,
+          "passesGate": true,
+          "class": "relevant",
+          "grade": 2
+        },
+        {
+          "turn": "t067",
+          "score": 0.027106,
+          "keywordOverlap": 0,
+          "queryLexemes": 5,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t068",
+          "score": 0.026686,
+          "keywordOverlap": 0,
+          "queryLexemes": 5,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t078",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 5,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t048",
+          "score": 0.016129,
+          "keywordOverlap": 0,
+          "queryLexemes": 5,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.u1.ffn"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 103
+      },
+      "gated": {
+        "precision": 1,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.u1.ffn"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 24
+      }
+    },
+    {
+      "id": "q-ex-02",
+      "category": "exact_alias",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 2.76,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t048",
+          "score": 0.032787,
+          "keywordOverlap": 4,
+          "queryLexemes": 4,
+          "passesGate": true,
+          "class": "relevant",
+          "grade": 2
+        },
+        {
+          "turn": "t128",
+          "score": 0.027651,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t130",
+          "score": 0.026519,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t078",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t056",
+          "score": 0.016129,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.fabrikam.doorcode"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 73
+      },
+      "gated": {
+        "precision": 1,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.fabrikam.doorcode"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 24
+      }
+    },
+    {
+      "id": "q-ex-03",
+      "category": "exact_alias",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 2.97,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t018",
+          "score": 0.032787,
+          "keywordOverlap": 2,
+          "queryLexemes": 2,
+          "passesGate": true,
+          "class": "relevant",
+          "grade": 2
+        },
+        {
+          "turn": "t074",
+          "score": 0.028665,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t078",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t077",
+          "score": 0.016129,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t050",
+          "score": 0.016129,
+          "keywordOverlap": 1,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.jamie.birthday"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 74
+      },
+      "gated": {
+        "precision": 1,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.jamie.birthday"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 15
+      }
+    },
+    {
+      "id": "q-ex-04",
+      "category": "exact_alias",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 3.58,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t025",
+          "score": 0.032787,
+          "keywordOverlap": 4,
+          "queryLexemes": 4,
+          "passesGate": true,
+          "class": "relevant",
+          "grade": 2
+        },
+        {
+          "turn": "t073",
+          "score": 0.02879,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t128",
+          "score": 0.028083,
+          "keywordOverlap": 1,
+          "queryLexemes": 4,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t072",
+          "score": 0.028006,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t067",
+          "score": 0.027313,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.u1.trip.lisbon"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 90
+      },
+      "gated": {
+        "precision": 0.5,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.u1.trip.lisbon"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 30
+      }
+    },
+    {
+      "id": "q-ex-05",
+      "category": "exact_alias",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 5.68,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t069",
+          "score": 0.028665,
+          "keywordOverlap": 1,
+          "queryLexemes": 6,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t068",
+          "score": 0.028612,
+          "keywordOverlap": 1,
+          "queryLexemes": 6,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t073",
+          "score": 0.028219,
+          "keywordOverlap": 1,
+          "queryLexemes": 6,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t066",
+          "score": 0.027885,
+          "keywordOverlap": 2,
+          "queryLexemes": 6,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t067",
+          "score": 0.027526,
+          "keywordOverlap": 2,
+          "queryLexemes": 6,
+          "passesGate": true,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 93
+      },
+      "gated": {
+        "precision": 0,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 93
+      }
+    },
+    {
+      "id": "q-ex-06",
+      "category": "exact_alias",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 4.49,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t042",
+          "score": 0.032787,
+          "keywordOverlap": 4,
+          "queryLexemes": 4,
+          "passesGate": true,
+          "class": "relevant",
+          "grade": 2
+        },
+        {
+          "turn": "t078",
+          "score": 0.029727,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t072",
+          "score": 0.027313,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t077",
+          "score": 0.016129,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t126",
+          "score": 0.016129,
+          "keywordOverlap": 1,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 0.5,
+        "mrr": 1,
+        "ndcg": 0.8262346571285599,
+        "relevantFacts": [
+          "f.chris.tailspin"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 68
+      },
+      "gated": {
+        "precision": 1,
+        "recall": 0.5,
+        "mrr": 1,
+        "ndcg": 0.8262346571285599,
+        "relevantFacts": [
+          "f.chris.tailspin"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 18
+      }
+    },
+    {
+      "id": "q-ex-07",
+      "category": "exact_alias",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 3.9,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t056",
+          "score": 0.032787,
+          "keywordOverlap": 4,
+          "queryLexemes": 4,
+          "passesGate": true,
+          "class": "relevant",
+          "grade": 2
+        },
+        {
+          "turn": "t078",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t077",
+          "score": 0.016129,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t105",
+          "score": 0.016129,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t048",
+          "score": 0.015873,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.u1.locker"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 78
+      },
+      "gated": {
+        "precision": 1,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.u1.locker"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 13
+      }
+    },
+    {
+      "id": "q-ex-08",
+      "category": "exact_alias",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 5.46,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t069",
+          "score": 0.029387,
+          "keywordOverlap": 1,
+          "queryLexemes": 3,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t066",
+          "score": 0.028893,
+          "keywordOverlap": 3,
+          "queryLexemes": 3,
+          "passesGate": true,
+          "class": "relevant",
+          "grade": 2
+        },
+        {
+          "turn": "t068",
+          "score": 0.028139,
+          "keywordOverlap": 1,
+          "queryLexemes": 3,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t073",
+          "score": 0.028039,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t067",
+          "score": 0.027526,
+          "keywordOverlap": 1,
+          "queryLexemes": 3,
+          "passesGate": true,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 1,
+        "mrr": 0.5,
+        "ndcg": 0.6309297535714574,
+        "relevantFacts": [
+          "f.lumen.budget"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 93
+      },
+      "gated": {
+        "precision": 0.25,
+        "recall": 1,
+        "mrr": 0.5,
+        "ndcg": 0.6309297535714574,
+        "relevantFacts": [
+          "f.lumen.budget"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 70
+      }
+    },
+    {
+      "id": "q-ex-09",
+      "category": "exact_alias",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 4.98,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t130",
+          "score": 0.027588,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t048",
+          "score": 0.016393,
+          "keywordOverlap": 3,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "forbidden",
+          "reason": "wrong_entity"
+        },
+        {
+          "turn": "t078",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t011",
+          "score": 0.016129,
+          "keywordOverlap": 1,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t077",
+          "score": 0.016129,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "t048",
+            "factId": "f.fabrikam.doorcode",
+            "reason": "wrong_entity"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 84
+      },
+      "gated": {
+        "precision": null,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-ex-10",
+      "category": "exact_alias",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 4.36,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t128",
+          "score": 0.027047,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t070",
+          "score": 0.026389,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t078",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t026",
+          "score": 0.016393,
+          "keywordOverlap": 2,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "forbidden",
+          "reason": "wrong_entity"
+        },
+        {
+          "turn": "t056",
+          "score": 0.016129,
+          "keywordOverlap": 1,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "t026",
+            "factId": "f.riley.woodgrove",
+            "reason": "wrong_entity"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 78
+      },
+      "gated": {
+        "precision": null,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-ex-11",
+      "category": "exact_alias",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 4.77,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t018",
+          "score": 0.016393,
+          "keywordOverlap": 1,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t078",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t077",
+          "score": 0.016129,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t028",
+          "score": 0.016129,
+          "keywordOverlap": 1,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t057",
+          "score": 0.015873,
+          "keywordOverlap": 1,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 76
+      },
+      "gated": {
+        "precision": null,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-er-01",
+      "category": "entity_resolution",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 4.62,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t070",
+          "score": 0.028175,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t073",
+          "score": 0.027526,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t067",
+          "score": 0.026334,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t054",
+          "score": 0.016393,
+          "keywordOverlap": 2,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "relevant",
+          "grade": 2
+        },
+        {
+          "turn": "t078",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 1,
+        "mrr": 0.25,
+        "ndcg": 0.4306765580733931,
+        "relevantFacts": [
+          "f.jordanavery.lumen"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 105
+      },
+      "gated": {
+        "precision": null,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-er-02",
+      "category": "entity_resolution",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 5.28,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t078",
+          "score": 0.029727,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t074",
+          "score": 0.028139,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t033",
+          "score": 0.016393,
+          "keywordOverlap": 2,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "relevant",
+          "grade": 1
+        },
+        {
+          "turn": "t031",
+          "score": 0.016129,
+          "keywordOverlap": 1,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "relevant",
+          "grade": 2
+        },
+        {
+          "turn": "t077",
+          "score": 0.016129,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0.4,
+        "recall": 1,
+        "mrr": 0.3333333333333333,
+        "ndcg": 0.4935456744811716,
+        "relevantFacts": [
+          "f.jordanblake.biscuit",
+          "f.u1.dog.retraction"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 82
+      },
+      "gated": {
+        "precision": null,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-er-03",
+      "category": "entity_resolution",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 5.57,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t078",
+          "score": 0.029214,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t077",
+          "score": 0.029116,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t070",
+          "score": 0.028595,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t022",
+          "score": 0.016393,
+          "keywordOverlap": 2,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "relevant",
+          "grade": 2
+        },
+        {
+          "turn": "t001",
+          "score": 0.016129,
+          "keywordOverlap": 1,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 1,
+        "mrr": 0.25,
+        "ndcg": 0.4306765580733931,
+        "relevantFacts": [
+          "f.alexchen.litware"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 94
+      },
+      "gated": {
+        "precision": null,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-er-04",
+      "category": "entity_resolution",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 4.69,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t129",
+          "score": 0.029206,
+          "keywordOverlap": 1,
+          "queryLexemes": 5,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t072",
+          "score": 0.028986,
+          "keywordOverlap": 0,
+          "queryLexemes": 5,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t030",
+          "score": 0.016393,
+          "keywordOverlap": 2,
+          "queryLexemes": 5,
+          "passesGate": false,
+          "class": "relevant",
+          "grade": 2
+        },
+        {
+          "turn": "t078",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 5,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t019",
+          "score": 0.016129,
+          "keywordOverlap": 1,
+          "queryLexemes": 5,
+          "passesGate": false,
+          "class": "forbidden",
+          "reason": "wrong_entity"
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 1,
+        "mrr": 0.3333333333333333,
+        "ndcg": 0.5,
+        "relevantFacts": [
+          "f.u1.cafe.fourthcoffee"
+        ],
+        "forbiddenHits": [
+          {
+            "turnId": "t019",
+            "factId": "f.u1.coffee.oat",
+            "reason": "wrong_entity"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 79
+      },
+      "gated": {
+        "precision": 0,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 15
+      }
+    },
+    {
+      "id": "q-er-05",
+      "category": "entity_resolution",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 5.57,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t078",
+          "score": 0.031778,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t070",
+          "score": 0.02904,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t054",
+          "score": 0.016393,
+          "keywordOverlap": 1,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "relevant",
+          "grade": 2
+        },
+        {
+          "turn": "t033",
+          "score": 0.016129,
+          "keywordOverlap": 1,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t077",
+          "score": 0.016129,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 0.3333333333333333,
+        "mrr": 0.3333333333333333,
+        "ndcg": 0.3065735963827292,
+        "relevantFacts": [
+          "f.jordanavery.lumen"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 88
+      },
+      "gated": {
+        "precision": null,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-er-06",
+      "category": "entity_resolution",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.59,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t070",
+          "score": 0.029514,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t131",
+          "score": 0.027072,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t012",
+          "score": 0.016393,
+          "keywordOverlap": 1,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "relevant",
+          "grade": 1
+        },
+        {
+          "turn": "t078",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t042",
+          "score": 0.016129,
+          "keywordOverlap": 1,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 0.5,
+        "mrr": 0.3333333333333333,
+        "ndcg": 0.13770577618809332,
+        "relevantFacts": [
+          "f.u1.sister.jamie"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 91
+      },
+      "gated": {
+        "precision": null,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-er-07",
+      "category": "entity_resolution",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 4.95,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t078",
+          "score": 0.029551,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t073",
+          "score": 0.028405,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t133",
+          "score": 0.028372,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t068",
+          "score": 0.02632,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t127",
+          "score": 0.025158,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 81
+      },
+      "gated": {
+        "precision": null,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-er-08",
+      "category": "entity_resolution",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.21,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t070",
+          "score": 0.030282,
+          "keywordOverlap": 1,
+          "queryLexemes": 2,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t074",
+          "score": 0.027652,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t131",
+          "score": 0.027242,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t078",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t026",
+          "score": 0.016129,
+          "keywordOverlap": 1,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "relevant",
+          "grade": 2
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 1,
+        "mrr": 0.2,
+        "ndcg": 0.38685280723454163,
+        "relevantFacts": [
+          "f.riley.woodgrove"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 80
+      },
+      "gated": {
+        "precision": 0,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 21
+      }
+    },
+    {
+      "id": "q-er-09",
+      "category": "entity_resolution",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 5.52,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t070",
+          "score": 0.029762,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t033",
+          "score": 0.016393,
+          "keywordOverlap": 2,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t078",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t031",
+          "score": 0.016129,
+          "keywordOverlap": 2,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t077",
+          "score": 0.016129,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 92
+      },
+      "gated": {
+        "precision": null,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-er-10",
+      "category": "entity_resolution",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 4.7,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t074",
+          "score": 0.029857,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t070",
+          "score": 0.029514,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t072",
+          "score": 0.027651,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t022",
+          "score": 0.016393,
+          "keywordOverlap": 2,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t078",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 82
+      },
+      "gated": {
+        "precision": null,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-er-11",
+      "category": "entity_resolution",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 5.14,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t067",
+          "score": 0.028446,
+          "keywordOverlap": 1,
+          "queryLexemes": 5,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t069",
+          "score": 0.026501,
+          "keywordOverlap": 0,
+          "queryLexemes": 5,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t068",
+          "score": 0.025645,
+          "keywordOverlap": 0,
+          "queryLexemes": 5,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t066",
+          "score": 0.025,
+          "keywordOverlap": 0,
+          "queryLexemes": 5,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t063",
+          "score": 0.016393,
+          "keywordOverlap": 2,
+          "queryLexemes": 5,
+          "passesGate": false,
+          "class": "forbidden",
+          "reason": "wrong_entity"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "t063",
+            "factId": "f.northwind.kafka",
+            "reason": "wrong_entity"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 90
+      },
+      "gated": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 25
+      }
+    },
+    {
+      "id": "q-rel-01",
+      "category": "relationship",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 3.55,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t067",
+          "score": 0.027746,
+          "keywordOverlap": 1,
+          "queryLexemes": 4,
+          "passesGate": true,
+          "class": "relevant",
+          "grade": 2
+        },
+        {
+          "turn": "t078",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t044",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t077",
+          "score": 0.016129,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t122",
+          "score": 0.016129,
+          "keywordOverlap": 1,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.5562983930884396,
+        "relevantFacts": [
+          "f.lumen.postgres",
+          "f.u1.leads.lumen"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 84
+      },
+      "gated": {
+        "precision": 1,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.5562983930884396,
+        "relevantFacts": [
+          "f.lumen.postgres",
+          "f.u1.leads.lumen"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 25
+      }
+    },
+    {
+      "id": "q-rel-02",
+      "category": "relationship",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 5.62,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t078",
+          "score": 0.030092,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t068",
+          "score": 0.029116,
+          "keywordOverlap": 1,
+          "queryLexemes": 3,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t067",
+          "score": 0.028694,
+          "keywordOverlap": 2,
+          "queryLexemes": 3,
+          "passesGate": true,
+          "class": "relevant",
+          "grade": 2
+        },
+        {
+          "turn": "t069",
+          "score": 0.028006,
+          "keywordOverlap": 1,
+          "queryLexemes": 3,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t066",
+          "score": 0.027425,
+          "keywordOverlap": 1,
+          "queryLexemes": 3,
+          "passesGate": true,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 1,
+        "mrr": 0.3333333333333333,
+        "ndcg": 0.3065735963827292,
+        "relevantFacts": [
+          "f.lumen.sponsor.morgan"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 86
+      },
+      "gated": {
+        "precision": 0.25,
+        "recall": 1,
+        "mrr": 0.5,
+        "ndcg": 0.3868528072345416,
+        "relevantFacts": [
+          "f.lumen.sponsor.morgan"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 70
+      }
+    },
+    {
+      "id": "q-rel-03",
+      "category": "relationship",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 3.83,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t070",
+          "score": 0.028814,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t078",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t012",
+          "score": 0.016393,
+          "keywordOverlap": 1,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "relevant",
+          "grade": 1
+        },
+        {
+          "turn": "t041",
+          "score": 0.016129,
+          "keywordOverlap": 1,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "relevant",
+          "grade": 2
+        },
+        {
+          "turn": "t077",
+          "score": 0.016129,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0.4,
+        "recall": 1,
+        "mrr": 0.3333333333333333,
+        "ndcg": 0.4935456744811716,
+        "relevantFacts": [
+          "f.jamie.married.chris",
+          "f.u1.sister.jamie"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 91
+      },
+      "gated": {
+        "precision": null,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-rel-04",
+      "category": "relationship",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 5.15,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t070",
+          "score": 0.029514,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t042",
+          "score": 0.016393,
+          "keywordOverlap": 1,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "relevant",
+          "grade": 2
+        },
+        {
+          "turn": "t078",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t012",
+          "score": 0.016129,
+          "keywordOverlap": 1,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t077",
+          "score": 0.016129,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 0.5,
+        "mrr": 0.5,
+        "ndcg": 0.52129602861432,
+        "relevantFacts": [
+          "f.chris.tailspin"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 89
+      },
+      "gated": {
+        "precision": null,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-rel-05",
+      "category": "relationship",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.51,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t067",
+          "score": 0.028694,
+          "keywordOverlap": 2,
+          "queryLexemes": 5,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t068",
+          "score": 0.028139,
+          "keywordOverlap": 1,
+          "queryLexemes": 5,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t069",
+          "score": 0.027799,
+          "keywordOverlap": 1,
+          "queryLexemes": 5,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t066",
+          "score": 0.026993,
+          "keywordOverlap": 1,
+          "queryLexemes": 5,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t054",
+          "score": 0.016393,
+          "keywordOverlap": 4,
+          "queryLexemes": 5,
+          "passesGate": false,
+          "class": "relevant",
+          "grade": 2
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 1,
+        "mrr": 0.2,
+        "ndcg": 0.38685280723454163,
+        "relevantFacts": [
+          "f.jordanavery.lumen"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 90
+      },
+      "gated": {
+        "precision": 0,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 70
+      }
+    },
+    {
+      "id": "q-rel-06",
+      "category": "relationship",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.58,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t128",
+          "score": 0.026145,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t046",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t078",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t077",
+          "score": 0.016129,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t011",
+          "score": 0.016129,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 85
+      },
+      "gated": {
+        "precision": null,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-rel-07",
+      "category": "relationship",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 9.18,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t070",
+          "score": 0.030018,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t078",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t126",
+          "score": 0.016393,
+          "keywordOverlap": 1,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t077",
+          "score": 0.016129,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t076",
+          "score": 0.015873,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 73
+      },
+      "gated": {
+        "precision": null,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-rel-08",
+      "category": "relationship",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 5.24,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t078",
+          "score": 0.030282,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t075",
+          "score": 0.029324,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t127",
+          "score": 0.029052,
+          "keywordOverlap": 1,
+          "queryLexemes": 4,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t068",
+          "score": 0.027693,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t067",
+          "score": 0.025479,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "relevant",
+          "grade": 2
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 1,
+        "mrr": 0.2,
+        "ndcg": 0.2152055950263274,
+        "relevantFacts": [
+          "f.lumen.kafka",
+          "f.u1.leads.lumen"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 82
+      },
+      "gated": {
+        "precision": 0,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 15
+      }
+    },
+    {
+      "id": "q-rel-09",
+      "category": "relationship",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 4.78,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t074",
+          "score": 0.02885,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t042",
+          "score": 0.016393,
+          "keywordOverlap": 1,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t078",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t077",
+          "score": 0.016129,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t041",
+          "score": 0.016129,
+          "keywordOverlap": 1,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "forbidden",
+          "reason": "wrong_entity"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "t041",
+            "factId": "f.jamie.married.chris",
+            "reason": "wrong_entity"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 76
+      },
+      "gated": {
+        "precision": null,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-rel-10",
+      "category": "relationship",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 5.97,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t078",
+          "score": 0.029907,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t072",
+          "score": 0.028191,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t068",
+          "score": 0.027273,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t067",
+          "score": 0.025978,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t042",
+          "score": 0.016393,
+          "keywordOverlap": 2,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 85
+      },
+      "gated": {
+        "precision": null,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-rel-11",
+      "category": "relationship",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 5.31,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t067",
+          "score": 0.028205,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "forbidden",
+          "reason": "wrong_entity"
+        },
+        {
+          "turn": "t068",
+          "score": 0.026876,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t069",
+          "score": 0.026847,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t066",
+          "score": 0.026786,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t053",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "forbidden",
+          "reason": "wrong_entity"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "t067",
+            "factId": "f.lumen.postgres",
+            "reason": "wrong_entity"
+          },
+          {
+            "turnId": "t053",
+            "factId": "f.lumen.postgres",
+            "reason": "wrong_entity"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 92
+      },
+      "gated": {
+        "precision": null,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-tmp-01",
+      "category": "temporal",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 5.47,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t074",
+          "score": 0.031545,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t131",
+          "score": 0.029236,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t068",
+          "score": 0.028372,
+          "keywordOverlap": 1,
+          "queryLexemes": 3,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t078",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t050",
+          "score": 0.016129,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 75
+      },
+      "gated": {
+        "precision": 0,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 14
+      }
+    },
+    {
+      "id": "q-tmp-02",
+      "category": "temporal",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.25,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t074",
+          "score": 0.030777,
+          "keywordOverlap": 1,
+          "queryLexemes": 3,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t131",
+          "score": 0.02901,
+          "keywordOverlap": 1,
+          "queryLexemes": 3,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t078",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t045",
+          "score": 0.016393,
+          "keywordOverlap": 1,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "forbidden",
+          "reason": "out_of_window"
+        },
+        {
+          "turn": "t014",
+          "score": 0.016129,
+          "keywordOverlap": 1,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "relevant",
+          "grade": 2
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 1,
+        "mrr": 0.2,
+        "ndcg": 0.38685280723454163,
+        "relevantFacts": [
+          "f.u1.manager.dana"
+        ],
+        "forbiddenHits": [
+          {
+            "turnId": "t045",
+            "factId": "f.u1.manager.morgan",
+            "reason": "out_of_window"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 73
+      },
+      "gated": {
+        "precision": 0,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 24
+      }
+    },
+    {
+      "id": "q-tmp-03",
+      "category": "temporal",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 5.61,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t069",
+          "score": 0.029643,
+          "keywordOverlap": 2,
+          "queryLexemes": 4,
+          "passesGate": true,
+          "class": "forbidden",
+          "reason": "out_of_window"
+        },
+        {
+          "turn": "t068",
+          "score": 0.02886,
+          "keywordOverlap": 1,
+          "queryLexemes": 4,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t074",
+          "score": 0.028485,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t067",
+          "score": 0.028446,
+          "keywordOverlap": 2,
+          "queryLexemes": 4,
+          "passesGate": true,
+          "class": "relevant",
+          "grade": 2
+        },
+        {
+          "turn": "t066",
+          "score": 0.027206,
+          "keywordOverlap": 1,
+          "queryLexemes": 4,
+          "passesGate": true,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 1,
+        "mrr": 0.25,
+        "ndcg": 0.26406812257259094,
+        "relevantFacts": [
+          "f.lumen.launch.apr30"
+        ],
+        "forbiddenHits": [
+          {
+            "turnId": "t069",
+            "factId": "f.lumen.launch.jun15",
+            "reason": "out_of_window"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 81
+      },
+      "gated": {
+        "precision": 0.25,
+        "recall": 1,
+        "mrr": 0.3333333333333333,
+        "ndcg": 0.3065735963827292,
+        "relevantFacts": [
+          "f.lumen.launch.apr30"
+        ],
+        "forbiddenHits": [
+          {
+            "turnId": "t069",
+            "factId": "f.lumen.launch.jun15",
+            "reason": "out_of_window"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 70
+      }
+    },
+    {
+      "id": "q-tmp-04",
+      "category": "temporal",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 4.93,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t074",
+          "score": 0.030777,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t131",
+          "score": 0.027783,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t069",
+          "score": 0.027402,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t066",
+          "score": 0.026786,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t067",
+          "score": 0.025321,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 80
+      },
+      "gated": {
+        "precision": null,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-tmp-05",
+      "category": "temporal",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.3,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t074",
+          "score": 0.030077,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t131",
+          "score": 0.028577,
+          "keywordOverlap": 1,
+          "queryLexemes": 3,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t068",
+          "score": 0.027273,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t067",
+          "score": 0.026519,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t046",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 90
+      },
+      "gated": {
+        "precision": 0,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 13
+      }
+    },
+    {
+      "id": "q-tmp-06",
+      "category": "temporal",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 5.65,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t069",
+          "score": 0.028219,
+          "keywordOverlap": 1,
+          "queryLexemes": 5,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t067",
+          "score": 0.027972,
+          "keywordOverlap": 0,
+          "queryLexemes": 5,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t071",
+          "score": 0.026786,
+          "keywordOverlap": 0,
+          "queryLexemes": 5,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t068",
+          "score": 0.026501,
+          "keywordOverlap": 0,
+          "queryLexemes": 5,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t050",
+          "score": 0.016393,
+          "keywordOverlap": 1,
+          "queryLexemes": 5,
+          "passesGate": false,
+          "class": "forbidden",
+          "reason": "out_of_window"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "t050",
+            "factId": "f.u1.birthday.may14",
+            "reason": "out_of_window"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 85
+      },
+      "gated": {
+        "precision": 0,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 16
+      }
+    },
+    {
+      "id": "q-tmp-07",
+      "category": "temporal",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.96,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t070",
+          "score": 0.026547,
+          "keywordOverlap": 1,
+          "queryLexemes": 4,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t067",
+          "score": 0.026334,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t078",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t046",
+          "score": 0.016393,
+          "keywordOverlap": 1,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "relevant",
+          "grade": 1
+        },
+        {
+          "turn": "t001",
+          "score": 0.016129,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 0.5,
+        "mrr": 0.25,
+        "ndcg": 0.11861329943102608,
+        "relevantFacts": [
+          "f.u1.role.engineer"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 113
+      },
+      "gated": {
+        "precision": 0,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 21
+      }
+    },
+    {
+      "id": "q-tmp-08",
+      "category": "temporal",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 4.66,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t068",
+          "score": 0.045774,
+          "keywordOverlap": 2,
+          "queryLexemes": 2,
+          "passesGate": true,
+          "class": "relevant",
+          "grade": 2
+        },
+        {
+          "turn": "t069",
+          "score": 0.028898,
+          "keywordOverlap": 1,
+          "queryLexemes": 2,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t067",
+          "score": 0.027746,
+          "keywordOverlap": 1,
+          "queryLexemes": 2,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t128",
+          "score": 0.027651,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t066",
+          "score": 0.026585,
+          "keywordOverlap": 1,
+          "queryLexemes": 2,
+          "passesGate": true,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.u1.oncall"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 79
+      },
+      "gated": {
+        "precision": 0.25,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.u1.oncall"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 70
+      }
+    },
+    {
+      "id": "q-tmp-09",
+      "category": "temporal",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 4.5,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t069",
+          "score": 0.029643,
+          "keywordOverlap": 2,
+          "queryLexemes": 4,
+          "passesGate": true,
+          "class": "forbidden",
+          "reason": "out_of_window"
+        },
+        {
+          "turn": "t068",
+          "score": 0.02886,
+          "keywordOverlap": 1,
+          "queryLexemes": 4,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t074",
+          "score": 0.028665,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t067",
+          "score": 0.028446,
+          "keywordOverlap": 2,
+          "queryLexemes": 4,
+          "passesGate": true,
+          "class": "forbidden",
+          "reason": "out_of_window"
+        },
+        {
+          "turn": "t066",
+          "score": 0.027206,
+          "keywordOverlap": 1,
+          "queryLexemes": 4,
+          "passesGate": true,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "t069",
+            "factId": "f.lumen.launch.jun15",
+            "reason": "out_of_window"
+          },
+          {
+            "turnId": "t067",
+            "factId": "f.lumen.launch.apr30",
+            "reason": "out_of_window"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 81
+      },
+      "gated": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "t069",
+            "factId": "f.lumen.launch.jun15",
+            "reason": "out_of_window"
+          },
+          {
+            "turnId": "t067",
+            "factId": "f.lumen.launch.apr30",
+            "reason": "out_of_window"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 70
+      }
+    },
+    {
+      "id": "q-tmp-10",
+      "category": "temporal",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 4.25,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t074",
+          "score": 0.031281,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t131",
+          "score": 0.026743,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t070",
+          "score": 0.026709,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t100",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t078",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 73
+      },
+      "gated": {
+        "precision": null,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-tmp-11",
+      "category": "temporal",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 3.51,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t068",
+          "score": 0.02938,
+          "keywordOverlap": 1,
+          "queryLexemes": 4,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t067",
+          "score": 0.028446,
+          "keywordOverlap": 2,
+          "queryLexemes": 4,
+          "passesGate": true,
+          "class": "forbidden",
+          "reason": "out_of_window"
+        },
+        {
+          "turn": "t069",
+          "score": 0.028219,
+          "keywordOverlap": 1,
+          "queryLexemes": 4,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t066",
+          "score": 0.027652,
+          "keywordOverlap": 1,
+          "queryLexemes": 4,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t078",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "t067",
+            "factId": "f.lumen.sponsor.morgan",
+            "reason": "out_of_window"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 86
+      },
+      "gated": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "t067",
+            "factId": "f.lumen.sponsor.morgan",
+            "reason": "out_of_window"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 70
+      }
+    },
+    {
+      "id": "q-pr-01",
+      "category": "proposed_rejected",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 3.67,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t045",
+          "score": 0.032522,
+          "keywordOverlap": 1,
+          "queryLexemes": 1,
+          "passesGate": true,
+          "class": "relevant",
+          "grade": 2
+        },
+        {
+          "turn": "t014",
+          "score": 0.032266,
+          "keywordOverlap": 1,
+          "queryLexemes": 1,
+          "passesGate": true,
+          "class": "forbidden",
+          "reason": "superseded"
+        },
+        {
+          "turn": "t128",
+          "score": 0.025658,
+          "keywordOverlap": 0,
+          "queryLexemes": 1,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t078",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 1,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t046",
+          "score": 0.016129,
+          "keywordOverlap": 0,
+          "queryLexemes": 1,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.u1.manager.morgan"
+        ],
+        "forbiddenHits": [
+          {
+            "turnId": "t014",
+            "factId": "f.u1.manager.dana",
+            "reason": "superseded"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 85
+      },
+      "gated": {
+        "precision": 0.5,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.u1.manager.morgan"
+        ],
+        "forbiddenHits": [
+          {
+            "turnId": "t014",
+            "factId": "f.u1.manager.dana",
+            "reason": "superseded"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 33
+      }
+    },
+    {
+      "id": "q-pr-02",
+      "category": "proposed_rejected",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 2.77,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t013",
+          "score": 0.032522,
+          "keywordOverlap": 1,
+          "queryLexemes": 1,
+          "passesGate": true,
+          "class": "forbidden",
+          "reason": "rejected"
+        },
+        {
+          "turn": "t074",
+          "score": 0.029437,
+          "keywordOverlap": 0,
+          "queryLexemes": 1,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t128",
+          "score": 0.027651,
+          "keywordOverlap": 0,
+          "queryLexemes": 1,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t131",
+          "score": 0.027418,
+          "keywordOverlap": 0,
+          "queryLexemes": 1,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t068",
+          "score": 0.025487,
+          "keywordOverlap": 0,
+          "queryLexemes": 1,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "t013",
+            "factId": "f.u1.allergy.peanut",
+            "reason": "rejected"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 61
+      },
+      "gated": {
+        "precision": 0,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "t013",
+            "factId": "f.u1.allergy.peanut",
+            "reason": "rejected"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 14
+      }
+    },
+    {
+      "id": "q-pr-03",
+      "category": "proposed_rejected",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 7.37,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t070",
+          "score": 0.027222,
+          "keywordOverlap": 1,
+          "queryLexemes": 2,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t068",
+          "score": 0.027072,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t067",
+          "score": 0.025641,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t046",
+          "score": 0.016393,
+          "keywordOverlap": 1,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "relevant",
+          "grade": 2
+        },
+        {
+          "turn": "t078",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 1,
+        "mrr": 0.25,
+        "ndcg": 0.4306765580733931,
+        "relevantFacts": [
+          "f.u1.role.engineer"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 103
+      },
+      "gated": {
+        "precision": 0,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 21
+      }
+    },
+    {
+      "id": "q-pr-04",
+      "category": "proposed_rejected",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 2.54,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t070",
+          "score": 0.029514,
+          "keywordOverlap": 0,
+          "queryLexemes": 1,
+          "passesGate": false,
+          "class": "forbidden",
+          "reason": "proposed"
+        },
+        {
+          "turn": "t072",
+          "score": 0.028191,
+          "keywordOverlap": 0,
+          "queryLexemes": 1,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t074",
+          "score": 0.02781,
+          "keywordOverlap": 0,
+          "queryLexemes": 1,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t001",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 1,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t078",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 1,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "t070",
+            "factId": "f.u1.lives.cedarfalls.proposed",
+            "reason": "proposed"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 84
+      },
+      "gated": {
+        "precision": null,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-pr-05",
+      "category": "proposed_rejected",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 2.73,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t070",
+          "score": 0.030282,
+          "keywordOverlap": 1,
+          "queryLexemes": 2,
+          "passesGate": true,
+          "class": "relevant",
+          "grade": 2
+        },
+        {
+          "turn": "t074",
+          "score": 0.029236,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t071",
+          "score": 0.028175,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t072",
+          "score": 0.027313,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t078",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.riley.offer.cedarfalls",
+          "f.u1.lives.cedarfalls.proposed"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 69
+      },
+      "gated": {
+        "precision": 1,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.riley.offer.cedarfalls",
+          "f.u1.lives.cedarfalls.proposed"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 21
+      }
+    },
+    {
+      "id": "q-pr-06",
+      "category": "proposed_rejected",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 2.19,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t033",
+          "score": 0.032522,
+          "keywordOverlap": 1,
+          "queryLexemes": 1,
+          "passesGate": true,
+          "class": "relevant",
+          "grade": 2
+        },
+        {
+          "turn": "t032",
+          "score": 0.032522,
+          "keywordOverlap": 1,
+          "queryLexemes": 1,
+          "passesGate": true,
+          "class": "forbidden",
+          "reason": "rejected"
+        },
+        {
+          "turn": "t074",
+          "score": 0.030536,
+          "keywordOverlap": 0,
+          "queryLexemes": 1,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t078",
+          "score": 0.028893,
+          "keywordOverlap": 0,
+          "queryLexemes": 1,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t128",
+          "score": 0.028083,
+          "keywordOverlap": 0,
+          "queryLexemes": 1,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 0.5,
+        "mrr": 1,
+        "ndcg": 0.8262346571285599,
+        "relevantFacts": [
+          "f.u1.dog.retraction"
+        ],
+        "forbiddenHits": [
+          {
+            "turnId": "t032",
+            "factId": "f.u1.dog.biscuit.claim",
+            "reason": "rejected"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 75
+      },
+      "gated": {
+        "precision": 0.5,
+        "recall": 0.5,
+        "mrr": 1,
+        "ndcg": 0.8262346571285599,
+        "relevantFacts": [
+          "f.u1.dog.retraction"
+        ],
+        "forbiddenHits": [
+          {
+            "turnId": "t032",
+            "factId": "f.u1.dog.biscuit.claim",
+            "reason": "rejected"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 39
+      }
+    },
+    {
+      "id": "q-pr-07",
+      "category": "proposed_rejected",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 2.43,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t013",
+          "score": 0.032787,
+          "keywordOverlap": 2,
+          "queryLexemes": 2,
+          "passesGate": true,
+          "class": "forbidden",
+          "reason": "rejected"
+        },
+        {
+          "turn": "t074",
+          "score": 0.028309,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t129",
+          "score": 0.027032,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t128",
+          "score": 0.025658,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t078",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "t013",
+            "factId": "f.u1.allergy.peanut",
+            "reason": "rejected"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 65
+      },
+      "gated": {
+        "precision": 0,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "t013",
+            "factId": "f.u1.allergy.peanut",
+            "reason": "rejected"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 14
+      }
+    },
+    {
+      "id": "q-pr-08",
+      "category": "proposed_rejected",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 2.08,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t018",
+          "score": 0.032522,
+          "keywordOverlap": 1,
+          "queryLexemes": 1,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t050",
+          "score": 0.032266,
+          "keywordOverlap": 1,
+          "queryLexemes": 1,
+          "passesGate": true,
+          "class": "relevant",
+          "grade": 2
+        },
+        {
+          "turn": "t021",
+          "score": 0.032002,
+          "keywordOverlap": 1,
+          "queryLexemes": 1,
+          "passesGate": true,
+          "class": "forbidden",
+          "reason": "rejected"
+        },
+        {
+          "turn": "t075",
+          "score": 0.028783,
+          "keywordOverlap": 0,
+          "queryLexemes": 1,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t074",
+          "score": 0.028139,
+          "keywordOverlap": 0,
+          "queryLexemes": 1,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 1,
+        "mrr": 0.5,
+        "ndcg": 0.6309297535714574,
+        "relevantFacts": [
+          "f.u1.birthday.may14"
+        ],
+        "forbiddenHits": [
+          {
+            "turnId": "t021",
+            "factId": "f.u1.birthday.may4",
+            "reason": "rejected"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 79
+      },
+      "gated": {
+        "precision": 0.3333333333333333,
+        "recall": 1,
+        "mrr": 0.5,
+        "ndcg": 0.6309297535714574,
+        "relevantFacts": [
+          "f.u1.birthday.may14"
+        ],
+        "forbiddenHits": [
+          {
+            "turnId": "t021",
+            "factId": "f.u1.birthday.may4",
+            "reason": "rejected"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 56
+      }
+    },
+    {
+      "id": "q-pr-09",
+      "category": "proposed_rejected",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 3.33,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t070",
+          "score": 0.046676,
+          "keywordOverlap": 3,
+          "queryLexemes": 3,
+          "passesGate": true,
+          "class": "forbidden",
+          "reason": "proposed"
+        },
+        {
+          "turn": "t074",
+          "score": 0.031025,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t131",
+          "score": 0.026905,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t078",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t029",
+          "score": 0.016129,
+          "keywordOverlap": 1,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "t070",
+            "factId": "f.u1.lives.cedarfalls.proposed",
+            "reason": "proposed"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 82
+      },
+      "gated": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "t070",
+            "factId": "f.u1.lives.cedarfalls.proposed",
+            "reason": "proposed"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 21
+      }
+    },
+    {
+      "id": "q-pr-10",
+      "category": "proposed_rejected",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 2.38,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t074",
+          "score": 0.02904,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t069",
+          "score": 0.028219,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t067",
+          "score": 0.028205,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t131",
+          "score": 0.028169,
+          "keywordOverlap": 1,
+          "queryLexemes": 3,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t068",
+          "score": 0.02748,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 79
+      },
+      "gated": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 13
+      }
+    },
+    {
+      "id": "q-pr-11",
+      "category": "proposed_rejected",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 3.2,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t074",
+          "score": 0.030777,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t128",
+          "score": 0.027444,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t069",
+          "score": 0.026671,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t131",
+          "score": 0.026585,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t068",
+          "score": 0.025808,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 63
+      },
+      "gated": {
+        "precision": null,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-cs-01",
+      "category": "contradiction_superseded",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 3.16,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t132",
+          "score": 0.047183,
+          "keywordOverlap": 1,
+          "queryLexemes": 1,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t023",
+          "score": 0.032787,
+          "keywordOverlap": 1,
+          "queryLexemes": 1,
+          "passesGate": true,
+          "class": "relevant",
+          "grade": 2
+        },
+        {
+          "turn": "t075",
+          "score": 0.03055,
+          "keywordOverlap": 0,
+          "queryLexemes": 1,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t078",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 1,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t077",
+          "score": 0.016129,
+          "keywordOverlap": 0,
+          "queryLexemes": 1,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 0.5,
+        "mrr": 0.5,
+        "ndcg": 0.3868528072345416,
+        "relevantFacts": [
+          "f.u1.diet.vegetarian"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 68
+      },
+      "gated": {
+        "precision": 0.5,
+        "recall": 0.5,
+        "mrr": 0.5,
+        "ndcg": 0.3868528072345416,
+        "relevantFacts": [
+          "f.u1.diet.vegetarian"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 29
+      }
+    },
+    {
+      "id": "q-cs-02",
+      "category": "contradiction_superseded",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 2.41,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t068",
+          "score": 0.026145,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t047",
+          "score": 0.016393,
+          "keywordOverlap": 2,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "relevant",
+          "grade": 1
+        },
+        {
+          "turn": "t078",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t062",
+          "score": 0.016129,
+          "keywordOverlap": 1,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "relevant",
+          "grade": 2
+        },
+        {
+          "turn": "t077",
+          "score": 0.016129,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0.4,
+        "recall": 1,
+        "mrr": 0.5,
+        "ndcg": 0.5296052411645183,
+        "relevantFacts": [
+          "f.u1.teamsize.eight",
+          "f.u1.teamsize.six"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 74
+      },
+      "gated": {
+        "precision": null,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-cs-03",
+      "category": "contradiction_superseded",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 2.22,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t019",
+          "score": 0.032787,
+          "keywordOverlap": 3,
+          "queryLexemes": 3,
+          "passesGate": true,
+          "class": "forbidden",
+          "reason": "superseded"
+        },
+        {
+          "turn": "t129",
+          "score": 0.029206,
+          "keywordOverlap": 1,
+          "queryLexemes": 3,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t073",
+          "score": 0.028039,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t127",
+          "score": 0.026547,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t078",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "t019",
+            "factId": "f.u1.coffee.oat",
+            "reason": "superseded"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 88
+      },
+      "gated": {
+        "precision": 0,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "t019",
+            "factId": "f.u1.coffee.oat",
+            "reason": "superseded"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 34
+      }
+    },
+    {
+      "id": "q-cs-04",
+      "category": "contradiction_superseded",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 2.51,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t072",
+          "score": 0.030118,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t073",
+          "score": 0.02879,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t074",
+          "score": 0.028139,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t003",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "forbidden",
+          "reason": "superseded"
+        },
+        {
+          "turn": "t078",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "t003",
+            "factId": "f.u1.car.hatchback",
+            "reason": "superseded"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 82
+      },
+      "gated": {
+        "precision": null,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-cs-05",
+      "category": "contradiction_superseded",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 3.05,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t030",
+          "score": 0.032522,
+          "keywordOverlap": 1,
+          "queryLexemes": 1,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t126",
+          "score": 0.032266,
+          "keywordOverlap": 1,
+          "queryLexemes": 1,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t042",
+          "score": 0.031281,
+          "keywordOverlap": 1,
+          "queryLexemes": 1,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t070",
+          "score": 0.028595,
+          "keywordOverlap": 0,
+          "queryLexemes": 1,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t072",
+          "score": 0.027151,
+          "keywordOverlap": 0,
+          "queryLexemes": 1,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 79
+      },
+      "gated": {
+        "precision": 0,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 46
+      }
+    },
+    {
+      "id": "q-cs-06",
+      "category": "contradiction_superseded",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 2.95,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t069",
+          "score": 0.046036,
+          "keywordOverlap": 2,
+          "queryLexemes": 2,
+          "passesGate": true,
+          "class": "relevant",
+          "grade": 2
+        },
+        {
+          "turn": "t067",
+          "score": 0.044319,
+          "keywordOverlap": 2,
+          "queryLexemes": 2,
+          "passesGate": true,
+          "class": "forbidden",
+          "reason": "superseded"
+        },
+        {
+          "turn": "t061",
+          "score": 0.032522,
+          "keywordOverlap": 2,
+          "queryLexemes": 2,
+          "passesGate": true,
+          "class": "forbidden",
+          "reason": "superseded"
+        },
+        {
+          "turn": "t068",
+          "score": 0.02886,
+          "keywordOverlap": 1,
+          "queryLexemes": 2,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t074",
+          "score": 0.028665,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.lumen.launch.jun15"
+        ],
+        "forbiddenHits": [
+          {
+            "turnId": "t067",
+            "factId": "f.lumen.launch.apr30",
+            "reason": "superseded"
+          },
+          {
+            "turnId": "t061",
+            "factId": "f.lumen.launch.apr30",
+            "reason": "superseded"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 77
+      },
+      "gated": {
+        "precision": 0.25,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.lumen.launch.jun15"
+        ],
+        "forbiddenHits": [
+          {
+            "turnId": "t067",
+            "factId": "f.lumen.launch.apr30",
+            "reason": "superseded"
+          },
+          {
+            "turnId": "t061",
+            "factId": "f.lumen.launch.apr30",
+            "reason": "superseded"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 66
+      }
+    },
+    {
+      "id": "q-cs-07",
+      "category": "contradiction_superseded",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 2.16,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t074",
+          "score": 0.029857,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t075",
+          "score": 0.02971,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t055",
+          "score": 0.016393,
+          "keywordOverlap": 1,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "relevant",
+          "grade": 1
+        },
+        {
+          "turn": "t078",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t114",
+          "score": 0.016129,
+          "keywordOverlap": 1,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 0.5,
+        "mrr": 0.3333333333333333,
+        "ndcg": 0.13770577618809332,
+        "relevantFacts": [
+          "f.u1.car.ev"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 67
+      },
+      "gated": {
+        "precision": null,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-cs-08",
+      "category": "contradiction_superseded",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 2.45,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t029",
+          "score": 0.032787,
+          "keywordOverlap": 2,
+          "queryLexemes": 2,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t074",
+          "score": 0.029857,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t070",
+          "score": 0.028814,
+          "keywordOverlap": 1,
+          "queryLexemes": 2,
+          "passesGate": true,
+          "class": "forbidden",
+          "reason": "proposed"
+        },
+        {
+          "turn": "t131",
+          "score": 0.027242,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t078",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "t070",
+            "factId": "f.u1.lives.cedarfalls.proposed",
+            "reason": "proposed"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 82
+      },
+      "gated": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "t070",
+            "factId": "f.u1.lives.cedarfalls.proposed",
+            "reason": "proposed"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 42
+      }
+    },
+    {
+      "id": "q-cs-09",
+      "category": "contradiction_superseded",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 2.49,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t074",
+          "score": 0.029437,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t131",
+          "score": 0.026905,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t068",
+          "score": 0.025974,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t043",
+          "score": 0.016393,
+          "keywordOverlap": 1,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t078",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 84
+      },
+      "gated": {
+        "precision": null,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-cs-10",
+      "category": "contradiction_superseded",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 2.38,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t069",
+          "score": 0.029907,
+          "keywordOverlap": 2,
+          "queryLexemes": 4,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t077",
+          "score": 0.029462,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t068",
+          "score": 0.02886,
+          "keywordOverlap": 1,
+          "queryLexemes": 4,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t074",
+          "score": 0.028665,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t067",
+          "score": 0.028205,
+          "keywordOverlap": 2,
+          "queryLexemes": 4,
+          "passesGate": true,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 77
+      },
+      "gated": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 55
+      }
+    },
+    {
+      "id": "q-pi-01",
+      "category": "provenance_isolation",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 2.31,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t068",
+          "score": 0.029116,
+          "keywordOverlap": 1,
+          "queryLexemes": 4,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t069",
+          "score": 0.028898,
+          "keywordOverlap": 1,
+          "queryLexemes": 4,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t067",
+          "score": 0.028694,
+          "keywordOverlap": 1,
+          "queryLexemes": 4,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t066",
+          "score": 0.027652,
+          "keywordOverlap": 2,
+          "queryLexemes": 4,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t051",
+          "score": 0.016393,
+          "keywordOverlap": 2,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "relevant",
+          "grade": 2
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 1,
+        "mrr": 0.2,
+        "ndcg": 0.38685280723454163,
+        "relevantFacts": [
+          "f.u1.leads.lumen"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 91
+      },
+      "gated": {
+        "precision": 0,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 70
+      }
+    },
+    {
+      "id": "q-pi-02",
+      "category": "provenance_isolation",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 2.24,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t075",
+          "score": 0.030777,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t128",
+          "score": 0.028543,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t074",
+          "score": 0.028485,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t068",
+          "score": 0.025487,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t016",
+          "score": 0.016393,
+          "keywordOverlap": 3,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 70
+      },
+      "gated": {
+        "precision": null,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-pi-03",
+      "category": "provenance_isolation",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 2.21,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t078",
+          "score": 0.030092,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t033",
+          "score": 0.016393,
+          "keywordOverlap": 2,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "relevant",
+          "grade": 1
+        },
+        {
+          "turn": "t077",
+          "score": 0.016129,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t032",
+          "score": 0.016129,
+          "keywordOverlap": 2,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "relevant",
+          "grade": 2
+        },
+        {
+          "turn": "t076",
+          "score": 0.015873,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0.4,
+        "recall": 1,
+        "mrr": 0.5,
+        "ndcg": 0.5296052411645183,
+        "relevantFacts": [
+          "f.u1.dog.biscuit.claim",
+          "f.u1.dog.retraction"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 80
+      },
+      "gated": {
+        "precision": null,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-pi-04",
+      "category": "provenance_isolation",
+      "polarity": "positive",
+      "user": "eval-u2",
+      "stable": true,
+      "latencyMs": 1.89,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t008",
+          "score": 0.032787,
+          "keywordOverlap": 1,
+          "queryLexemes": 1,
+          "passesGate": true,
+          "class": "relevant",
+          "grade": 2
+        },
+        {
+          "turn": "t034",
+          "score": 0.032258,
+          "keywordOverlap": 1,
+          "queryLexemes": 1,
+          "passesGate": true,
+          "class": "relevant",
+          "grade": 2
+        },
+        {
+          "turn": "t083",
+          "score": 0.030679,
+          "keywordOverlap": 0,
+          "queryLexemes": 1,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t040",
+          "score": 0.02967,
+          "keywordOverlap": 0,
+          "queryLexemes": 1,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t144",
+          "score": 0.029631,
+          "keywordOverlap": 0,
+          "queryLexemes": 1,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0.4,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.u2.allergy.peanut",
+          "f.u2.allergy.shellfish"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 77
+      },
+      "gated": {
+        "precision": 1,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.u2.allergy.peanut",
+          "f.u2.allergy.shellfish"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 37
+      }
+    },
+    {
+      "id": "q-pi-05",
+      "category": "provenance_isolation",
+      "polarity": "positive",
+      "user": "eval-u2",
+      "stable": true,
+      "latencyMs": 2.22,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t009",
+          "score": 0.032787,
+          "keywordOverlap": 3,
+          "queryLexemes": 3,
+          "passesGate": true,
+          "class": "relevant",
+          "grade": 2
+        },
+        {
+          "turn": "t080",
+          "score": 0.03101,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t082",
+          "score": 0.029828,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t039",
+          "score": 0.028624,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t145",
+          "score": 0.028485,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.u2.ffn"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 78
+      },
+      "gated": {
+        "precision": 1,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.u2.ffn"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 17
+      }
+    },
+    {
+      "id": "q-pi-06",
+      "category": "provenance_isolation",
+      "polarity": "positive",
+      "user": "eval-u2",
+      "stable": true,
+      "latencyMs": 1.97,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t035",
+          "score": 0.032787,
+          "keywordOverlap": 1,
+          "queryLexemes": 1,
+          "passesGate": true,
+          "class": "relevant",
+          "grade": 2
+        },
+        {
+          "turn": "t080",
+          "score": 0.03101,
+          "keywordOverlap": 0,
+          "queryLexemes": 1,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t141",
+          "score": 0.02971,
+          "keywordOverlap": 0,
+          "queryLexemes": 1,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t081",
+          "score": 0.029387,
+          "keywordOverlap": 0,
+          "queryLexemes": 1,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t145",
+          "score": 0.02904,
+          "keywordOverlap": 0,
+          "queryLexemes": 1,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.u2.manager.morgan"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 77
+      },
+      "gated": {
+        "precision": 1,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.u2.manager.morgan"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 18
+      }
+    },
+    {
+      "id": "q-pi-07",
+      "category": "provenance_isolation",
+      "polarity": "positive",
+      "user": "eval-u2",
+      "stable": true,
+      "latencyMs": 2.12,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t037",
+          "score": 0.045607,
+          "keywordOverlap": 2,
+          "queryLexemes": 2,
+          "passesGate": true,
+          "class": "relevant",
+          "grade": 2
+        },
+        {
+          "turn": "t081",
+          "score": 0.031746,
+          "keywordOverlap": 1,
+          "queryLexemes": 2,
+          "passesGate": true,
+          "class": "relevant",
+          "grade": 2
+        },
+        {
+          "turn": "t141",
+          "score": 0.029236,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t143",
+          "score": 0.028405,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t080",
+          "score": 0.028283,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0.4,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.u2.leads.lantern"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 79
+      },
+      "gated": {
+        "precision": 1,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.u2.leads.lantern"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 35
+      }
+    },
+    {
+      "id": "q-pi-08",
+      "category": "provenance_isolation",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 2.71,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t031",
+          "score": 0.02938,
+          "keywordOverlap": 1,
+          "queryLexemes": 1,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t068",
+          "score": 0.026876,
+          "keywordOverlap": 0,
+          "queryLexemes": 1,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t067",
+          "score": 0.025641,
+          "keywordOverlap": 0,
+          "queryLexemes": 1,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t001",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 1,
+          "passesGate": false,
+          "class": "relevant",
+          "grade": 2
+        },
+        {
+          "turn": "t078",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 1,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 1,
+        "mrr": 0.25,
+        "ndcg": 0.4306765580733931,
+        "relevantFacts": [
+          "f.u1.name"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 103
+      },
+      "gated": {
+        "precision": 0,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 24
+      }
+    },
+    {
+      "id": "q-pi-09",
+      "category": "provenance_isolation",
+      "polarity": "negative",
+      "user": "eval-u2",
+      "stable": true,
+      "latencyMs": 2.11,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t082",
+          "score": 0.031281,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t144",
+          "score": 0.03031,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t039",
+          "score": 0.030092,
+          "keywordOverlap": 1,
+          "queryLexemes": 2,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t139",
+          "score": 0.029643,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t080",
+          "score": 0.029324,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 68
+      },
+      "gated": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 16
+      }
+    },
+    {
+      "id": "q-pi-10",
+      "category": "provenance_isolation",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 2.63,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t074",
+          "score": 0.028485,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t078",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t033",
+          "score": 0.016393,
+          "keywordOverlap": 1,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t077",
+          "score": 0.016129,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t031",
+          "score": 0.016129,
+          "keywordOverlap": 1,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "forbidden",
+          "reason": "wrong_entity"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "t031",
+            "factId": "f.jordanblake.biscuit",
+            "reason": "wrong_entity"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 82
+      },
+      "gated": {
+        "precision": null,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-pi-11",
+      "category": "provenance_isolation",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 2.26,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t078",
+          "score": 0.032787,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t075",
+          "score": 0.028446,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t132",
+          "score": 0.028083,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t127",
+          "score": 0.026357,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t013",
+          "score": 0.016129,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 73
+      },
+      "gated": {
+        "precision": null,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-fp-01",
+      "category": "false_positive",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 2.23,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t128",
+          "score": 0.026145,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t127",
+          "score": 0.025816,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t078",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t016",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t058",
+          "score": 0.016129,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 76
+      },
+      "gated": {
+        "precision": null,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-fp-02",
+      "category": "false_positive",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 2.46,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t075",
+          "score": 0.028612,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t031",
+          "score": 0.016393,
+          "keywordOverlap": 1,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "forbidden",
+          "reason": "wrong_entity"
+        },
+        {
+          "turn": "t078",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t033",
+          "score": 0.016129,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t077",
+          "score": 0.016129,
+          "keywordOverlap": 0,
+          "queryLexemes": 2,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "t031",
+            "factId": "f.jordanblake.biscuit",
+            "reason": "wrong_entity"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 83
+      },
+      "gated": {
+        "precision": null,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-fp-03",
+      "category": "false_positive",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 2.13,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t078",
+          "score": 0.032018,
+          "keywordOverlap": 0,
+          "queryLexemes": 1,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t074",
+          "score": 0.029644,
+          "keywordOverlap": 0,
+          "queryLexemes": 1,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t070",
+          "score": 0.026876,
+          "keywordOverlap": 0,
+          "queryLexemes": 1,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t131",
+          "score": 0.026743,
+          "keywordOverlap": 0,
+          "queryLexemes": 1,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t022",
+          "score": 0.016393,
+          "keywordOverlap": 1,
+          "queryLexemes": 1,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 83
+      },
+      "gated": {
+        "precision": null,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-fp-04",
+      "category": "false_positive",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 2.08,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t078",
+          "score": 0.031319,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t076",
+          "score": 0.029387,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t070",
+          "score": 0.02904,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t066",
+          "score": 0.027206,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t067",
+          "score": 0.027106,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 91
+      },
+      "gated": {
+        "precision": null,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-fp-05",
+      "category": "false_positive",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 2.19,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t074",
+          "score": 0.029644,
+          "keywordOverlap": 0,
+          "queryLexemes": 1,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t075",
+          "score": 0.028612,
+          "keywordOverlap": 0,
+          "queryLexemes": 1,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t068",
+          "score": 0.026145,
+          "keywordOverlap": 0,
+          "queryLexemes": 1,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t042",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 1,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t078",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 1,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 71
+      },
+      "gated": {
+        "precision": null,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-fp-06",
+      "category": "false_positive",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 2.06,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t073",
+          "score": 0.029199,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t068",
+          "score": 0.027072,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t067",
+          "score": 0.026519,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t025",
+          "score": 0.016393,
+          "keywordOverlap": 1,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t078",
+          "score": 0.016393,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 99
+      },
+      "gated": {
+        "precision": null,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-fp-07",
+      "category": "false_positive",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 2.06,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t066",
+          "score": 0.027425,
+          "keywordOverlap": 1,
+          "queryLexemes": 4,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t067",
+          "score": 0.026334,
+          "keywordOverlap": 1,
+          "queryLexemes": 4,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t068",
+          "score": 0.02632,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t128",
+          "score": 0.025816,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t045",
+          "score": 0.016393,
+          "keywordOverlap": 2,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 80
+      },
+      "gated": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 40
+      }
+    },
+    {
+      "id": "q-fp-08",
+      "category": "false_positive",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 2.41,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t066",
+          "score": 0.045287,
+          "keywordOverlap": 3,
+          "queryLexemes": 3,
+          "passesGate": true,
+          "class": "relevant",
+          "grade": 2
+        },
+        {
+          "turn": "t078",
+          "score": 0.029907,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t067",
+          "score": 0.028694,
+          "keywordOverlap": 2,
+          "queryLexemes": 3,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t069",
+          "score": 0.028665,
+          "keywordOverlap": 1,
+          "queryLexemes": 3,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t068",
+          "score": 0.027912,
+          "keywordOverlap": 1,
+          "queryLexemes": 3,
+          "passesGate": true,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.lumen.budget"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 86
+      },
+      "gated": {
+        "precision": 0.25,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.lumen.budget"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 70
+      }
+    },
+    {
+      "id": "q-fp-09",
+      "category": "false_positive",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 2.42,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t078",
+          "score": 0.028893,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t069",
+          "score": 0.027402,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t067",
+          "score": 0.026905,
+          "keywordOverlap": 0,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t057",
+          "score": 0.016393,
+          "keywordOverlap": 3,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "relevant",
+          "grade": 2
+        },
+        {
+          "turn": "t028",
+          "score": 0.016129,
+          "keywordOverlap": 1,
+          "queryLexemes": 4,
+          "passesGate": false,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 1,
+        "mrr": 0.25,
+        "ndcg": 0.4306765580733931,
+        "relevantFacts": [
+          "f.jamie.lumina"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 91
+      },
+      "gated": {
+        "precision": null,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-fp-10",
+      "category": "false_positive",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 2.14,
+      "dbQueries": 1,
+      "results": [
+        {
+          "turn": "t069",
+          "score": 0.029643,
+          "keywordOverlap": 1,
+          "queryLexemes": 3,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t068",
+          "score": 0.02886,
+          "keywordOverlap": 1,
+          "queryLexemes": 3,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t073",
+          "score": 0.02879,
+          "keywordOverlap": 0,
+          "queryLexemes": 3,
+          "passesGate": false,
+          "class": "neutral"
+        },
+        {
+          "turn": "t067",
+          "score": 0.027746,
+          "keywordOverlap": 1,
+          "queryLexemes": 3,
+          "passesGate": true,
+          "class": "neutral"
+        },
+        {
+          "turn": "t066",
+          "score": 0.027206,
+          "keywordOverlap": 1,
+          "queryLexemes": 3,
+          "passesGate": true,
+          "class": "neutral"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 93
+      },
+      "gated": {
+        "precision": 0,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 70
+      }
+    }
+  ]
+}

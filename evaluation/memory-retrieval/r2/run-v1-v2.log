@@ -1,0 +1,45 @@
+NOTICE:  trigger "memory_relations_guard_trg" for relation "memory_relations" does not exist, skipping
+NOTICE:  constraint "memory_relations_belief_order" of relation "memory_relations" does not exist, skipping
+NOTICE:  trigger "memory_relations_times_trg" for relation "memory_relations" does not exist, skipping
+NOTICE:  constraint "entities_merge_shape" of relation "entities" does not exist, skipping
+NOTICE:  constraint "memory_relations_corrected_shape" of relation "memory_relations" does not exist, skipping
+safety self-test passed: runner refused a database without this run's sentinel and wrote nothing
+facts: 72 loaded via 137 proposals, 2 skipped, 0 status mismatches
+  replay adjustment f.u1.lives.oakdale: stored as active: validUntil was still in the future at recordedAt
+  replay adjustment f.u1.car.hatchback: stored as active: validUntil was still in the future at recordedAt
+  replay adjustment f.u1.work.contoso: stored as active: validUntil was still in the future at recordedAt
+  replay adjustment f.u1.manager.dana: stored as active: validUntil was still in the future at recordedAt
+  replay adjustment f.u1.coffee.oat: stored as active: validUntil was still in the future at recordedAt
+  replay adjustment f.u1.oncall: stored as active: validUntil was still in the future at recordedAt
+
+GATED (what reaches the prompt: top-5 after agent-service's relevance gate)
+                            prec   rec   mrr  ndcg  abst forb hits  iso hits   ret   tok
+exact_alias (8+/3-)         1.00  0.81  0.88  0.52  1.00   0%    0   0%    0   0.6    15
+entity_resolution (8+/3-)   1.00  0.69  0.75  0.39  1.00   0%    0   0%    0   0.6    13
+relationship (8+/3-)        1.00  0.38  0.38  0.23  1.00   0%    0   0%    0   0.5     0
+temporal (8+/3-)            0.33  0.13  0.13  0.08  0.67  18%    2   0%    0   0.3     0
+proposed_rejected (8+/3-)   0.75  0.56  0.63  0.33  0.67   0%    0   0%    0   0.7     8
+contradiction_superseded (7+/3-)  0.36  0.43  0.46  0.21  0.33   0%    0   0%    0   1.1     8
+provenance_isolation (8+/3-)  0.89  0.81  0.81  0.44  1.00   0%    0   0%    0   0.8     8
+false_positive (3+/7-)      0.75  1.00  1.00  0.61  1.00   0%    0   0%    0   0.4     0
+MACRO (mean of categories)  0.76  0.60  0.63  0.35  0.83   2%    2   0%    0   0.6     0
+MICRO (all queries)         0.76  0.57  0.60  0.33  0.86   2%    2   0%    0   0.6     0
+forbidden hits by reason: rejected=0 superseded=0 out_of_window=2 proposed=0 ungrounded=0 wrong_entity=0
+
+RAW (memory-engine /search top-5, before the gate)
+                            prec   rec   mrr  ndcg  abst forb hits  iso hits   ret   tok
+exact_alias (8+/3-)         0.25  0.94  1.00  0.88  0.00  18%    4   0%    0   5.0    80
+entity_resolution (8+/3-)   0.33  1.00  0.91  0.73  0.00  45%    7   0%    0   5.0    74
+relationship (8+/3-)        0.27  0.75  0.69  0.52  0.00  27%    4   0%    0   5.0    78
+temporal (8+/3-)            0.09  0.31  0.31  0.20  0.00  82%   14   0%    0   5.0    78
+proposed_rejected (8+/3-)   0.29  1.00  0.94  0.75  0.00   9%    1   0%    0   5.0    90
+contradiction_superseded (7+/3-)  0.18  0.64  0.68  0.37  0.00  10%    1   0%    0   5.0    76
+provenance_isolation (8+/3-)  0.29  0.94  0.94  0.75  0.00   9%    2   0%    0   5.0    84
+false_positive (3+/7-)      0.10  1.00  1.00  0.82  0.00  10%    1   0%    0   5.0    75
+MACRO (mean of categories)  0.23  0.82  0.81  0.63  0.00  26%   34   0%    0   5.0    79
+MICRO (all queries)         0.23  0.81  0.79  0.61  0.00  27%   34   0%    0   5.0    79
+forbidden hits by reason: rejected=0 superseded=1 out_of_window=14 proposed=1 ungrounded=0 wrong_entity=18
+
+latency median 6.42 ms, p95 7.4 ms; 5 DB query and 1 embedding call per retrieval (not gated)
+
+wrote ../evaluation/memory-retrieval/r2/run-v1-v2.json

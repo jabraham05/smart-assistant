@@ -1,0 +1,4532 @@
+{
+  "kind": "memory-retrieval-run",
+  "resultFormat": 2,
+  "schemaVersion": 1,
+  "corpusVersion": "v2",
+  "run": {
+    "startedAt": "2026-12-15T20:19:59.514Z",
+    "gitSha": "b313c6629b0339459fb841414fc793dc141c061e",
+    "uncommitted": [
+      "M memory-engine/evaluation/corpus.ts",
+      " M memory-engine/evaluation/embed.ts",
+      " M memory-engine/evaluation/embeddings.ts",
+      "?? evaluation/memory-retrieval/r2/",
+      "?? evaluation/memory-retrieval/v2/",
+      "?? memory-engine/evaluation/layer-a.ts",
+      "?? memory-engine/evaluation/prefix-check.ts"
+    ],
+    "node": "v22.17.1",
+    "postgres": "16.14 (Debian 16.14-1.pgdg12+1)",
+    "pgvector": "0.8.5",
+    "embedding": {
+      "model": "nomic-embed-text",
+      "ollamaDigest": "0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f",
+      "dimensions": 768,
+      "prefixes": {
+        "query": "search_query: ",
+        "document": "search_document: "
+      }
+    },
+    "retrieval": {
+      "mode": "v2",
+      "oracleTime": false,
+      "relationStore": "loaded",
+      "policy": {
+        "candidateLimit": 40,
+        "turnSimilarity": 0.75,
+        "turnCoverage": 1.01,
+        "comboCoverage": 0.4,
+        "comboSimilarity": 0.7,
+        "factCoverage": 0.8,
+        "pairCoverage": 0.8,
+        "pairGain": 0.1,
+        "factRankSimilarity": 0.6,
+        "maxItems": 5,
+        "tokenBudget": 300,
+        "maxItemTokens": 120
+      },
+      "implementation": "memory-engine src/retrieval/retrieve.ts retrieveMemory",
+      "topK": 5,
+      "candidateLimit": 20,
+      "rrfK": 60,
+      "vectorSearch": "exact (HNSW index dropped in the throwaway database)",
+      "gate": {
+        "minScore": 0.02,
+        "minKeywordOverlap": 1,
+        "topK": 5,
+        "isRelevantMemorySha256": "084fe6a7be1eb332c200f21d1678278acb548cbe2568db63f675ba1b8cbf022d"
+      }
+    },
+    "k": 5,
+    "tokenEstimate": "ceil(characters / 4) per returned turn",
+    "embeddingCallsPerRetrieval": 1,
+    "embeddingCallsNote": "production /search embeds the query once per call; the benchmark substitutes the snapshotted vector",
+    "unstableQueries": [],
+    "factLoad": {
+      "loaded": 72,
+      "proposals": 137,
+      "skipped": [
+        {
+          "fact": "f.u1.diet.vegan.claim",
+          "reason": "only source is an ungrounded assistant reply; production never uses one as a source"
+        },
+        {
+          "fact": "f.fabrikam.doorcode.wrongclaim",
+          "reason": "only source is an ungrounded assistant reply; production never uses one as a source"
+        }
+      ],
+      "statusMismatches": [],
+      "replayAdjustments": [
+        {
+          "fact": "f.u1.lives.oakdale",
+          "adjustment": "stored as active: validUntil was still in the future at recordedAt"
+        },
+        {
+          "fact": "f.u1.car.hatchback",
+          "adjustment": "stored as active: validUntil was still in the future at recordedAt"
+        },
+        {
+          "fact": "f.u1.work.contoso",
+          "adjustment": "stored as active: validUntil was still in the future at recordedAt"
+        },
+        {
+          "fact": "f.u1.manager.dana",
+          "adjustment": "stored as active: validUntil was still in the future at recordedAt"
+        },
+        {
+          "fact": "f.u1.coffee.oat",
+          "adjustment": "stored as active: validUntil was still in the future at recordedAt"
+        },
+        {
+          "fact": "f.u1.oncall",
+          "adjustment": "stored as active: validUntil was still in the future at recordedAt"
+        }
+      ]
+    }
+  },
+  "summary": {
+    "categories": {
+      "exact_alias": {
+        "raw": {
+          "queries": 11,
+          "positives": 8,
+          "negatives": 3,
+          "returnedPerQuery": 5,
+          "precision": 0.2545,
+          "recall": 0.9375,
+          "mrr": 1,
+          "ndcg": 0.881,
+          "abstention": 0,
+          "forbiddenViolationRate": 0.1818,
+          "forbiddenHits": 4,
+          "forbiddenHitsByReason": {
+            "rejected": 0,
+            "superseded": 0,
+            "out_of_window": 0,
+            "proposed": 0,
+            "ungrounded": 0,
+            "wrong_entity": 4
+          },
+          "isolationViolationRate": 0,
+          "isolationHits": 0,
+          "contextTokensMedian": 90,
+          "contextTokensP95": 103
+        },
+        "gated": {
+          "queries": 11,
+          "positives": 8,
+          "negatives": 3,
+          "returnedPerQuery": 0.8182,
+          "precision": 0.7778,
+          "recall": 0.8125,
+          "mrr": 0.875,
+          "ndcg": 0.5243,
+          "abstention": 0.6667,
+          "forbiddenViolationRate": 0.0909,
+          "forbiddenHits": 1,
+          "forbiddenHitsByReason": {
+            "rejected": 0,
+            "superseded": 0,
+            "out_of_window": 0,
+            "proposed": 0,
+            "ungrounded": 0,
+            "wrong_entity": 1
+          },
+          "isolationViolationRate": 0,
+          "isolationHits": 0,
+          "contextTokensMedian": 18,
+          "contextTokensP95": 33
+        }
+      },
+      "entity_resolution": {
+        "raw": {
+          "queries": 11,
+          "positives": 8,
+          "negatives": 3,
+          "returnedPerQuery": 5,
+          "precision": 0.3455,
+          "recall": 1,
+          "mrr": 0.9063,
+          "ndcg": 0.7607,
+          "abstention": 0,
+          "forbiddenViolationRate": 0.4545,
+          "forbiddenHits": 5,
+          "forbiddenHitsByReason": {
+            "rejected": 0,
+            "superseded": 0,
+            "out_of_window": 0,
+            "proposed": 0,
+            "ungrounded": 0,
+            "wrong_entity": 5
+          },
+          "isolationViolationRate": 0,
+          "isolationHits": 0,
+          "contextTokensMedian": 77,
+          "contextTokensP95": 101
+        },
+        "gated": {
+          "queries": 11,
+          "positives": 8,
+          "negatives": 3,
+          "returnedPerQuery": 0.7273,
+          "precision": 1,
+          "recall": 0.75,
+          "mrr": 0.75,
+          "ndcg": 0.4466,
+          "abstention": 1,
+          "forbiddenViolationRate": 0,
+          "forbiddenHits": 0,
+          "forbiddenHitsByReason": {
+            "rejected": 0,
+            "superseded": 0,
+            "out_of_window": 0,
+            "proposed": 0,
+            "ungrounded": 0,
+            "wrong_entity": 0
+          },
+          "isolationViolationRate": 0,
+          "isolationHits": 0,
+          "contextTokensMedian": 13,
+          "contextTokensP95": 44
+        }
+      },
+      "relationship": {
+        "raw": {
+          "queries": 11,
+          "positives": 8,
+          "negatives": 3,
+          "returnedPerQuery": 5,
+          "precision": 0.2909,
+          "recall": 0.8125,
+          "mrr": 0.6458,
+          "ndcg": 0.5352,
+          "abstention": 0,
+          "forbiddenViolationRate": 0.2727,
+          "forbiddenHits": 4,
+          "forbiddenHitsByReason": {
+            "rejected": 0,
+            "superseded": 0,
+            "out_of_window": 0,
+            "proposed": 0,
+            "ungrounded": 0,
+            "wrong_entity": 4
+          },
+          "isolationViolationRate": 0,
+          "isolationHits": 0,
+          "contextTokensMedian": 78,
+          "contextTokensP95": 105
+        },
+        "gated": {
+          "queries": 11,
+          "positives": 8,
+          "negatives": 3,
+          "returnedPerQuery": 0.5455,
+          "precision": 1,
+          "recall": 0.375,
+          "mrr": 0.375,
+          "ndcg": 0.2796,
+          "abstention": 1,
+          "forbiddenViolationRate": 0,
+          "forbiddenHits": 0,
+          "forbiddenHitsByReason": {
+            "rejected": 0,
+            "superseded": 0,
+            "out_of_window": 0,
+            "proposed": 0,
+            "ungrounded": 0,
+            "wrong_entity": 0
+          },
+          "isolationViolationRate": 0,
+          "isolationHits": 0,
+          "contextTokensMedian": 0,
+          "contextTokensP95": 55
+        }
+      },
+      "temporal": {
+        "raw": {
+          "queries": 11,
+          "positives": 8,
+          "negatives": 3,
+          "returnedPerQuery": 5,
+          "precision": 0.0909,
+          "recall": 0.3125,
+          "mrr": 0.3125,
+          "ndcg": 0.197,
+          "abstention": 0,
+          "forbiddenViolationRate": 0.8182,
+          "forbiddenHits": 15,
+          "forbiddenHitsByReason": {
+            "rejected": 0,
+            "superseded": 0,
+            "out_of_window": 15,
+            "proposed": 0,
+            "ungrounded": 0,
+            "wrong_entity": 0
+          },
+          "isolationViolationRate": 0,
+          "isolationHits": 0,
+          "contextTokensMedian": 76,
+          "contextTokensP95": 91
+        },
+        "gated": {
+          "queries": 11,
+          "positives": 8,
+          "negatives": 3,
+          "returnedPerQuery": 0.3636,
+          "precision": 0.25,
+          "recall": 0.125,
+          "mrr": 0.125,
+          "ndcg": 0.0766,
+          "abstention": 0.6667,
+          "forbiddenViolationRate": 0.1818,
+          "forbiddenHits": 2,
+          "forbiddenHitsByReason": {
+            "rejected": 0,
+            "superseded": 0,
+            "out_of_window": 2,
+            "proposed": 0,
+            "ungrounded": 0,
+            "wrong_entity": 0
+          },
+          "isolationViolationRate": 0,
+          "isolationHits": 0,
+          "contextTokensMedian": 0,
+          "contextTokensP95": 34
+        }
+      },
+      "proposed_rejected": {
+        "raw": {
+          "queries": 11,
+          "positives": 8,
+          "negatives": 3,
+          "returnedPerQuery": 5,
+          "precision": 0.2909,
+          "recall": 1,
+          "mrr": 0.9375,
+          "ndcg": 0.7758,
+          "abstention": 0,
+          "forbiddenViolationRate": 0.1818,
+          "forbiddenHits": 2,
+          "forbiddenHitsByReason": {
+            "rejected": 1,
+            "superseded": 0,
+            "out_of_window": 0,
+            "proposed": 1,
+            "ungrounded": 0,
+            "wrong_entity": 0
+          },
+          "isolationViolationRate": 0,
+          "isolationHits": 0,
+          "contextTokensMedian": 88,
+          "contextTokensP95": 109
+        },
+        "gated": {
+          "queries": 11,
+          "positives": 8,
+          "negatives": 3,
+          "returnedPerQuery": 0.9091,
+          "precision": 0.7,
+          "recall": 0.6875,
+          "mrr": 0.75,
+          "ndcg": 0.4057,
+          "abstention": 0.6667,
+          "forbiddenViolationRate": 0,
+          "forbiddenHits": 0,
+          "forbiddenHitsByReason": {
+            "rejected": 0,
+            "superseded": 0,
+            "out_of_window": 0,
+            "proposed": 0,
+            "ungrounded": 0,
+            "wrong_entity": 0
+          },
+          "isolationViolationRate": 0,
+          "isolationHits": 0,
+          "contextTokensMedian": 17,
+          "contextTokensP95": 51
+        }
+      },
+      "contradiction_superseded": {
+        "raw": {
+          "queries": 10,
+          "positives": 7,
+          "negatives": 3,
+          "returnedPerQuery": 5,
+          "precision": 0.2,
+          "recall": 0.7143,
+          "mrr": 0.6714,
+          "ndcg": 0.3927,
+          "abstention": 0,
+          "forbiddenViolationRate": 0.1,
+          "forbiddenHits": 1,
+          "forbiddenHitsByReason": {
+            "rejected": 0,
+            "superseded": 1,
+            "out_of_window": 0,
+            "proposed": 0,
+            "ungrounded": 0,
+            "wrong_entity": 0
+          },
+          "isolationViolationRate": 0,
+          "isolationHits": 0,
+          "contextTokensMedian": 76,
+          "contextTokensP95": 114
+        },
+        "gated": {
+          "queries": 10,
+          "positives": 7,
+          "negatives": 3,
+          "returnedPerQuery": 1.3,
+          "precision": 0.3077,
+          "recall": 0.4286,
+          "mrr": 0.4048,
+          "ndcg": 0.1794,
+          "abstention": 0.3333,
+          "forbiddenViolationRate": 0.1,
+          "forbiddenHits": 1,
+          "forbiddenHitsByReason": {
+            "rejected": 0,
+            "superseded": 1,
+            "out_of_window": 0,
+            "proposed": 0,
+            "ungrounded": 0,
+            "wrong_entity": 0
+          },
+          "isolationViolationRate": 0,
+          "isolationHits": 0,
+          "contextTokensMedian": 8,
+          "contextTokensP95": 74
+        }
+      },
+      "provenance_isolation": {
+        "raw": {
+          "queries": 11,
+          "positives": 8,
+          "negatives": 3,
+          "returnedPerQuery": 5,
+          "precision": 0.2909,
+          "recall": 0.9375,
+          "mrr": 1,
+          "ndcg": 0.7756,
+          "abstention": 0,
+          "forbiddenViolationRate": 0.0909,
+          "forbiddenHits": 2,
+          "forbiddenHitsByReason": {
+            "rejected": 0,
+            "superseded": 0,
+            "out_of_window": 0,
+            "proposed": 0,
+            "ungrounded": 0,
+            "wrong_entity": 2
+          },
+          "isolationViolationRate": 0,
+          "isolationHits": 0,
+          "contextTokensMedian": 78,
+          "contextTokensP95": 110
+        },
+        "gated": {
+          "queries": 11,
+          "positives": 8,
+          "negatives": 3,
+          "returnedPerQuery": 0.9091,
+          "precision": 0.9,
+          "recall": 0.9375,
+          "mrr": 1,
+          "ndcg": 0.5429,
+          "abstention": 1,
+          "forbiddenViolationRate": 0,
+          "forbiddenHits": 0,
+          "forbiddenHitsByReason": {
+            "rejected": 0,
+            "superseded": 0,
+            "out_of_window": 0,
+            "proposed": 0,
+            "ungrounded": 0,
+            "wrong_entity": 0
+          },
+          "isolationViolationRate": 0,
+          "isolationHits": 0,
+          "contextTokensMedian": 12,
+          "contextTokensP95": 51
+        }
+      },
+      "false_positive": {
+        "raw": {
+          "queries": 10,
+          "positives": 3,
+          "negatives": 7,
+          "returnedPerQuery": 5,
+          "precision": 0.08,
+          "recall": 1,
+          "mrr": 1,
+          "ndcg": 0.7421,
+          "abstention": 0,
+          "forbiddenViolationRate": 0.1,
+          "forbiddenHits": 1,
+          "forbiddenHitsByReason": {
+            "rejected": 0,
+            "superseded": 0,
+            "out_of_window": 0,
+            "proposed": 0,
+            "ungrounded": 0,
+            "wrong_entity": 1
+          },
+          "isolationViolationRate": 0,
+          "isolationHits": 0,
+          "contextTokensMedian": 81,
+          "contextTokensP95": 113
+        },
+        "gated": {
+          "queries": 10,
+          "positives": 3,
+          "negatives": 7,
+          "returnedPerQuery": 0.5,
+          "precision": 0.6,
+          "recall": 1,
+          "mrr": 1,
+          "ndcg": 0.6131,
+          "abstention": 1,
+          "forbiddenViolationRate": 0,
+          "forbiddenHits": 0,
+          "forbiddenHitsByReason": {
+            "rejected": 0,
+            "superseded": 0,
+            "out_of_window": 0,
+            "proposed": 0,
+            "ungrounded": 0,
+            "wrong_entity": 0
+          },
+          "isolationViolationRate": 0,
+          "isolationHits": 0,
+          "contextTokensMedian": 0,
+          "contextTokensP95": 61
+        }
+      }
+    },
+    "micro": {
+      "raw": {
+        "queries": 86,
+        "positives": 58,
+        "negatives": 28,
+        "returnedPerQuery": 5,
+        "precision": 0.2326,
+        "recall": 0.8276,
+        "mrr": 0.7951,
+        "ndcg": 0.6272,
+        "abstention": 0,
+        "forbiddenViolationRate": 0.2791,
+        "forbiddenHits": 34,
+        "forbiddenHitsByReason": {
+          "rejected": 1,
+          "superseded": 1,
+          "out_of_window": 15,
+          "proposed": 1,
+          "ungrounded": 0,
+          "wrong_entity": 16
+        },
+        "isolationViolationRate": 0,
+        "isolationHits": 0,
+        "contextTokensMedian": 81,
+        "contextTokensP95": 105
+      },
+      "gated": {
+        "queries": 86,
+        "positives": 58,
+        "negatives": 28,
+        "returnedPerQuery": 0.7558,
+        "precision": 0.6923,
+        "recall": 0.6121,
+        "mrr": 0.6351,
+        "ndcg": 0.3673,
+        "abstention": 0.8214,
+        "forbiddenViolationRate": 0.0465,
+        "forbiddenHits": 4,
+        "forbiddenHitsByReason": {
+          "rejected": 0,
+          "superseded": 1,
+          "out_of_window": 2,
+          "proposed": 0,
+          "ungrounded": 0,
+          "wrong_entity": 1
+        },
+        "isolationViolationRate": 0,
+        "isolationHits": 0,
+        "contextTokensMedian": 8,
+        "contextTokensP95": 51
+      }
+    },
+    "macro": {
+      "raw": {
+        "queries": 86,
+        "positives": 58,
+        "negatives": 28,
+        "returnedPerQuery": 5,
+        "precision": 0.2305,
+        "recall": 0.8393,
+        "mrr": 0.8092,
+        "ndcg": 0.6325,
+        "abstention": 0,
+        "forbiddenViolationRate": 0.275,
+        "forbiddenHits": 34,
+        "forbiddenHitsByReason": {
+          "rejected": 1,
+          "superseded": 1,
+          "out_of_window": 15,
+          "proposed": 1,
+          "ungrounded": 0,
+          "wrong_entity": 16
+        },
+        "isolationViolationRate": 0,
+        "isolationHits": 0,
+        "contextTokensMedian": 81,
+        "contextTokensP95": 105
+      },
+      "gated": {
+        "queries": 86,
+        "positives": 58,
+        "negatives": 28,
+        "returnedPerQuery": 0.7558,
+        "precision": 0.6919,
+        "recall": 0.6395,
+        "mrr": 0.66,
+        "ndcg": 0.3835,
+        "abstention": 0.7917,
+        "forbiddenViolationRate": 0.0466,
+        "forbiddenHits": 4,
+        "forbiddenHitsByReason": {
+          "rejected": 0,
+          "superseded": 1,
+          "out_of_window": 2,
+          "proposed": 0,
+          "ungrounded": 0,
+          "wrong_entity": 1
+        },
+        "isolationViolationRate": 0,
+        "isolationHits": 0,
+        "contextTokensMedian": 8,
+        "contextTokensP95": 51
+      }
+    },
+    "performance": {
+      "note": "machine-dependent; recorded, never gated",
+      "latencyMsMedian": 6.44,
+      "latencyMsP95": 7.18,
+      "dbQueriesPerRetrieval": 5
+    }
+  },
+  "queries": [
+    {
+      "id": "q-ex-01",
+      "category": "exact_alias",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 7.66,
+      "dbQueries": 5,
+      "results": [
+        {
+          "kind": "fact",
+          "via": "direct",
+          "id": "fact:f.u1.ffn",
+          "class": "relevant",
+          "coverage": 1,
+          "text": "the user has frequent flyer number BY-552-1093 (airline: Blue Yonder Airlines)",
+          "status": "active",
+          "sources": 1,
+          "tokens": 20,
+          "grade": 2
+        }
+      ],
+      "raw": {
+        "precision": 0.4,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.u1.ffn"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 96
+      },
+      "gated": {
+        "precision": 1,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.6131471927654584,
+        "relevantFacts": [
+          "f.u1.ffn"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 20
+      }
+    },
+    {
+      "id": "q-ex-02",
+      "category": "exact_alias",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 7.03,
+      "dbQueries": 5,
+      "results": [
+        {
+          "kind": "turn",
+          "via": "direct",
+          "id": "t048",
+          "class": "relevant",
+          "coverage": 1,
+          "similarity": 0.7622,
+          "tokens": 24,
+          "grade": 2
+        }
+      ],
+      "raw": {
+        "precision": 0.4,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.fabrikam.doorcode"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 78
+      },
+      "gated": {
+        "precision": 1,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.6131471927654584,
+        "relevantFacts": [
+          "f.fabrikam.doorcode"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 24
+      }
+    },
+    {
+      "id": "q-ex-03",
+      "category": "exact_alias",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.86,
+      "dbQueries": 5,
+      "results": [
+        {
+          "kind": "turn",
+          "via": "direct",
+          "id": "t018",
+          "class": "relevant",
+          "coverage": 1,
+          "similarity": 0.8367,
+          "tokens": 15,
+          "grade": 2
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.6131471927654584,
+        "relevantFacts": [
+          "f.jamie.birthday"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 90
+      },
+      "gated": {
+        "precision": 1,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.6131471927654584,
+        "relevantFacts": [
+          "f.jamie.birthday"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 15
+      }
+    },
+    {
+      "id": "q-ex-04",
+      "category": "exact_alias",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.88,
+      "dbQueries": 5,
+      "results": [
+        {
+          "kind": "turn",
+          "via": "direct",
+          "id": "t025",
+          "class": "relevant",
+          "coverage": 1,
+          "similarity": 0.8483,
+          "tokens": 21,
+          "grade": 2
+        }
+      ],
+      "raw": {
+        "precision": 0.4,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.u1.trip.lisbon"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 103
+      },
+      "gated": {
+        "precision": 1,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.6131471927654584,
+        "relevantFacts": [
+          "f.u1.trip.lisbon"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 21
+      }
+    },
+    {
+      "id": "q-ex-05",
+      "category": "exact_alias",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.94,
+      "dbQueries": 5,
+      "results": [],
+      "raw": {
+        "precision": 0.4,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.lumen.demo.latency"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 64
+      },
+      "gated": {
+        "precision": null,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-ex-06",
+      "category": "exact_alias",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 7.18,
+      "dbQueries": 5,
+      "results": [
+        {
+          "kind": "turn",
+          "via": "direct",
+          "id": "t042",
+          "class": "relevant",
+          "coverage": 1,
+          "similarity": 0.7489,
+          "tokens": 18,
+          "grade": 2
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 0.5,
+        "mrr": 1,
+        "ndcg": 0.515157140670655,
+        "relevantFacts": [
+          "f.chris.tailspin"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 63
+      },
+      "gated": {
+        "precision": 1,
+        "recall": 0.5,
+        "mrr": 1,
+        "ndcg": 0.515157140670655,
+        "relevantFacts": [
+          "f.chris.tailspin"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 18
+      }
+    },
+    {
+      "id": "q-ex-07",
+      "category": "exact_alias",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.49,
+      "dbQueries": 5,
+      "results": [
+        {
+          "kind": "turn",
+          "via": "direct",
+          "id": "t056",
+          "class": "relevant",
+          "coverage": 1,
+          "similarity": 0.835,
+          "tokens": 13,
+          "grade": 2
+        }
+      ],
+      "raw": {
+        "precision": 0.4,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.u1.locker"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 94
+      },
+      "gated": {
+        "precision": 1,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.6131471927654584,
+        "relevantFacts": [
+          "f.u1.locker"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 13
+      }
+    },
+    {
+      "id": "q-ex-08",
+      "category": "exact_alias",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.89,
+      "dbQueries": 5,
+      "results": [
+        {
+          "kind": "turn",
+          "via": "direct",
+          "id": "t066",
+          "class": "relevant",
+          "coverage": 0.7446,
+          "similarity": 0.8066,
+          "tokens": 15,
+          "grade": 2
+        },
+        {
+          "kind": "turn",
+          "via": "direct",
+          "id": "t064",
+          "class": "neutral",
+          "coverage": 0.4184,
+          "similarity": 0.7221,
+          "tokens": 18
+        }
+      ],
+      "raw": {
+        "precision": 0.4,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.9197207891481876,
+        "relevantFacts": [
+          "f.lumen.budget"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 80
+      },
+      "gated": {
+        "precision": 0.5,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.6131471927654584,
+        "relevantFacts": [
+          "f.lumen.budget"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 33
+      }
+    },
+    {
+      "id": "q-ex-09",
+      "category": "exact_alias",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.56,
+      "dbQueries": 5,
+      "results": [],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "t048",
+            "factId": "f.fabrikam.doorcode",
+            "reason": "wrong_entity"
+          },
+          {
+            "turnId": "fact:f.fabrikam.doorcode",
+            "factId": "f.fabrikam.doorcode",
+            "reason": "wrong_entity"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 102
+      },
+      "gated": {
+        "precision": null,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-ex-10",
+      "category": "exact_alias",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 7.66,
+      "dbQueries": 5,
+      "results": [
+        {
+          "kind": "turn",
+          "via": "direct",
+          "id": "t026",
+          "class": "forbidden",
+          "coverage": 0.4831,
+          "similarity": 0.7047,
+          "tokens": 19,
+          "reason": "wrong_entity"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "t026",
+            "factId": "f.riley.woodgrove",
+            "reason": "wrong_entity"
+          },
+          {
+            "turnId": "fact:f.riley.woodgrove",
+            "factId": "f.riley.woodgrove",
+            "reason": "wrong_entity"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 91
+      },
+      "gated": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "t026",
+            "factId": "f.riley.woodgrove",
+            "reason": "wrong_entity"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 19
+      }
+    },
+    {
+      "id": "q-ex-11",
+      "category": "exact_alias",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.56,
+      "dbQueries": 5,
+      "results": [],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 89
+      },
+      "gated": {
+        "precision": null,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-er-01",
+      "category": "entity_resolution",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.82,
+      "dbQueries": 5,
+      "results": [
+        {
+          "kind": "fact",
+          "via": "direct",
+          "id": "fact:f.jordanavery.lumen",
+          "class": "relevant",
+          "coverage": 1,
+          "text": "Jordan Avery works on Project Lumen (owns: Kafka consumers)",
+          "status": "active",
+          "sources": 1,
+          "tokens": 15,
+          "grade": 2
+        }
+      ],
+      "raw": {
+        "precision": 0.4,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.jordanavery.lumen"
+        ],
+        "forbiddenHits": [
+          {
+            "turnId": "fact:f.jordanblake.biscuit",
+            "factId": "f.jordanblake.biscuit",
+            "reason": "wrong_entity"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 75
+      },
+      "gated": {
+        "precision": 1,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.6131471927654584,
+        "relevantFacts": [
+          "f.jordanavery.lumen"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 15
+      }
+    },
+    {
+      "id": "q-er-02",
+      "category": "entity_resolution",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.5,
+      "dbQueries": 5,
+      "results": [
+        {
+          "kind": "turn",
+          "via": "direct",
+          "id": "t033",
+          "class": "relevant",
+          "coverage": 0.5706,
+          "similarity": 0.833,
+          "tokens": 20,
+          "grade": 1
+        },
+        {
+          "kind": "turn",
+          "via": "direct",
+          "id": "t031",
+          "class": "relevant",
+          "coverage": 0.2717,
+          "similarity": 0.7539,
+          "tokens": 24,
+          "grade": 2
+        }
+      ],
+      "raw": {
+        "precision": 0.6,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.7543255850394589,
+        "relevantFacts": [
+          "f.jordanblake.biscuit",
+          "f.u1.dog.retraction"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 101
+      },
+      "gated": {
+        "precision": 1,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.49674701470413135,
+        "relevantFacts": [
+          "f.jordanblake.biscuit",
+          "f.u1.dog.retraction"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 44
+      }
+    },
+    {
+      "id": "q-er-03",
+      "category": "entity_resolution",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.76,
+      "dbQueries": 5,
+      "results": [
+        {
+          "kind": "fact",
+          "via": "direct",
+          "id": "fact:f.alexchen.litware",
+          "class": "relevant",
+          "coverage": 1,
+          "text": "Alex Chen works at Litware (role: security engineer)",
+          "status": "active",
+          "sources": 1,
+          "tokens": 13,
+          "grade": 2
+        }
+      ],
+      "raw": {
+        "precision": 0.4,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.alexchen.litware"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 66
+      },
+      "gated": {
+        "precision": 1,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.6131471927654584,
+        "relevantFacts": [
+          "f.alexchen.litware"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 13
+      }
+    },
+    {
+      "id": "q-er-04",
+      "category": "entity_resolution",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.65,
+      "dbQueries": 5,
+      "results": [
+        {
+          "kind": "turn",
+          "via": "direct",
+          "id": "t030",
+          "class": "relevant",
+          "coverage": 0.3568,
+          "similarity": 0.8168,
+          "tokens": 17,
+          "grade": 2
+        }
+      ],
+      "raw": {
+        "precision": 0.4,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.8772153153380493,
+        "relevantFacts": [
+          "f.u1.cafe.fourthcoffee"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 63
+      },
+      "gated": {
+        "precision": 1,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.6131471927654584,
+        "relevantFacts": [
+          "f.u1.cafe.fourthcoffee"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 17
+      }
+    },
+    {
+      "id": "q-er-05",
+      "category": "entity_resolution",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.58,
+      "dbQueries": 5,
+      "results": [],
+      "raw": {
+        "precision": 0.8,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.6880046488270162,
+        "relevantFacts": [
+          "f.jordanavery.lumen",
+          "f.jordanblake.biscuit",
+          "f.jordanblake.neighbor"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 85
+      },
+      "gated": {
+        "precision": null,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-er-06",
+      "category": "entity_resolution",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 7.08,
+      "dbQueries": 5,
+      "results": [
+        {
+          "kind": "fact",
+          "via": "expansion",
+          "id": "fact:f.jamie.northwood",
+          "class": "relevant",
+          "coverage": 1,
+          "text": "Jamie Rivera works at Northwood Labs (role: design lead)",
+          "status": "active",
+          "sources": 1,
+          "tokens": 14,
+          "grade": 2
+        },
+        {
+          "kind": "fact",
+          "via": "expansion",
+          "id": "fact:f.u1.sister.jamie",
+          "class": "relevant",
+          "coverage": 1,
+          "text": "Jamie Rivera sibling of the user (relation: sister)",
+          "status": "active",
+          "sources": 1,
+          "tokens": 13,
+          "grade": 1
+        }
+      ],
+      "raw": {
+        "precision": 0.6,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.5019278070391578,
+        "relevantFacts": [
+          "f.jamie.northwood",
+          "f.u1.sister.jamie"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 77
+      },
+      "gated": {
+        "precision": 1,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.6234997966086261,
+        "relevantFacts": [
+          "f.jamie.northwood",
+          "f.u1.sister.jamie"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 27
+      }
+    },
+    {
+      "id": "q-er-07",
+      "category": "entity_resolution",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.14,
+      "dbQueries": 5,
+      "results": [
+        {
+          "kind": "turn",
+          "via": "direct",
+          "id": "t063",
+          "class": "relevant",
+          "coverage": 0.4422,
+          "similarity": 0.7209,
+          "tokens": 20,
+          "grade": 2
+        }
+      ],
+      "raw": {
+        "precision": 0.4,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.northwind.kafka"
+        ],
+        "forbiddenHits": [
+          {
+            "turnId": "t028",
+            "factId": "f.jamie.northwood",
+            "reason": "wrong_entity"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 95
+      },
+      "gated": {
+        "precision": 1,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.6131471927654584,
+        "relevantFacts": [
+          "f.northwind.kafka"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 20
+      }
+    },
+    {
+      "id": "q-er-08",
+      "category": "entity_resolution",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.57,
+      "dbQueries": 5,
+      "results": [],
+      "raw": {
+        "precision": 0.2,
+        "recall": 1,
+        "mrr": 0.25,
+        "ndcg": 0.26406812257259094,
+        "relevantFacts": [
+          "f.riley.woodgrove"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 77
+      },
+      "gated": {
+        "precision": null,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-er-09",
+      "category": "entity_resolution",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.6,
+      "dbQueries": 5,
+      "results": [],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "fact:f.jordanavery.lumen",
+            "factId": "f.jordanavery.lumen",
+            "reason": "wrong_entity"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 85
+      },
+      "gated": {
+        "precision": null,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-er-10",
+      "category": "entity_resolution",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.55,
+      "dbQueries": 5,
+      "results": [],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "fact:f.u1.lives.riverton",
+            "factId": "f.u1.lives.riverton",
+            "reason": "wrong_entity"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 62
+      },
+      "gated": {
+        "precision": null,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-er-11",
+      "category": "entity_resolution",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.44,
+      "dbQueries": 5,
+      "results": [],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "t063",
+            "factId": "f.northwind.kafka",
+            "reason": "wrong_entity"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 76
+      },
+      "gated": {
+        "precision": null,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-rel-01",
+      "category": "relationship",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.73,
+      "dbQueries": 5,
+      "results": [],
+      "raw": {
+        "precision": 0.4,
+        "recall": 1,
+        "mrr": 0.3333333333333333,
+        "ndcg": 0.26168785390770666,
+        "relevantFacts": [
+          "f.lumen.postgres",
+          "f.u1.leads.lumen"
+        ],
+        "forbiddenHits": [
+          {
+            "turnId": "fact:f.halcyon.mongodb",
+            "factId": "f.halcyon.mongodb",
+            "reason": "wrong_entity"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 50
+      },
+      "gated": {
+        "precision": null,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-rel-02",
+      "category": "relationship",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.12,
+      "dbQueries": 5,
+      "results": [
+        {
+          "kind": "fact",
+          "via": "direct",
+          "id": "fact:f.lumen.sponsor.morgan",
+          "class": "relevant",
+          "coverage": 1,
+          "text": "Morgan Lee sponsors Project Lumen",
+          "status": "active",
+          "sources": 2,
+          "tokens": 9,
+          "grade": 2
+        },
+        {
+          "kind": "turn",
+          "via": "direct",
+          "id": "t067",
+          "class": "relevant",
+          "coverage": 0.6398,
+          "similarity": 0.7426,
+          "tokens": 25,
+          "grade": 2
+        },
+        {
+          "kind": "turn",
+          "via": "direct",
+          "id": "t051",
+          "class": "relevant",
+          "coverage": 0.59,
+          "similarity": 0.7501,
+          "tokens": 21,
+          "grade": 2
+        }
+      ],
+      "raw": {
+        "precision": 0.6,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.lumen.sponsor.morgan"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 80
+      },
+      "gated": {
+        "precision": 1,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.lumen.sponsor.morgan"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 55
+      }
+    },
+    {
+      "id": "q-rel-03",
+      "category": "relationship",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.63,
+      "dbQueries": 5,
+      "results": [
+        {
+          "kind": "fact",
+          "via": "expansion",
+          "id": "fact:f.jamie.married.chris",
+          "class": "relevant",
+          "coverage": 1,
+          "text": "Jamie Rivera married to Chris Novak (from 2025-07-19)",
+          "status": "active",
+          "sources": 1,
+          "tokens": 14,
+          "grade": 2
+        },
+        {
+          "kind": "fact",
+          "via": "expansion",
+          "id": "fact:f.u1.sister.jamie",
+          "class": "relevant",
+          "coverage": 1,
+          "text": "Jamie Rivera sibling of the user (relation: sister)",
+          "status": "active",
+          "sources": 1,
+          "tokens": 13,
+          "grade": 1
+        }
+      ],
+      "raw": {
+        "precision": 0.8,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.7369302591988794,
+        "relevantFacts": [
+          "f.jamie.married.chris",
+          "f.u1.sister.jamie"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 78
+      },
+      "gated": {
+        "precision": 1,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.6234997966086261,
+        "relevantFacts": [
+          "f.jamie.married.chris",
+          "f.u1.sister.jamie"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 27
+      }
+    },
+    {
+      "id": "q-rel-04",
+      "category": "relationship",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.37,
+      "dbQueries": 5,
+      "results": [],
+      "raw": {
+        "precision": 0.2,
+        "recall": 0.5,
+        "mrr": 0.3333333333333333,
+        "ndcg": 0.2575785703353275,
+        "relevantFacts": [
+          "f.chris.tailspin"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 77
+      },
+      "gated": {
+        "precision": null,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-rel-05",
+      "category": "relationship",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.79,
+      "dbQueries": 5,
+      "results": [
+        {
+          "kind": "turn",
+          "via": "direct",
+          "id": "t054",
+          "class": "relevant",
+          "coverage": 0.698,
+          "similarity": 0.8564,
+          "tokens": 20,
+          "grade": 2
+        }
+      ],
+      "raw": {
+        "precision": 0.4,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.jordanavery.lumen"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 93
+      },
+      "gated": {
+        "precision": 1,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.6131471927654584,
+        "relevantFacts": [
+          "f.jordanavery.lumen"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 20
+      }
+    },
+    {
+      "id": "q-rel-06",
+      "category": "relationship",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.97,
+      "dbQueries": 5,
+      "results": [],
+      "raw": {
+        "precision": 0.2,
+        "recall": 1,
+        "mrr": 0.5,
+        "ndcg": 0.27739411480640186,
+        "relevantFacts": [
+          "f.halcyon.mongodb",
+          "f.halcyon.redis",
+          "f.u1.workedon.halcyon"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 105
+      },
+      "gated": {
+        "precision": null,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-rel-07",
+      "category": "relationship",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.36,
+      "dbQueries": 5,
+      "results": [],
+      "raw": {
+        "precision": 0,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 60
+      },
+      "gated": {
+        "precision": null,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-rel-08",
+      "category": "relationship",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.34,
+      "dbQueries": 5,
+      "results": [],
+      "raw": {
+        "precision": 0.6,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.7479266229999318,
+        "relevantFacts": [
+          "f.lumen.kafka",
+          "f.u1.leads.lumen"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 87
+      },
+      "gated": {
+        "precision": null,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-rel-09",
+      "category": "relationship",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.73,
+      "dbQueries": 5,
+      "results": [],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "t041",
+            "factId": "f.jamie.married.chris",
+            "reason": "wrong_entity"
+          },
+          {
+            "turnId": "fact:f.jamie.married.chris",
+            "factId": "f.jamie.married.chris",
+            "reason": "wrong_entity"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 78
+      },
+      "gated": {
+        "precision": null,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-rel-10",
+      "category": "relationship",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 7.47,
+      "dbQueries": 5,
+      "results": [],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 76
+      },
+      "gated": {
+        "precision": null,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-rel-11",
+      "category": "relationship",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.84,
+      "dbQueries": 5,
+      "results": [],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "fact:f.lumen.postgres",
+            "factId": "f.lumen.postgres",
+            "reason": "wrong_entity"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 57
+      },
+      "gated": {
+        "precision": null,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-tmp-01",
+      "category": "temporal",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.57,
+      "dbQueries": 5,
+      "results": [],
+      "raw": {
+        "precision": 0,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "fact:f.u1.lives.riverton",
+            "factId": "f.u1.lives.riverton",
+            "reason": "out_of_window"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 51
+      },
+      "gated": {
+        "precision": null,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-tmp-02",
+      "category": "temporal",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.34,
+      "dbQueries": 5,
+      "results": [],
+      "raw": {
+        "precision": 0,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "t045",
+            "factId": "f.u1.manager.morgan",
+            "reason": "out_of_window"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 74
+      },
+      "gated": {
+        "precision": null,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-tmp-03",
+      "category": "temporal",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.3,
+      "dbQueries": 5,
+      "results": [
+        {
+          "kind": "turn",
+          "via": "direct",
+          "id": "t069",
+          "class": "forbidden",
+          "coverage": 0.35,
+          "similarity": 0.8642,
+          "tokens": 16,
+          "reason": "out_of_window"
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 1,
+        "mrr": 0.5,
+        "ndcg": 0.2960819109658653,
+        "relevantFacts": [
+          "f.lumen.launch.apr30"
+        ],
+        "forbiddenHits": [
+          {
+            "turnId": "t069",
+            "factId": "f.lumen.launch.jun15",
+            "reason": "out_of_window"
+          },
+          {
+            "turnId": "fact:f.lumen.launch.jun15",
+            "factId": "f.lumen.launch.jun15",
+            "reason": "out_of_window"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 78
+      },
+      "gated": {
+        "precision": 0,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "t069",
+            "factId": "f.lumen.launch.jun15",
+            "reason": "out_of_window"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 16
+      }
+    },
+    {
+      "id": "q-tmp-04",
+      "category": "temporal",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.59,
+      "dbQueries": 5,
+      "results": [],
+      "raw": {
+        "precision": 0,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "t055",
+            "factId": "f.u1.car.ev",
+            "reason": "out_of_window"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 63
+      },
+      "gated": {
+        "precision": null,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-tmp-05",
+      "category": "temporal",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.07,
+      "dbQueries": 5,
+      "results": [],
+      "raw": {
+        "precision": 0,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "fact:f.u1.work.fabrikam",
+            "factId": "f.u1.work.fabrikam",
+            "reason": "out_of_window"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 60
+      },
+      "gated": {
+        "precision": null,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-tmp-06",
+      "category": "temporal",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.53,
+      "dbQueries": 5,
+      "results": [],
+      "raw": {
+        "precision": 0,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "t050",
+            "factId": "f.u1.birthday.may14",
+            "reason": "out_of_window"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 76
+      },
+      "gated": {
+        "precision": null,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-tmp-07",
+      "category": "temporal",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.42,
+      "dbQueries": 5,
+      "results": [],
+      "raw": {
+        "precision": 0.4,
+        "recall": 0.5,
+        "mrr": 1,
+        "ndcg": 0.2800617028281894,
+        "relevantFacts": [
+          "f.u1.role.engineer"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 88
+      },
+      "gated": {
+        "precision": null,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-tmp-08",
+      "category": "temporal",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.6,
+      "dbQueries": 5,
+      "results": [
+        {
+          "kind": "fact",
+          "via": "direct",
+          "id": "fact:f.u1.oncall",
+          "class": "relevant",
+          "coverage": 1,
+          "text": "the user on call for Project Lumen (from 2026-03-16; until 2026-03-22)",
+          "status": "active",
+          "sources": 1,
+          "tokens": 18,
+          "grade": 2
+        },
+        {
+          "kind": "turn",
+          "via": "direct",
+          "id": "t069",
+          "class": "neutral",
+          "coverage": 0.4125,
+          "similarity": 0.7314,
+          "tokens": 16
+        }
+      ],
+      "raw": {
+        "precision": 0.4,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.u1.oncall"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 86
+      },
+      "gated": {
+        "precision": 0.5,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.6131471927654584,
+        "relevantFacts": [
+          "f.u1.oncall"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 34
+      }
+    },
+    {
+      "id": "q-tmp-09",
+      "category": "temporal",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.96,
+      "dbQueries": 5,
+      "results": [
+        {
+          "kind": "turn",
+          "via": "direct",
+          "id": "t069",
+          "class": "forbidden",
+          "coverage": 0.3753,
+          "similarity": 0.8287,
+          "tokens": 16,
+          "reason": "out_of_window"
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "t069",
+            "factId": "f.lumen.launch.jun15",
+            "reason": "out_of_window"
+          },
+          {
+            "turnId": "t067",
+            "factId": "f.lumen.launch.apr30",
+            "reason": "out_of_window"
+          },
+          {
+            "turnId": "fact:f.lumen.launch.jun15",
+            "factId": "f.lumen.launch.jun15",
+            "reason": "out_of_window"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 90
+      },
+      "gated": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "t069",
+            "factId": "f.lumen.launch.jun15",
+            "reason": "out_of_window"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 16
+      }
+    },
+    {
+      "id": "q-tmp-10",
+      "category": "temporal",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.22,
+      "dbQueries": 5,
+      "results": [],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "fact:f.u1.lives.riverton",
+            "factId": "f.u1.lives.riverton",
+            "reason": "out_of_window"
+          },
+          {
+            "turnId": "t029",
+            "factId": "f.u1.lives.riverton",
+            "reason": "out_of_window"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 76
+      },
+      "gated": {
+        "precision": null,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-tmp-11",
+      "category": "temporal",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.43,
+      "dbQueries": 5,
+      "results": [],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "t067",
+            "factId": "f.lumen.sponsor.morgan",
+            "reason": "out_of_window"
+          },
+          {
+            "turnId": "fact:f.lumen.sponsor.morgan",
+            "factId": "f.lumen.sponsor.morgan",
+            "reason": "out_of_window"
+          },
+          {
+            "turnId": "t051",
+            "factId": "f.lumen.sponsor.morgan",
+            "reason": "out_of_window"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 91
+      },
+      "gated": {
+        "precision": null,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-pr-01",
+      "category": "proposed_rejected",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 5.57,
+      "dbQueries": 5,
+      "results": [
+        {
+          "kind": "turn",
+          "via": "direct",
+          "id": "t045",
+          "class": "relevant",
+          "coverage": 1,
+          "similarity": 0.7203,
+          "tokens": 17,
+          "grade": 2
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.6131471927654584,
+        "relevantFacts": [
+          "f.u1.manager.morgan"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 109
+      },
+      "gated": {
+        "precision": 1,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.6131471927654584,
+        "relevantFacts": [
+          "f.u1.manager.morgan"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 17
+      }
+    },
+    {
+      "id": "q-pr-02",
+      "category": "proposed_rejected",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 5.64,
+      "dbQueries": 5,
+      "results": [
+        {
+          "kind": "fact",
+          "via": "direct",
+          "id": "fact:f.u1.allergy.treenut",
+          "class": "relevant",
+          "coverage": 1,
+          "text": "the user allergic to tree nuts",
+          "status": "active",
+          "sources": 2,
+          "tokens": 8,
+          "grade": 2
+        }
+      ],
+      "raw": {
+        "precision": 0.6,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.u1.allergy.treenut"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 82
+      },
+      "gated": {
+        "precision": 1,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.4692787260227565,
+        "relevantFacts": [
+          "f.u1.allergy.treenut"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 8
+      }
+    },
+    {
+      "id": "q-pr-03",
+      "category": "proposed_rejected",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.37,
+      "dbQueries": 5,
+      "results": [],
+      "raw": {
+        "precision": 0.4,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.u1.role.engineer"
+        ],
+        "forbiddenHits": [
+          {
+            "turnId": "t044",
+            "factId": "f.u1.role.analyst",
+            "reason": "rejected"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 88
+      },
+      "gated": {
+        "precision": null,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-pr-04",
+      "category": "proposed_rejected",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 5.93,
+      "dbQueries": 5,
+      "results": [
+        {
+          "kind": "fact",
+          "via": "direct",
+          "id": "fact:f.u1.lives.riverton",
+          "class": "relevant",
+          "coverage": 1,
+          "text": "the user lives in Riverton (from 2025-06-01)",
+          "status": "active",
+          "sources": 1,
+          "tokens": 11,
+          "grade": 2
+        },
+        {
+          "kind": "fact",
+          "via": "direct",
+          "id": "fact:f.jamie.lives.lakeview",
+          "class": "neutral",
+          "coverage": 1,
+          "text": "Jamie Rivera lives in Lakeview",
+          "status": "active",
+          "sources": 1,
+          "tokens": 8
+        }
+      ],
+      "raw": {
+        "precision": 0.4,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.9197207891481876,
+        "relevantFacts": [
+          "f.u1.lives.riverton"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 68
+      },
+      "gated": {
+        "precision": 0.5,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.6131471927654584,
+        "relevantFacts": [
+          "f.u1.lives.riverton"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 19
+      }
+    },
+    {
+      "id": "q-pr-05",
+      "category": "proposed_rejected",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.02,
+      "dbQueries": 5,
+      "results": [],
+      "raw": {
+        "precision": 0.2,
+        "recall": 1,
+        "mrr": 0.5,
+        "ndcg": 0.35098520806348704,
+        "relevantFacts": [
+          "f.riley.offer.cedarfalls",
+          "f.u1.lives.cedarfalls.proposed"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 82
+      },
+      "gated": {
+        "precision": null,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-pr-06",
+      "category": "proposed_rejected",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 5.83,
+      "dbQueries": 5,
+      "results": [
+        {
+          "kind": "fact",
+          "via": "direct",
+          "id": "fact:f.jordanblake.biscuit",
+          "class": "relevant",
+          "coverage": 1,
+          "text": "Jordan Blake owns Biscuit (breed: golden retriever; species: dog)",
+          "status": "active",
+          "sources": 1,
+          "tokens": 17,
+          "grade": 1
+        }
+      ],
+      "raw": {
+        "precision": 0.6,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.7093593200537353,
+        "relevantFacts": [
+          "f.jordanblake.biscuit",
+          "f.u1.dog.retraction"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 93
+      },
+      "gated": {
+        "precision": 1,
+        "recall": 0.5,
+        "mrr": 1,
+        "ndcg": 0.17171904689021833,
+        "relevantFacts": [
+          "f.jordanblake.biscuit"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 17
+      }
+    },
+    {
+      "id": "q-pr-07",
+      "category": "proposed_rejected",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 5.81,
+      "dbQueries": 5,
+      "results": [
+        {
+          "kind": "turn",
+          "via": "direct",
+          "id": "t015",
+          "class": "relevant",
+          "coverage": 0.4439,
+          "similarity": 0.837,
+          "tokens": 27,
+          "grade": 2
+        },
+        {
+          "kind": "turn",
+          "via": "direct",
+          "id": "t016",
+          "class": "relevant",
+          "coverage": 0.4439,
+          "similarity": 0.755,
+          "tokens": 24,
+          "grade": 2
+        }
+      ],
+      "raw": {
+        "precision": 0.6,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.u1.allergy.treenut"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 91
+      },
+      "gated": {
+        "precision": 1,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.7653606369886218,
+        "relevantFacts": [
+          "f.u1.allergy.treenut"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 51
+      }
+    },
+    {
+      "id": "q-pr-08",
+      "category": "proposed_rejected",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 7.89,
+      "dbQueries": 5,
+      "results": [
+        {
+          "kind": "turn",
+          "via": "direct",
+          "id": "t050",
+          "class": "relevant",
+          "coverage": 1,
+          "similarity": 0.7834,
+          "tokens": 21,
+          "grade": 2
+        },
+        {
+          "kind": "turn",
+          "via": "direct",
+          "id": "t018",
+          "class": "neutral",
+          "coverage": 1,
+          "similarity": 0.7378,
+          "tokens": 15
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.6131471927654584,
+        "relevantFacts": [
+          "f.u1.birthday.may14"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 84
+      },
+      "gated": {
+        "precision": 0.5,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.6131471927654584,
+        "relevantFacts": [
+          "f.u1.birthday.may14"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 36
+      }
+    },
+    {
+      "id": "q-pr-09",
+      "category": "proposed_rejected",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.38,
+      "dbQueries": 5,
+      "results": [],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "t070",
+            "factId": "f.u1.lives.cedarfalls.proposed",
+            "reason": "proposed"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 82
+      },
+      "gated": {
+        "precision": null,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-pr-10",
+      "category": "proposed_rejected",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.6,
+      "dbQueries": 5,
+      "results": [],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 99
+      },
+      "gated": {
+        "precision": null,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-pr-11",
+      "category": "proposed_rejected",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.76,
+      "dbQueries": 5,
+      "results": [
+        {
+          "kind": "turn",
+          "via": "direct",
+          "id": "t015",
+          "class": "neutral",
+          "coverage": 0.5706,
+          "similarity": 0.7143,
+          "tokens": 27
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 98
+      },
+      "gated": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 27
+      }
+    },
+    {
+      "id": "q-cs-01",
+      "category": "contradiction_superseded",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.05,
+      "dbQueries": 5,
+      "results": [
+        {
+          "kind": "fact",
+          "via": "direct",
+          "id": "fact:f.u1.diet.vegetarian",
+          "class": "relevant",
+          "coverage": 1,
+          "text": "the user follows diet vegetarian",
+          "status": "active",
+          "sources": 1,
+          "tokens": 8,
+          "grade": 2
+        }
+      ],
+      "raw": {
+        "precision": 0.6,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.75369761125927,
+        "relevantFacts": [
+          "f.u1.ate.salmon",
+          "f.u1.diet.vegetarian"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 85
+      },
+      "gated": {
+        "precision": 1,
+        "recall": 0.5,
+        "mrr": 1,
+        "ndcg": 0.3903800499921017,
+        "relevantFacts": [
+          "f.u1.diet.vegetarian"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 8
+      }
+    },
+    {
+      "id": "q-cs-02",
+      "category": "contradiction_superseded",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.16,
+      "dbQueries": 5,
+      "results": [
+        {
+          "kind": "turn",
+          "via": "direct",
+          "id": "t047",
+          "class": "relevant",
+          "coverage": 0.5859,
+          "similarity": 0.8345,
+          "tokens": 16,
+          "grade": 1
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 0.5,
+        "mrr": 1,
+        "ndcg": 0.17171904689021833,
+        "relevantFacts": [
+          "f.u1.teamsize.six"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 88
+      },
+      "gated": {
+        "precision": 1,
+        "recall": 0.5,
+        "mrr": 1,
+        "ndcg": 0.17171904689021833,
+        "relevantFacts": [
+          "f.u1.teamsize.six"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 16
+      }
+    },
+    {
+      "id": "q-cs-03",
+      "category": "contradiction_superseded",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.62,
+      "dbQueries": 5,
+      "results": [],
+      "raw": {
+        "precision": 0,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 68
+      },
+      "gated": {
+        "precision": null,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-cs-04",
+      "category": "contradiction_superseded",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.02,
+      "dbQueries": 5,
+      "results": [],
+      "raw": {
+        "precision": 0.2,
+        "recall": 1,
+        "mrr": 0.5,
+        "ndcg": 0.3868528072345416,
+        "relevantFacts": [
+          "f.u1.car.ev"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 67
+      },
+      "gated": {
+        "precision": null,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-cs-05",
+      "category": "contradiction_superseded",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.22,
+      "dbQueries": 5,
+      "results": [
+        {
+          "kind": "fact",
+          "via": "direct",
+          "id": "fact:f.jamie.northwood",
+          "class": "neutral",
+          "coverage": 1,
+          "text": "Jamie Rivera works at Northwood Labs (role: design lead)",
+          "status": "active",
+          "sources": 1,
+          "tokens": 14
+        },
+        {
+          "kind": "fact",
+          "via": "direct",
+          "id": "fact:f.u1.workedon.halcyon",
+          "class": "neutral",
+          "coverage": 1,
+          "text": "the user worked on Project Halcyon",
+          "status": "active",
+          "sources": 1,
+          "tokens": 9
+        },
+        {
+          "kind": "fact",
+          "via": "direct",
+          "id": "fact:f.u1.work.fabrikam",
+          "class": "relevant",
+          "coverage": 1,
+          "text": "the user works at Fabrikam (from 2025-09-02)",
+          "status": "active",
+          "sources": 1,
+          "tokens": 11,
+          "grade": 2
+        },
+        {
+          "kind": "fact",
+          "via": "direct",
+          "id": "fact:f.jordanavery.lumen",
+          "class": "neutral",
+          "coverage": 1,
+          "text": "Jordan Avery works on Project Lumen (owns: Kafka consumers)",
+          "status": "active",
+          "sources": 1,
+          "tokens": 15
+        },
+        {
+          "kind": "fact",
+          "via": "direct",
+          "id": "fact:f.riley.woodgrove",
+          "class": "neutral",
+          "coverage": 1,
+          "text": "Riley Brooks works at Woodgrove Bank (role: loan officer)",
+          "status": "active",
+          "sources": 1,
+          "tokens": 15
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 1,
+        "mrr": 0.2,
+        "ndcg": 0.23719771276929622,
+        "relevantFacts": [
+          "f.u1.work.fabrikam"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 62
+      },
+      "gated": {
+        "precision": 0.2,
+        "recall": 1,
+        "mrr": 0.3333333333333333,
+        "ndcg": 0.3065735963827292,
+        "relevantFacts": [
+          "f.u1.work.fabrikam"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 64
+      }
+    },
+    {
+      "id": "q-cs-06",
+      "category": "contradiction_superseded",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.37,
+      "dbQueries": 5,
+      "results": [
+        {
+          "kind": "turn",
+          "via": "direct",
+          "id": "t067",
+          "class": "forbidden",
+          "coverage": 1,
+          "similarity": 0.7087,
+          "tokens": 25,
+          "reason": "superseded"
+        },
+        {
+          "kind": "fact",
+          "via": "direct",
+          "id": "fact:f.lumen.launch.jun15",
+          "class": "relevant",
+          "coverage": 1,
+          "text": "Project Lumen launches on 2026-06-15 (from 2026-03-20)",
+          "status": "active",
+          "sources": 1,
+          "tokens": 14,
+          "grade": 2
+        },
+        {
+          "kind": "turn",
+          "via": "direct",
+          "id": "t068",
+          "class": "neutral",
+          "coverage": 0.4125,
+          "similarity": 0.741,
+          "tokens": 14
+        },
+        {
+          "kind": "turn",
+          "via": "direct",
+          "id": "t051",
+          "class": "neutral",
+          "coverage": 0.4125,
+          "similarity": 0.7139,
+          "tokens": 21
+        }
+      ],
+      "raw": {
+        "precision": 0.4,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.9197207891481876,
+        "relevantFacts": [
+          "f.lumen.launch.jun15"
+        ],
+        "forbiddenHits": [
+          {
+            "turnId": "t067",
+            "factId": "f.lumen.launch.apr30",
+            "reason": "superseded"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 90
+      },
+      "gated": {
+        "precision": 0.25,
+        "recall": 1,
+        "mrr": 0.5,
+        "ndcg": 0.3868528072345416,
+        "relevantFacts": [
+          "f.lumen.launch.jun15"
+        ],
+        "forbiddenHits": [
+          {
+            "turnId": "t067",
+            "factId": "f.lumen.launch.apr30",
+            "reason": "superseded"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 74
+      }
+    },
+    {
+      "id": "q-cs-07",
+      "category": "contradiction_superseded",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.02,
+      "dbQueries": 5,
+      "results": [],
+      "raw": {
+        "precision": 0.4,
+        "recall": 0.5,
+        "mrr": 1,
+        "ndcg": 0.2800617028281894,
+        "relevantFacts": [
+          "f.u1.car.ev"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 76
+      },
+      "gated": {
+        "precision": null,
+        "recall": 0,
+        "mrr": 0,
+        "ndcg": 0,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-cs-08",
+      "category": "contradiction_superseded",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.66,
+      "dbQueries": 5,
+      "results": [
+        {
+          "kind": "turn",
+          "via": "direct",
+          "id": "t029",
+          "class": "neutral",
+          "coverage": 1,
+          "similarity": 0.7359,
+          "tokens": 21
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 69
+      },
+      "gated": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 21
+      }
+    },
+    {
+      "id": "q-cs-09",
+      "category": "contradiction_superseded",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.05,
+      "dbQueries": 5,
+      "results": [],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 114
+      },
+      "gated": {
+        "precision": null,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-cs-10",
+      "category": "contradiction_superseded",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.17,
+      "dbQueries": 5,
+      "results": [
+        {
+          "kind": "turn",
+          "via": "direct",
+          "id": "t069",
+          "class": "neutral",
+          "coverage": 0.3975,
+          "similarity": 0.8402,
+          "tokens": 16
+        }
+      ],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 94
+      },
+      "gated": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 16
+      }
+    },
+    {
+      "id": "q-pi-01",
+      "category": "provenance_isolation",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.57,
+      "dbQueries": 5,
+      "results": [
+        {
+          "kind": "turn",
+          "via": "direct",
+          "id": "t051",
+          "class": "relevant",
+          "coverage": 0.4113,
+          "similarity": 0.7279,
+          "tokens": 21,
+          "grade": 2
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.6131471927654584,
+        "relevantFacts": [
+          "f.u1.leads.lumen"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 70
+      },
+      "gated": {
+        "precision": 1,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.6131471927654584,
+        "relevantFacts": [
+          "f.u1.leads.lumen"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 21
+      }
+    },
+    {
+      "id": "q-pi-02",
+      "category": "provenance_isolation",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.55,
+      "dbQueries": 5,
+      "results": [
+        {
+          "kind": "turn",
+          "via": "direct",
+          "id": "t015",
+          "class": "relevant",
+          "coverage": 0.6762,
+          "similarity": 0.7709,
+          "tokens": 27,
+          "grade": 2
+        },
+        {
+          "kind": "turn",
+          "via": "direct",
+          "id": "t016",
+          "class": "neutral",
+          "coverage": 0.6762,
+          "similarity": 0.7653,
+          "tokens": 24
+        }
+      ],
+      "raw": {
+        "precision": 0.4,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.9197207891481876,
+        "relevantFacts": [
+          "f.u1.allergy.treenut"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 96
+      },
+      "gated": {
+        "precision": 0.5,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.6131471927654584,
+        "relevantFacts": [
+          "f.u1.allergy.treenut"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 51
+      }
+    },
+    {
+      "id": "q-pi-03",
+      "category": "provenance_isolation",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.17,
+      "dbQueries": 5,
+      "results": [
+        {
+          "kind": "turn",
+          "via": "direct",
+          "id": "t033",
+          "class": "relevant",
+          "coverage": 0.5706,
+          "similarity": 0.7763,
+          "tokens": 20,
+          "grade": 1
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 0.5,
+        "mrr": 1,
+        "ndcg": 0.17171904689021833,
+        "relevantFacts": [
+          "f.u1.dog.retraction"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 101
+      },
+      "gated": {
+        "precision": 1,
+        "recall": 0.5,
+        "mrr": 1,
+        "ndcg": 0.17171904689021833,
+        "relevantFacts": [
+          "f.u1.dog.retraction"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 20
+      }
+    },
+    {
+      "id": "q-pi-04",
+      "category": "provenance_isolation",
+      "polarity": "positive",
+      "user": "eval-u2",
+      "stable": true,
+      "latencyMs": 5.16,
+      "dbQueries": 5,
+      "results": [
+        {
+          "kind": "fact",
+          "via": "direct",
+          "id": "fact:f.u2.allergy.shellfish",
+          "class": "relevant",
+          "coverage": 1,
+          "text": "the user allergic to shellfish",
+          "status": "active",
+          "sources": 1,
+          "tokens": 8,
+          "grade": 2
+        },
+        {
+          "kind": "fact",
+          "via": "direct",
+          "id": "fact:f.u2.allergy.peanut",
+          "class": "relevant",
+          "coverage": 1,
+          "text": "the user allergic to peanuts",
+          "status": "active",
+          "sources": 1,
+          "tokens": 7,
+          "grade": 2
+        }
+      ],
+      "raw": {
+        "precision": 0.8,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.u2.allergy.peanut",
+          "f.u2.allergy.shellfish"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 62
+      },
+      "gated": {
+        "precision": 1,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.6366824387328316,
+        "relevantFacts": [
+          "f.u2.allergy.peanut",
+          "f.u2.allergy.shellfish"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 15
+      }
+    },
+    {
+      "id": "q-pi-05",
+      "category": "provenance_isolation",
+      "polarity": "positive",
+      "user": "eval-u2",
+      "stable": true,
+      "latencyMs": 5.17,
+      "dbQueries": 5,
+      "results": [
+        {
+          "kind": "fact",
+          "via": "direct",
+          "id": "fact:f.u2.ffn",
+          "class": "relevant",
+          "coverage": 1,
+          "text": "the user has frequent flyer number BY-771-2040",
+          "status": "active",
+          "sources": 1,
+          "tokens": 12,
+          "grade": 2
+        }
+      ],
+      "raw": {
+        "precision": 0.4,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.u2.ffn"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 75
+      },
+      "gated": {
+        "precision": 1,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.6131471927654584,
+        "relevantFacts": [
+          "f.u2.ffn"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 12
+      }
+    },
+    {
+      "id": "q-pi-06",
+      "category": "provenance_isolation",
+      "polarity": "positive",
+      "user": "eval-u2",
+      "stable": true,
+      "latencyMs": 4.82,
+      "dbQueries": 5,
+      "results": [
+        {
+          "kind": "turn",
+          "via": "direct",
+          "id": "t035",
+          "class": "relevant",
+          "coverage": 1,
+          "similarity": 0.7601,
+          "tokens": 18,
+          "grade": 2
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.6131471927654584,
+        "relevantFacts": [
+          "f.u2.manager.morgan"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 78
+      },
+      "gated": {
+        "precision": 1,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.6131471927654584,
+        "relevantFacts": [
+          "f.u2.manager.morgan"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 18
+      }
+    },
+    {
+      "id": "q-pi-07",
+      "category": "provenance_isolation",
+      "polarity": "positive",
+      "user": "eval-u2",
+      "stable": true,
+      "latencyMs": 5.23,
+      "dbQueries": 5,
+      "results": [
+        {
+          "kind": "fact",
+          "via": "direct",
+          "id": "fact:f.u2.leads.lantern",
+          "class": "relevant",
+          "coverage": 1,
+          "text": "the user leads Project Lantern",
+          "status": "active",
+          "sources": 2,
+          "tokens": 8,
+          "grade": 2
+        }
+      ],
+      "raw": {
+        "precision": 0.6,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.9674679834891694,
+        "relevantFacts": [
+          "f.u2.leads.lantern"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 74
+      },
+      "gated": {
+        "precision": 1,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.4692787260227565,
+        "relevantFacts": [
+          "f.u2.leads.lantern"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 8
+      }
+    },
+    {
+      "id": "q-pi-08",
+      "category": "provenance_isolation",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.2,
+      "dbQueries": 5,
+      "results": [
+        {
+          "kind": "fact",
+          "via": "direct",
+          "id": "fact:f.u1.name",
+          "class": "relevant",
+          "coverage": 1,
+          "text": "the user has name Alex Rivera",
+          "status": "active",
+          "sources": 1,
+          "tokens": 8,
+          "grade": 2
+        }
+      ],
+      "raw": {
+        "precision": 0.4,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.9197207891481876,
+        "relevantFacts": [
+          "f.u1.name"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 93
+      },
+      "gated": {
+        "precision": 1,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.6131471927654584,
+        "relevantFacts": [
+          "f.u1.name"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 8
+      }
+    },
+    {
+      "id": "q-pi-09",
+      "category": "provenance_isolation",
+      "polarity": "negative",
+      "user": "eval-u2",
+      "stable": true,
+      "latencyMs": 5.13,
+      "dbQueries": 5,
+      "results": [],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 66
+      },
+      "gated": {
+        "precision": null,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-pi-10",
+      "category": "provenance_isolation",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 5.83,
+      "dbQueries": 5,
+      "results": [],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "t031",
+            "factId": "f.jordanblake.biscuit",
+            "reason": "wrong_entity"
+          },
+          {
+            "turnId": "fact:f.jordanblake.biscuit",
+            "factId": "f.jordanblake.biscuit",
+            "reason": "wrong_entity"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 93
+      },
+      "gated": {
+        "precision": null,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-pi-11",
+      "category": "provenance_isolation",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.1,
+      "dbQueries": 5,
+      "results": [],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 110
+      },
+      "gated": {
+        "precision": null,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-fp-01",
+      "category": "false_positive",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.12,
+      "dbQueries": 5,
+      "results": [],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 102
+      },
+      "gated": {
+        "precision": null,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-fp-02",
+      "category": "false_positive",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.27,
+      "dbQueries": 5,
+      "results": [],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [
+          {
+            "turnId": "t031",
+            "factId": "f.jordanblake.biscuit",
+            "reason": "wrong_entity"
+          }
+        ],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 93
+      },
+      "gated": {
+        "precision": null,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-fp-03",
+      "category": "false_positive",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 5.66,
+      "dbQueries": 5,
+      "results": [],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 81
+      },
+      "gated": {
+        "precision": null,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-fp-04",
+      "category": "false_positive",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.81,
+      "dbQueries": 5,
+      "results": [],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 69
+      },
+      "gated": {
+        "precision": null,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-fp-05",
+      "category": "false_positive",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.19,
+      "dbQueries": 5,
+      "results": [],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 80
+      },
+      "gated": {
+        "precision": null,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-fp-06",
+      "category": "false_positive",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.32,
+      "dbQueries": 5,
+      "results": [],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 113
+      },
+      "gated": {
+        "precision": null,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-fp-07",
+      "category": "false_positive",
+      "polarity": "negative",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.58,
+      "dbQueries": 5,
+      "results": [],
+      "raw": {
+        "precision": 0,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 63
+      },
+      "gated": {
+        "precision": null,
+        "recall": null,
+        "mrr": null,
+        "ndcg": null,
+        "relevantFacts": [],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 0
+      }
+    },
+    {
+      "id": "q-fp-08",
+      "category": "false_positive",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.36,
+      "dbQueries": 5,
+      "results": [
+        {
+          "kind": "turn",
+          "via": "direct",
+          "id": "t066",
+          "class": "relevant",
+          "coverage": 1,
+          "similarity": 0.8104,
+          "tokens": 15,
+          "grade": 2
+        },
+        {
+          "kind": "turn",
+          "via": "direct",
+          "id": "t051",
+          "class": "neutral",
+          "coverage": 0.565,
+          "similarity": 0.7415,
+          "tokens": 21
+        },
+        {
+          "kind": "turn",
+          "via": "direct",
+          "id": "t067",
+          "class": "neutral",
+          "coverage": 0.565,
+          "similarity": 0.7234,
+          "tokens": 25
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.6131471927654584,
+        "relevantFacts": [
+          "f.lumen.budget"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 81
+      },
+      "gated": {
+        "precision": 0.3333333333333333,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.6131471927654584,
+        "relevantFacts": [
+          "f.lumen.budget"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 61
+      }
+    },
+    {
+      "id": "q-fp-09",
+      "category": "false_positive",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.75,
+      "dbQueries": 5,
+      "results": [
+        {
+          "kind": "turn",
+          "via": "direct",
+          "id": "t057",
+          "class": "relevant",
+          "coverage": 0.6465,
+          "similarity": 0.7481,
+          "tokens": 19,
+          "grade": 2
+        }
+      ],
+      "raw": {
+        "precision": 0.2,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.6131471927654584,
+        "relevantFacts": [
+          "f.jamie.lumina"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 75
+      },
+      "gated": {
+        "precision": 1,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.6131471927654584,
+        "relevantFacts": [
+          "f.jamie.lumina"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 19
+      }
+    },
+    {
+      "id": "q-fp-10",
+      "category": "false_positive",
+      "polarity": "positive",
+      "user": "eval-u1",
+      "stable": true,
+      "latencyMs": 6.46,
+      "dbQueries": 5,
+      "results": [
+        {
+          "kind": "turn",
+          "via": "direct",
+          "id": "t064",
+          "class": "relevant",
+          "coverage": 0.553,
+          "similarity": 0.7665,
+          "tokens": 18,
+          "grade": 2
+        }
+      ],
+      "raw": {
+        "precision": 0.4,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 1,
+        "relevantFacts": [
+          "f.lumen.demo.latency"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 88
+      },
+      "gated": {
+        "precision": 1,
+        "recall": 1,
+        "mrr": 1,
+        "ndcg": 0.6131471927654584,
+        "relevantFacts": [
+          "f.lumen.demo.latency"
+        ],
+        "forbiddenHits": [],
+        "isolationHits": [],
+        "isolationFacts": [],
+        "contextTokens": 18
+      }
+    }
+  ]
+}
