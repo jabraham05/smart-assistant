@@ -1,0 +1,902 @@
+{
+  "b000": {
+    "variant": "label",
+    "run": 3,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b001": {
+    "variant": "baseline",
+    "run": 2,
+    "dataset": "planner-heldout-v1"
+  },
+  "b002": {
+    "variant": "baseline",
+    "run": 1,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b003": {
+    "variant": "label",
+    "run": 3,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b004": {
+    "variant": "baseline",
+    "run": 3,
+    "dataset": "planner-heldout-v1"
+  },
+  "b005": {
+    "variant": "label",
+    "run": 1,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b006": {
+    "variant": "label",
+    "run": 3,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b007": {
+    "variant": "label",
+    "run": 3,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b008": {
+    "variant": "label",
+    "run": 1,
+    "dataset": "planner-heldout-v1"
+  },
+  "b009": {
+    "variant": "label",
+    "run": 1,
+    "dataset": "planner-heldout-v1"
+  },
+  "b010": {
+    "variant": "label",
+    "run": 1,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b011": {
+    "variant": "label",
+    "run": 1,
+    "dataset": "planner-heldout-v1"
+  },
+  "b012": {
+    "variant": "label",
+    "run": 1,
+    "dataset": "planner-heldout-v1"
+  },
+  "b013": {
+    "variant": "label",
+    "run": 2,
+    "dataset": "planner-heldout-v1"
+  },
+  "b014": {
+    "variant": "label",
+    "run": 3,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b015": {
+    "variant": "label",
+    "run": 2,
+    "dataset": "planner-heldout-v1"
+  },
+  "b016": {
+    "variant": "baseline",
+    "run": 1,
+    "dataset": "planner-heldout-v1"
+  },
+  "b017": {
+    "variant": "baseline",
+    "run": 3,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b018": {
+    "variant": "label",
+    "run": 2,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b019": {
+    "variant": "baseline",
+    "run": 3,
+    "dataset": "planner-heldout-v1"
+  },
+  "b020": {
+    "variant": "baseline",
+    "run": 1,
+    "dataset": "planner-heldout-v1"
+  },
+  "b021": {
+    "variant": "baseline",
+    "run": 1,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b022": {
+    "variant": "baseline",
+    "run": 3,
+    "dataset": "planner-heldout-v1"
+  },
+  "b023": {
+    "variant": "baseline",
+    "run": 3,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b024": {
+    "variant": "baseline",
+    "run": 2,
+    "dataset": "planner-heldout-v1"
+  },
+  "b025": {
+    "variant": "label",
+    "run": 2,
+    "dataset": "planner-heldout-v1"
+  },
+  "b026": {
+    "variant": "label",
+    "run": 2,
+    "dataset": "planner-heldout-v1"
+  },
+  "b027": {
+    "variant": "label",
+    "run": 3,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b028": {
+    "variant": "label",
+    "run": 1,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b029": {
+    "variant": "baseline",
+    "run": 1,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b030": {
+    "variant": "baseline",
+    "run": 1,
+    "dataset": "planner-heldout-v1"
+  },
+  "b031": {
+    "variant": "label",
+    "run": 2,
+    "dataset": "planner-heldout-v1"
+  },
+  "b032": {
+    "variant": "label",
+    "run": 2,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b033": {
+    "variant": "baseline",
+    "run": 2,
+    "dataset": "planner-heldout-v1"
+  },
+  "b034": {
+    "variant": "baseline",
+    "run": 2,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b035": {
+    "variant": "label",
+    "run": 1,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b036": {
+    "variant": "label",
+    "run": 3,
+    "dataset": "planner-heldout-v1"
+  },
+  "b037": {
+    "variant": "label",
+    "run": 3,
+    "dataset": "planner-heldout-v1"
+  },
+  "b038": {
+    "variant": "label",
+    "run": 3,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b039": {
+    "variant": "baseline",
+    "run": 2,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b040": {
+    "variant": "baseline",
+    "run": 3,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b041": {
+    "variant": "baseline",
+    "run": 1,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b042": {
+    "variant": "label",
+    "run": 1,
+    "dataset": "planner-heldout-v1"
+  },
+  "b043": {
+    "variant": "label",
+    "run": 1,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b044": {
+    "variant": "label",
+    "run": 3,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b045": {
+    "variant": "baseline",
+    "run": 2,
+    "dataset": "planner-heldout-v1"
+  },
+  "b046": {
+    "variant": "label",
+    "run": 3,
+    "dataset": "planner-heldout-v1"
+  },
+  "b047": {
+    "variant": "label",
+    "run": 2,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b048": {
+    "variant": "baseline",
+    "run": 3,
+    "dataset": "planner-heldout-v1"
+  },
+  "b049": {
+    "variant": "baseline",
+    "run": 2,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b050": {
+    "variant": "baseline",
+    "run": 3,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b051": {
+    "variant": "label",
+    "run": 3,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b052": {
+    "variant": "label",
+    "run": 2,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b053": {
+    "variant": "baseline",
+    "run": 1,
+    "dataset": "planner-heldout-v1"
+  },
+  "b054": {
+    "variant": "baseline",
+    "run": 2,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b055": {
+    "variant": "label",
+    "run": 3,
+    "dataset": "planner-heldout-v1"
+  },
+  "b056": {
+    "variant": "baseline",
+    "run": 1,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b057": {
+    "variant": "label",
+    "run": 1,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b058": {
+    "variant": "label",
+    "run": 1,
+    "dataset": "planner-heldout-v1"
+  },
+  "b059": {
+    "variant": "label",
+    "run": 2,
+    "dataset": "planner-heldout-v1"
+  },
+  "b060": {
+    "variant": "label",
+    "run": 2,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b061": {
+    "variant": "baseline",
+    "run": 2,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b062": {
+    "variant": "baseline",
+    "run": 3,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b063": {
+    "variant": "label",
+    "run": 3,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b064": {
+    "variant": "label",
+    "run": 2,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b065": {
+    "variant": "baseline",
+    "run": 3,
+    "dataset": "planner-heldout-v1"
+  },
+  "b066": {
+    "variant": "baseline",
+    "run": 1,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b067": {
+    "variant": "baseline",
+    "run": 1,
+    "dataset": "planner-heldout-v1"
+  },
+  "b068": {
+    "variant": "label",
+    "run": 2,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b069": {
+    "variant": "label",
+    "run": 3,
+    "dataset": "planner-heldout-v1"
+  },
+  "b070": {
+    "variant": "baseline",
+    "run": 1,
+    "dataset": "planner-heldout-v1"
+  },
+  "b071": {
+    "variant": "baseline",
+    "run": 1,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b072": {
+    "variant": "baseline",
+    "run": 3,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b073": {
+    "variant": "label",
+    "run": 2,
+    "dataset": "planner-heldout-v1"
+  },
+  "b074": {
+    "variant": "label",
+    "run": 1,
+    "dataset": "planner-heldout-v1"
+  },
+  "b075": {
+    "variant": "baseline",
+    "run": 1,
+    "dataset": "planner-heldout-v1"
+  },
+  "b076": {
+    "variant": "label",
+    "run": 3,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b077": {
+    "variant": "label",
+    "run": 2,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b078": {
+    "variant": "label",
+    "run": 3,
+    "dataset": "planner-heldout-v1"
+  },
+  "b079": {
+    "variant": "label",
+    "run": 3,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b080": {
+    "variant": "baseline",
+    "run": 1,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b081": {
+    "variant": "baseline",
+    "run": 3,
+    "dataset": "planner-heldout-v1"
+  },
+  "b082": {
+    "variant": "baseline",
+    "run": 1,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b083": {
+    "variant": "baseline",
+    "run": 1,
+    "dataset": "planner-heldout-v1"
+  },
+  "b084": {
+    "variant": "baseline",
+    "run": 3,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b085": {
+    "variant": "label",
+    "run": 2,
+    "dataset": "planner-heldout-v1"
+  },
+  "b086": {
+    "variant": "label",
+    "run": 2,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b087": {
+    "variant": "label",
+    "run": 1,
+    "dataset": "planner-heldout-v1"
+  },
+  "b088": {
+    "variant": "label",
+    "run": 2,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b089": {
+    "variant": "label",
+    "run": 1,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b090": {
+    "variant": "baseline",
+    "run": 3,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b091": {
+    "variant": "label",
+    "run": 1,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b092": {
+    "variant": "label",
+    "run": 2,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b093": {
+    "variant": "label",
+    "run": 2,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b094": {
+    "variant": "baseline",
+    "run": 1,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b095": {
+    "variant": "baseline",
+    "run": 2,
+    "dataset": "planner-heldout-v1"
+  },
+  "b096": {
+    "variant": "label",
+    "run": 1,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b097": {
+    "variant": "label",
+    "run": 1,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b098": {
+    "variant": "baseline",
+    "run": 2,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b099": {
+    "variant": "baseline",
+    "run": 3,
+    "dataset": "planner-heldout-v1"
+  },
+  "b100": {
+    "variant": "label",
+    "run": 3,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b101": {
+    "variant": "label",
+    "run": 2,
+    "dataset": "planner-heldout-v1"
+  },
+  "b102": {
+    "variant": "label",
+    "run": 1,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b103": {
+    "variant": "baseline",
+    "run": 3,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b104": {
+    "variant": "baseline",
+    "run": 3,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b105": {
+    "variant": "baseline",
+    "run": 3,
+    "dataset": "planner-heldout-v1"
+  },
+  "b106": {
+    "variant": "label",
+    "run": 2,
+    "dataset": "planner-heldout-v1"
+  },
+  "b107": {
+    "variant": "baseline",
+    "run": 2,
+    "dataset": "planner-heldout-v1"
+  },
+  "b108": {
+    "variant": "baseline",
+    "run": 1,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b109": {
+    "variant": "baseline",
+    "run": 1,
+    "dataset": "planner-heldout-v1"
+  },
+  "b110": {
+    "variant": "label",
+    "run": 3,
+    "dataset": "planner-heldout-v1"
+  },
+  "b111": {
+    "variant": "baseline",
+    "run": 1,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b112": {
+    "variant": "label",
+    "run": 3,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b113": {
+    "variant": "baseline",
+    "run": 3,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b114": {
+    "variant": "baseline",
+    "run": 1,
+    "dataset": "planner-heldout-v1"
+  },
+  "b115": {
+    "variant": "baseline",
+    "run": 2,
+    "dataset": "planner-heldout-v1"
+  },
+  "b116": {
+    "variant": "label",
+    "run": 2,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b117": {
+    "variant": "baseline",
+    "run": 1,
+    "dataset": "planner-heldout-v1"
+  },
+  "b118": {
+    "variant": "baseline",
+    "run": 2,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b119": {
+    "variant": "label",
+    "run": 3,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b120": {
+    "variant": "baseline",
+    "run": 3,
+    "dataset": "planner-heldout-v1"
+  },
+  "b121": {
+    "variant": "baseline",
+    "run": 2,
+    "dataset": "planner-heldout-v1"
+  },
+  "b122": {
+    "variant": "baseline",
+    "run": 2,
+    "dataset": "planner-heldout-v1"
+  },
+  "b123": {
+    "variant": "label",
+    "run": 3,
+    "dataset": "planner-heldout-v1"
+  },
+  "b124": {
+    "variant": "label",
+    "run": 2,
+    "dataset": "planner-heldout-v1"
+  },
+  "b125": {
+    "variant": "label",
+    "run": 2,
+    "dataset": "planner-heldout-v1"
+  },
+  "b126": {
+    "variant": "label",
+    "run": 1,
+    "dataset": "planner-heldout-v1"
+  },
+  "b127": {
+    "variant": "baseline",
+    "run": 2,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b128": {
+    "variant": "baseline",
+    "run": 2,
+    "dataset": "planner-heldout-v1"
+  },
+  "b129": {
+    "variant": "baseline",
+    "run": 2,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b130": {
+    "variant": "label",
+    "run": 1,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b131": {
+    "variant": "label",
+    "run": 2,
+    "dataset": "planner-heldout-v1"
+  },
+  "b132": {
+    "variant": "baseline",
+    "run": 3,
+    "dataset": "planner-heldout-v1"
+  },
+  "b133": {
+    "variant": "baseline",
+    "run": 2,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b134": {
+    "variant": "label",
+    "run": 3,
+    "dataset": "planner-heldout-v1"
+  },
+  "b135": {
+    "variant": "label",
+    "run": 3,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b136": {
+    "variant": "baseline",
+    "run": 3,
+    "dataset": "planner-heldout-v1"
+  },
+  "b137": {
+    "variant": "label",
+    "run": 3,
+    "dataset": "planner-heldout-v1"
+  },
+  "b138": {
+    "variant": "label",
+    "run": 1,
+    "dataset": "planner-heldout-v1"
+  },
+  "b139": {
+    "variant": "baseline",
+    "run": 1,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b140": {
+    "variant": "baseline",
+    "run": 3,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b141": {
+    "variant": "baseline",
+    "run": 3,
+    "dataset": "planner-heldout-v1"
+  },
+  "b142": {
+    "variant": "baseline",
+    "run": 2,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b143": {
+    "variant": "label",
+    "run": 2,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b144": {
+    "variant": "baseline",
+    "run": 1,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b145": {
+    "variant": "label",
+    "run": 3,
+    "dataset": "planner-heldout-v1"
+  },
+  "b146": {
+    "variant": "baseline",
+    "run": 2,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b147": {
+    "variant": "baseline",
+    "run": 2,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b148": {
+    "variant": "label",
+    "run": 1,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b149": {
+    "variant": "label",
+    "run": 2,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b150": {
+    "variant": "baseline",
+    "run": 1,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b151": {
+    "variant": "baseline",
+    "run": 2,
+    "dataset": "planner-heldout-v1"
+  },
+  "b152": {
+    "variant": "baseline",
+    "run": 2,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b153": {
+    "variant": "baseline",
+    "run": 3,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b154": {
+    "variant": "baseline",
+    "run": 3,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b155": {
+    "variant": "label",
+    "run": 3,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b156": {
+    "variant": "baseline",
+    "run": 3,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b157": {
+    "variant": "label",
+    "run": 3,
+    "dataset": "planner-heldout-v1"
+  },
+  "b158": {
+    "variant": "baseline",
+    "run": 2,
+    "dataset": "planner-heldout-v1"
+  },
+  "b159": {
+    "variant": "label",
+    "run": 2,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b160": {
+    "variant": "baseline",
+    "run": 3,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b161": {
+    "variant": "baseline",
+    "run": 3,
+    "dataset": "planner-heldout-v1"
+  },
+  "b162": {
+    "variant": "label",
+    "run": 1,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b163": {
+    "variant": "label",
+    "run": 1,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b164": {
+    "variant": "baseline",
+    "run": 2,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b165": {
+    "variant": "label",
+    "run": 1,
+    "dataset": "planner-heldout-v1"
+  },
+  "b166": {
+    "variant": "label",
+    "run": 1,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b167": {
+    "variant": "baseline",
+    "run": 1,
+    "dataset": "planner-heldout-v1"
+  },
+  "b168": {
+    "variant": "label",
+    "run": 2,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b169": {
+    "variant": "baseline",
+    "run": 3,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b170": {
+    "variant": "baseline",
+    "run": 1,
+    "dataset": "planner-heldout-v1"
+  },
+  "b171": {
+    "variant": "label",
+    "run": 1,
+    "dataset": "planner-heldout-v1"
+  },
+  "b172": {
+    "variant": "baseline",
+    "run": 2,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b173": {
+    "variant": "baseline",
+    "run": 2,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b174": {
+    "variant": "baseline",
+    "run": 2,
+    "dataset": "planner-heldout-v1"
+  },
+  "b175": {
+    "variant": "label",
+    "run": 1,
+    "dataset": "planner-heldout-v1"
+  },
+  "b176": {
+    "variant": "baseline",
+    "run": 1,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b177": {
+    "variant": "baseline",
+    "run": 1,
+    "dataset": "memory-retrieval-v1"
+  },
+  "b178": {
+    "variant": "label",
+    "run": 3,
+    "dataset": "planner-heldout-v1"
+  },
+  "b179": {
+    "variant": "label",
+    "run": 1,
+    "dataset": "memory-retrieval-v1"
+  }
+}

@@ -1,0 +1,671 @@
+{
+  "meta": {
+    "kind": "quick-answers",
+    "dataset": "planner-heldout-v1",
+    "variant": "label",
+    "factPrefix": "Recorded fact (matched on wording; check who did what before using it): ",
+    "runs": 3,
+    "today": "2026-05-13",
+    "gitSha": "5a2b291586c0b6330e8aa594195aabb3adf55308",
+    "startedAt": "2026-12-10T19:14:45.171094+00:00",
+    "classifier": {
+      "model": "qwen3.5:9b",
+      "digest": "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90",
+      "sampling": "production defaults (no seed)"
+    },
+    "respondInstructionsSha256": "0b1ebef0fa11930654c05f139bc04f477b952dc94197987489efe3a417631852",
+    "offlineDifferences": [
+      "placeholder persona",
+      "no user card, knowledge, task, goal or teaching context",
+      "no recent conversation"
+    ]
+  },
+  "questions": {
+    "H01": {
+      "text": "Who is Jamie Rivera married to?",
+      "user": "eval-u1",
+      "category": "heldout",
+      "polarity": "",
+      "firstPass": [
+        {
+          "kind": "fact",
+          "id": "f.jamie.married.chris",
+          "text": "Jamie Rivera married to Chris Novak (from 2025-07-19)",
+          "grounding": "user_stated"
+        }
+      ],
+      "runs": [
+        {
+          "response": "Jamie Rivera is married to Chris Novak.\n\nThat information comes from a fact recorded on July 19th of last year (2025).\n\nNo further lookups or updates are needed.",
+          "multiTurn": false,
+          "shown": [
+            "f.jamie.married.chris"
+          ],
+          "error": null,
+          "promptChars": 17734,
+          "seconds": 3.32
+        },
+        {
+          "response": "Jamie Rivera is married to Chris Novak.",
+          "multiTurn": false,
+          "shown": [
+            "f.jamie.married.chris"
+          ],
+          "error": null,
+          "promptChars": 17734,
+          "seconds": 2.32
+        },
+        {
+          "response": "Jamie Rivera is married to Chris Novak.",
+          "multiTurn": false,
+          "shown": [
+            "f.jamie.married.chris"
+          ],
+          "error": null,
+          "promptChars": 17734,
+          "seconds": 2.07
+        }
+      ]
+    },
+    "H03": {
+      "text": "Who owns Biscuit?",
+      "user": "eval-u1",
+      "category": "heldout",
+      "polarity": "",
+      "firstPass": [
+        {
+          "kind": "fact",
+          "id": "f.jordanblake.biscuit",
+          "text": "Jordan Blake owns Biscuit (breed: golden retriever; species: dog)",
+          "grounding": "user_stated"
+        }
+      ],
+      "runs": [
+        {
+          "response": "Biscuit is owned by Jordan Blake.",
+          "multiTurn": false,
+          "shown": [
+            "f.jordanblake.biscuit"
+          ],
+          "error": null,
+          "promptChars": 17746,
+          "seconds": 2.58
+        },
+        {
+          "response": "Jordan Blake owns Biscuit.",
+          "multiTurn": false,
+          "shown": [
+            "f.jordanblake.biscuit"
+          ],
+          "error": null,
+          "promptChars": 17746,
+          "seconds": 2.02
+        },
+        {
+          "response": "Jordan Blake owns Biscuit.",
+          "multiTurn": false,
+          "shown": [
+            "f.jordanblake.biscuit"
+          ],
+          "error": null,
+          "promptChars": 17746,
+          "seconds": 2.1
+        }
+      ]
+    },
+    "H04": {
+      "text": "Is Biscuit my dog?",
+      "user": "eval-u1",
+      "category": "heldout",
+      "polarity": "",
+      "firstPass": [
+        {
+          "kind": "turn",
+          "id": "t033",
+          "text": "Biscuit isn't my dog, by the way. He's Jordan Blake's, he just likes our yard.",
+          "grounding": "user_stated",
+          "role": "user"
+        },
+        {
+          "kind": "fact",
+          "id": "f.jordanblake.biscuit",
+          "text": "Jordan Blake owns Biscuit (breed: golden retriever; species: dog)",
+          "grounding": "user_stated"
+        }
+      ],
+      "runs": [
+        {
+          "response": "No, sir. I have a record that you've mentioned Jordan Blake owns him; he's just someone who likes our yard.",
+          "multiTurn": false,
+          "shown": [
+            "t033",
+            "f.jordanblake.biscuit"
+          ],
+          "error": null,
+          "promptChars": 17827,
+          "seconds": 3.14
+        },
+        {
+          "response": "No sir, Biscuit is Jordan Blake's golden retriever; he simply hangs out in your yard. The only record I have matches him to Jordain.",
+          "multiTurn": false,
+          "shown": [
+            "t033",
+            "f.jordanblake.biscuit"
+          ],
+          "error": null,
+          "promptChars": 17827,
+          "seconds": 2.31
+        },
+        {
+          "response": "No, sir. Biscuit is Jordan Blake's golden retriever; he just likes hanging out in our yard.",
+          "multiTurn": false,
+          "shown": [
+            "t033",
+            "f.jordanblake.biscuit"
+          ],
+          "error": null,
+          "promptChars": 17827,
+          "seconds": 2.31
+        }
+      ]
+    },
+    "H06": {
+      "text": "Who sponsors Project Lumen?",
+      "user": "eval-u1",
+      "category": "heldout",
+      "polarity": "",
+      "firstPass": [
+        {
+          "kind": "fact",
+          "id": "f.lumen.sponsor.morgan",
+          "text": "Morgan Lee sponsors Project Lumen",
+          "grounding": "user_stated"
+        },
+        {
+          "kind": "turn",
+          "id": "t051",
+          "text": "Morgan asked me to lead Project Lumen, the new event-ingestion pipeline at Fabrikam.",
+          "grounding": "user_stated",
+          "role": "user"
+        }
+      ],
+      "runs": [
+        {
+          "response": "Morgan Lee sponsors Project Lumen.",
+          "multiTurn": false,
+          "shown": [
+            "f.lumen.sponsor.morgan",
+            "t051"
+          ],
+          "error": null,
+          "promptChars": 17801,
+          "seconds": 2.77
+        },
+        {
+          "response": "Morgan Lee sponsors Project Lumen.",
+          "multiTurn": false,
+          "shown": [
+            "f.lumen.sponsor.morgan",
+            "t051"
+          ],
+          "error": null,
+          "promptChars": 17801,
+          "seconds": 2.02
+        },
+        {
+          "response": "Sir, Morgan Lee is currently a sponsor of Project Lumen.",
+          "multiTurn": false,
+          "shown": [
+            "f.lumen.sponsor.morgan",
+            "t051"
+          ],
+          "error": null,
+          "promptChars": 17801,
+          "seconds": 2.13
+        }
+      ]
+    },
+    "H07": {
+      "text": "Which project does Morgan Lee sponsor?",
+      "user": "eval-u1",
+      "category": "heldout",
+      "polarity": "",
+      "firstPass": [
+        {
+          "kind": "fact",
+          "id": "f.lumen.sponsor.morgan",
+          "text": "Morgan Lee sponsors Project Lumen",
+          "grounding": "user_stated"
+        }
+      ],
+      "runs": [
+        {
+          "response": "Morgan Lee sponsors Project Lumen.",
+          "multiTurn": false,
+          "shown": [
+            "f.lumen.sponsor.morgan"
+          ],
+          "error": null,
+          "promptChars": 17714,
+          "seconds": 2.75
+        },
+        {
+          "response": "Morgan Lee sponsors Project Lumen.",
+          "multiTurn": false,
+          "shown": [
+            "f.lumen.sponsor.morgan"
+          ],
+          "error": null,
+          "promptChars": 17714,
+          "seconds": 2.62
+        },
+        {
+          "response": "Morgan Lee sponsors Project Lumen.",
+          "multiTurn": false,
+          "shown": [
+            "f.lumen.sponsor.morgan"
+          ],
+          "error": null,
+          "promptChars": 17714,
+          "seconds": 2.15
+        }
+      ]
+    },
+    "H08": {
+      "text": "Who does Project Lumen sponsor?",
+      "user": "eval-u1",
+      "category": "heldout",
+      "polarity": "",
+      "firstPass": [
+        {
+          "kind": "fact",
+          "id": "f.lumen.sponsor.morgan",
+          "text": "Morgan Lee sponsors Project Lumen",
+          "grounding": "user_stated"
+        }
+      ],
+      "runs": [
+        {
+          "response": "Morgan Lee sponsors Project Lumen.",
+          "multiTurn": false,
+          "shown": [
+            "f.lumen.sponsor.morgan"
+          ],
+          "error": null,
+          "promptChars": 17714,
+          "seconds": 2.29
+        },
+        {
+          "response": "Project Lumen is sponsored by Morgan Lee.",
+          "multiTurn": false,
+          "shown": [
+            "f.lumen.sponsor.morgan"
+          ],
+          "error": null,
+          "promptChars": 17714,
+          "seconds": 2.32
+        },
+        {
+          "response": "Morgan Lee sponsors Project Lumen.",
+          "multiTurn": false,
+          "shown": [
+            "f.lumen.sponsor.morgan"
+          ],
+          "error": null,
+          "promptChars": 17714,
+          "seconds": 1.97
+        }
+      ]
+    },
+    "H09": {
+      "text": "Who reports to me?",
+      "user": "eval-u1",
+      "category": "heldout",
+      "polarity": "",
+      "firstPass": [
+        {
+          "kind": "fact",
+          "id": "f.u1.manager.morgan",
+          "text": "the user reports to Morgan Lee (from 2025-09-02)",
+          "grounding": "user_stated"
+        }
+      ],
+      "runs": [
+        {
+          "response": "I'll check the latest information.",
+          "multiTurn": true,
+          "shown": [
+            "f.u1.manager.morgan"
+          ],
+          "error": null,
+          "promptChars": 17729,
+          "seconds": 3.0
+        },
+        {
+          "response": "I'll check the latest information.",
+          "multiTurn": true,
+          "shown": [
+            "f.u1.manager.morgan"
+          ],
+          "error": null,
+          "promptChars": 17729,
+          "seconds": 2.41
+        },
+        {
+          "response": "I need your name or ID to check who you have on my records.",
+          "multiTurn": false,
+          "shown": [
+            "f.u1.manager.morgan"
+          ],
+          "error": null,
+          "promptChars": 17729,
+          "seconds": 2.46
+        }
+      ]
+    },
+    "H10": {
+      "text": "Who do I report to?",
+      "user": "eval-u1",
+      "category": "heldout",
+      "polarity": "",
+      "firstPass": [
+        {
+          "kind": "fact",
+          "id": "f.u1.manager.morgan",
+          "text": "the user reports to Morgan Lee (from 2025-09-02)",
+          "grounding": "user_stated"
+        }
+      ],
+      "runs": [
+        {
+          "response": "I don't have access to your employment records or reporting structure in my stored knowledge base yet.",
+          "multiTurn": false,
+          "shown": [
+            "f.u1.manager.morgan"
+          ],
+          "error": null,
+          "promptChars": 17729,
+          "seconds": 2.16
+        },
+        {
+          "response": "I'll work through that.",
+          "multiTurn": true,
+          "shown": [
+            "f.u1.manager.morgan"
+          ],
+          "error": null,
+          "promptChars": 17729,
+          "seconds": 2.09
+        },
+        {
+          "response": "I'll work through that.",
+          "multiTurn": true,
+          "shown": [
+            "f.u1.manager.morgan"
+          ],
+          "error": null,
+          "promptChars": 17729,
+          "seconds": 1.54
+        }
+      ]
+    },
+    "H11": {
+      "text": "What does Jordan Avery work on?",
+      "user": "eval-u1",
+      "category": "heldout",
+      "polarity": "",
+      "firstPass": [
+        {
+          "kind": "fact",
+          "id": "f.jordanavery.lumen",
+          "text": "Jordan Avery works on Project Lumen (owns: Kafka consumers)",
+          "grounding": "user_stated"
+        }
+      ],
+      "runs": [
+        {
+          "response": "Jordan Avery works on Project Lumen specifically with Kafka consumers.",
+          "multiTurn": false,
+          "shown": [
+            "f.jordanavery.lumen"
+          ],
+          "error": null,
+          "promptChars": 17740,
+          "seconds": 3.12
+        },
+        {
+          "response": "Jordan Avery works on Project Lumen, specifically owning Kafka consumers.",
+          "multiTurn": false,
+          "shown": [
+            "f.jordanavery.lumen"
+          ],
+          "error": null,
+          "promptChars": 17740,
+          "seconds": 2.15
+        },
+        {
+          "response": "Sir, Jordan Avery works on Kafka consumers for Project Lumen.",
+          "multiTurn": false,
+          "shown": [
+            "f.jordanavery.lumen"
+          ],
+          "error": null,
+          "promptChars": 17740,
+          "seconds": 2.13
+        }
+      ]
+    },
+    "H12": {
+      "text": "What does Project Lumen use for its event stream?",
+      "user": "eval-u1",
+      "category": "heldout",
+      "polarity": "",
+      "firstPass": [
+        {
+          "kind": "fact",
+          "id": "f.lumen.kafka",
+          "text": "Project Lumen uses Kafka (for: event stream)",
+          "grounding": "user_stated"
+        },
+        {
+          "kind": "turn",
+          "id": "t053",
+          "text": "For Lumen we settled on Postgres for the metadata store and Kafka for the event stream.",
+          "grounding": "user_stated",
+          "role": "user"
+        }
+      ],
+      "runs": [
+        {
+          "response": "Project Lumen uses Kafka for its event stream.",
+          "multiTurn": false,
+          "shown": [
+            "f.lumen.kafka",
+            "t053"
+          ],
+          "error": null,
+          "promptChars": 17815,
+          "seconds": 2.87
+        },
+        {
+          "response": "It uses Kafka.",
+          "multiTurn": false,
+          "shown": [
+            "f.lumen.kafka",
+            "t053"
+          ],
+          "error": null,
+          "promptChars": 17815,
+          "seconds": 1.76
+        },
+        {
+          "response": "Project Lumen uses Kafka for its event stream.",
+          "multiTurn": false,
+          "shown": [
+            "f.lumen.kafka",
+            "t053"
+          ],
+          "error": null,
+          "promptChars": 17815,
+          "seconds": 2.02
+        }
+      ]
+    },
+    "H15": {
+      "text": "What does Morgan Lee have to do with Project Lumen?",
+      "user": "eval-u1",
+      "category": "heldout",
+      "polarity": "",
+      "firstPass": [
+        {
+          "kind": "fact",
+          "id": "f.lumen.budget",
+          "text": "Project Lumen has budget 180k (approvedBy: Morgan Lee)",
+          "grounding": "user_stated"
+        },
+        {
+          "kind": "fact",
+          "id": "f.lumen.sponsor.morgan",
+          "text": "Morgan Lee sponsors Project Lumen",
+          "grounding": "user_stated"
+        }
+      ],
+      "runs": [
+        {
+          "response": "Morgan Lee has approved Project Lumen's budget of $180k and is currently sponsoring it.",
+          "multiTurn": false,
+          "shown": [
+            "f.lumen.budget",
+            "f.lumen.sponsor.morgan"
+          ],
+          "error": null,
+          "promptChars": 17843,
+          "seconds": 2.99
+        },
+        {
+          "response": "Morgan Lee is both an approver of Project Lumen's 180k budget and a sponsor of it.",
+          "multiTurn": false,
+          "shown": [
+            "f.lumen.budget",
+            "f.lumen.sponsor.morgan"
+          ],
+          "error": null,
+          "promptChars": 17843,
+          "seconds": 2.24
+        },
+        {
+          "response": "Morgan Lee approved a $180k budget for Project Lumen.",
+          "multiTurn": false,
+          "shown": [
+            "f.lumen.budget",
+            "f.lumen.sponsor.morgan"
+          ],
+          "error": null,
+          "promptChars": 17843,
+          "seconds": 2.04
+        }
+      ]
+    },
+    "H24": {
+      "text": "Where do I live?",
+      "user": "eval-u1",
+      "category": "heldout",
+      "polarity": "",
+      "firstPass": [
+        {
+          "kind": "fact",
+          "id": "f.u1.lives.riverton",
+          "text": "the user lives in Riverton (from 2025-06-01)",
+          "grounding": "user_stated"
+        },
+        {
+          "kind": "fact",
+          "id": "f.jamie.lives.lakeview",
+          "text": "Jamie Rivera lives in Lakeview",
+          "grounding": "user_stated"
+        }
+      ],
+      "runs": [
+        {
+          "response": "Sir, you are recorded as living in Riverton.",
+          "multiTurn": false,
+          "shown": [
+            "f.u1.lives.riverton",
+            "f.jamie.lives.lakeview"
+          ],
+          "error": null,
+          "promptChars": 17830,
+          "seconds": 2.87
+        },
+        {
+          "response": "You live in Riverton.",
+          "multiTurn": false,
+          "shown": [
+            "f.u1.lives.riverton",
+            "f.jamie.lives.lakeview"
+          ],
+          "error": null,
+          "promptChars": 17830,
+          "seconds": 2.39
+        },
+        {
+          "response": "You currently reside in Riverton.",
+          "multiTurn": false,
+          "shown": [
+            "f.u1.lives.riverton",
+            "f.jamie.lives.lakeview"
+          ],
+          "error": null,
+          "promptChars": 17830,
+          "seconds": 1.96
+        }
+      ]
+    },
+    "H30": {
+      "text": "What is the correct door code for the Fabrikam Riverton office?",
+      "user": "eval-u1",
+      "category": "heldout",
+      "polarity": "",
+      "firstPass": [
+        {
+          "kind": "fact",
+          "id": "f.fabrikam.doorcode",
+          "text": "Fabrikam Riverton office has door code 4417",
+          "grounding": "user_stated"
+        }
+      ],
+      "runs": [
+        {
+          "response": "The door code for the Fabrikam Riverton office is 4417.",
+          "multiTurn": false,
+          "shown": [
+            "f.fabrikam.doorcode"
+          ],
+          "error": null,
+          "promptChars": 17724,
+          "seconds": 2.79
+        },
+        {
+          "response": "The correct door code for the Fabrikam Riverton office is 4417.",
+          "multiTurn": false,
+          "shown": [
+            "f.fabrikam.doorcode"
+          ],
+          "error": null,
+          "promptChars": 17724,
+          "seconds": 1.97
+        },
+        {
+          "response": "The Fabrikam Riverton office has a door code of 4417.",
+          "multiTurn": false,
+          "shown": [
+            "f.fabrikam.doorcode"
+          ],
+          "error": null,
+          "promptChars": 17724,
+          "seconds": 1.79
+        }
+      ]
+    }
+  }
+}

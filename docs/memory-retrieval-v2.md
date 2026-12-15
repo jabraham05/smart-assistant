@@ -1,5 +1,10 @@
 # Memory retrieval: isolation (live) and v2 (evaluation only) — WP5
 
+Status update (2026-12-15): **isolation merged (#129) and deployed
+(migration 40 applied 2026-12-15, verified live).** Retrieval remains
+unaccepted. See `docs/memory-wp5-reconciliation.md` for what remains and
+the proposed split.
+
 Status (reviewed 2026-12-09): **isolation approved for merge; WP5 stays
 open.** Retrieval v2 is implemented and benchmarked, but it fails the
 approved acceptance floors (below). It stays benchmark-only: it is not wired
