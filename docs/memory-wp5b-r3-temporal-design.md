@@ -327,7 +327,7 @@ recorded as a new corpus version if any label needs the interval semantics
 (e.g. q-tmp-01's point `2025-03-15` becomes March 2025 overlap). Labels are
 not changed to fit results; any label change is reviewed separately first.
 
-## 8. Acceptance criteria (approved with additions, 2026-12-15; see §12)
+## 8. Acceptance criteria (approved with additions 2026-12-15; T1–T7 mapping confirmed; see §12)
 
 **Baseline (preserved, not new):** the WP5 v1 acceptance floors, the
 zero-tolerance regression gate, and user isolation are unchanged by R3.
@@ -398,16 +398,14 @@ with those decisions.
 | 3 | possible matches | **Approved with safeguards**: preserve the uncertainty; never present a possible match as an established fact | §5 (safeguards list), §8 T7 |
 | 4 | acceptance criteria | **Approved with additions**: preserve the WP5 floors and add seven temporal-specific requirements | §8: baseline preserved + T1–T7 |
 
-**Open: confirm decision 4's mapping.** The review referred to "the seven
-temporal-specific requirements above", but the requirements themselves
-weren't in the review text. The reviewer also noted they hadn't seen §11's
-exact text. §8 has been reconciled on this reading:
-- T1–T6 are the six temporal hard gates from the original §8.
-- T7 is the possible-match gate from decision 3.
-- The seventh original gate ("floors unchanged") is moved to the preserved
-  baseline, since it isn't temporal-specific.
+**Decision 4's mapping: confirmed by the user (2026-12-15).** The seven
+temporal-specific requirements are:
+- T1–T6, the six temporal hard gates from the original §8;
+- T7, the possible-match gate from decision 3.
 
-If a different seven were meant, §8 is the only section to change.
+The WP5 floors, the zero-tolerance regression gate and isolation are kept
+as a separate baseline. §8 stands as written. No open items remain from the
+review.
 
 **Scope after review:**
 - R3 stays **design-only**.
@@ -415,6 +413,5 @@ If a different seven were meant, §8 is the only section to change.
   authorized.
 - Precision columns and `timeInvariant` belong to WP7's design contract, and
   are implemented only if WP7 is approved.
-- The next step is the author's reconciliation (this revision) and your
-  confirmation of the open item. Freezing the parser table (§7.1) comes after
-  that.
+- The review is complete. The next step is freezing the parser table
+  (§7.1), which is still design work, not code.
