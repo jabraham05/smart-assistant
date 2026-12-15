@@ -100,3 +100,10 @@ is published, and v1 stays the corpus of record.
    labels).
 4. Run B and C on v1 and v2, then the comparison report and the decision
    against the criteria.
+
+## Outcome (2026-12-15)
+
+**Prefixes not adopted.** Criterion 1 fails: layer A recall@5 rose by only
++0.020 and AUC by +0.003. Criteria 2 and 3 hold. Layer C(ii) was not run
+because v1's grid-search procedure is not recorded. Full results:
+`evaluation/memory-retrieval/r2/RESULTS.md`.

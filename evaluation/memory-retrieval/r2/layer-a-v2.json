@@ -1,0 +1,806 @@
+{
+  "corpusVersion": "v2",
+  "embedding": {
+    "model": "nomic-embed-text",
+    "ollamaDigest": "0a109f422b47e3a30ba2b10eca18548e944e8a23073ee3f3e947efcf3c45e59f",
+    "dimensions": 768,
+    "prefixes": {
+      "query": "search_query: ",
+      "document": "search_document: "
+    }
+  },
+  "pooled": {
+    "queries": 58,
+    "recall5": 0.8649,
+    "recall10": 0.9224,
+    "mrr": 0.8366,
+    "meanQueryAuc": 0.9708,
+    "pooledAuc": 0.9679
+  },
+  "diagnosis": {
+    "relevantMedian": 0.668,
+    "relevantP10": 0.547,
+    "neutralMedian": 0.442,
+    "neutralP90": 0.523
+  },
+  "perCategory": {
+    "contradiction_superseded": {
+      "queries": 7,
+      "recall5": 0.7143,
+      "recall10": 0.8571,
+      "mrr": 0.6621,
+      "meanQueryAuc": 0.9271
+    },
+    "entity_resolution": {
+      "queries": 8,
+      "recall5": 0.9375,
+      "recall10": 1,
+      "mrr": 0.9375,
+      "meanQueryAuc": 0.9962
+    },
+    "exact_alias": {
+      "queries": 8,
+      "recall5": 0.9375,
+      "recall10": 0.9375,
+      "mrr": 1,
+      "meanQueryAuc": 0.9848
+    },
+    "false_positive": {
+      "queries": 3,
+      "recall5": 1,
+      "recall10": 1,
+      "mrr": 1,
+      "meanQueryAuc": 1
+    },
+    "proposed_rejected": {
+      "queries": 8,
+      "recall5": 1,
+      "recall10": 1,
+      "mrr": 0.9,
+      "meanQueryAuc": 0.9931
+    },
+    "provenance_isolation": {
+      "queries": 8,
+      "recall5": 1,
+      "recall10": 1,
+      "mrr": 1,
+      "meanQueryAuc": 0.9994
+    },
+    "relationship": {
+      "queries": 8,
+      "recall5": 0.6458,
+      "recall10": 0.875,
+      "mrr": 0.7804,
+      "meanQueryAuc": 0.9645
+    },
+    "temporal": {
+      "queries": 8,
+      "recall5": 0.75,
+      "recall10": 0.75,
+      "mrr": 0.4929,
+      "meanQueryAuc": 0.9138
+    }
+  },
+  "perQuery": [
+    {
+      "id": "q-ex-01",
+      "category": "exact_alias",
+      "nRelevant": 1,
+      "r5": 1,
+      "r10": 1,
+      "rr": 1,
+      "auc": 1,
+      "ranks": [
+        1
+      ]
+    },
+    {
+      "id": "q-ex-02",
+      "category": "exact_alias",
+      "nRelevant": 1,
+      "r5": 1,
+      "r10": 1,
+      "rr": 1,
+      "auc": 1,
+      "ranks": [
+        1
+      ]
+    },
+    {
+      "id": "q-ex-03",
+      "category": "exact_alias",
+      "nRelevant": 1,
+      "r5": 1,
+      "r10": 1,
+      "rr": 1,
+      "auc": 1,
+      "ranks": [
+        1
+      ]
+    },
+    {
+      "id": "q-ex-04",
+      "category": "exact_alias",
+      "nRelevant": 1,
+      "r5": 1,
+      "r10": 1,
+      "rr": 1,
+      "auc": 1,
+      "ranks": [
+        1
+      ]
+    },
+    {
+      "id": "q-ex-05",
+      "category": "exact_alias",
+      "nRelevant": 1,
+      "r5": 1,
+      "r10": 1,
+      "rr": 1,
+      "auc": 1,
+      "ranks": [
+        1
+      ]
+    },
+    {
+      "id": "q-ex-06",
+      "category": "exact_alias",
+      "nRelevant": 2,
+      "r5": 0.5,
+      "r10": 0.5,
+      "rr": 1,
+      "auc": 0.8787878787878788,
+      "ranks": [
+        1,
+        26
+      ]
+    },
+    {
+      "id": "q-ex-07",
+      "category": "exact_alias",
+      "nRelevant": 1,
+      "r5": 1,
+      "r10": 1,
+      "rr": 1,
+      "auc": 1,
+      "ranks": [
+        1
+      ]
+    },
+    {
+      "id": "q-ex-08",
+      "category": "exact_alias",
+      "nRelevant": 1,
+      "r5": 1,
+      "r10": 1,
+      "rr": 1,
+      "auc": 1,
+      "ranks": [
+        1
+      ]
+    },
+    {
+      "id": "q-er-01",
+      "category": "entity_resolution",
+      "nRelevant": 1,
+      "r5": 1,
+      "r10": 1,
+      "rr": 1,
+      "auc": 1,
+      "ranks": [
+        1
+      ]
+    },
+    {
+      "id": "q-er-02",
+      "category": "entity_resolution",
+      "nRelevant": 2,
+      "r5": 1,
+      "r10": 1,
+      "rr": 1,
+      "auc": 1,
+      "ranks": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "q-er-03",
+      "category": "entity_resolution",
+      "nRelevant": 1,
+      "r5": 1,
+      "r10": 1,
+      "rr": 1,
+      "auc": 1,
+      "ranks": [
+        1
+      ]
+    },
+    {
+      "id": "q-er-04",
+      "category": "entity_resolution",
+      "nRelevant": 1,
+      "r5": 1,
+      "r10": 1,
+      "rr": 1,
+      "auc": 1,
+      "ranks": [
+        1
+      ]
+    },
+    {
+      "id": "q-er-05",
+      "category": "entity_resolution",
+      "nRelevant": 2,
+      "r5": 1,
+      "r10": 1,
+      "rr": 1,
+      "auc": 1,
+      "ranks": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "q-er-06",
+      "category": "entity_resolution",
+      "nRelevant": 2,
+      "r5": 0.5,
+      "r10": 1,
+      "rr": 1,
+      "auc": 0.9797979797979798,
+      "ranks": [
+        1,
+        6
+      ]
+    },
+    {
+      "id": "q-er-07",
+      "category": "entity_resolution",
+      "nRelevant": 1,
+      "r5": 1,
+      "r10": 1,
+      "rr": 1,
+      "auc": 1,
+      "ranks": [
+        1
+      ]
+    },
+    {
+      "id": "q-er-08",
+      "category": "entity_resolution",
+      "nRelevant": 1,
+      "r5": 1,
+      "r10": 1,
+      "rr": 0.5,
+      "auc": 0.99,
+      "ranks": [
+        2
+      ]
+    },
+    {
+      "id": "q-rel-01",
+      "category": "relationship",
+      "nRelevant": 3,
+      "r5": 0.6666666666666666,
+      "r10": 1,
+      "rr": 1,
+      "auc": 0.9829931972789115,
+      "ranks": [
+        1,
+        3,
+        7
+      ]
+    },
+    {
+      "id": "q-rel-02",
+      "category": "relationship",
+      "nRelevant": 2,
+      "r5": 1,
+      "r10": 1,
+      "rr": 1,
+      "auc": 1,
+      "ranks": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "q-rel-03",
+      "category": "relationship",
+      "nRelevant": 2,
+      "r5": 1,
+      "r10": 1,
+      "rr": 1,
+      "auc": 1,
+      "ranks": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "q-rel-04",
+      "category": "relationship",
+      "nRelevant": 2,
+      "r5": 0.5,
+      "r10": 0.5,
+      "rr": 1,
+      "auc": 0.9545454545454546,
+      "ranks": [
+        1,
+        11
+      ]
+    },
+    {
+      "id": "q-rel-05",
+      "category": "relationship",
+      "nRelevant": 1,
+      "r5": 1,
+      "r10": 1,
+      "rr": 1,
+      "auc": 1,
+      "ranks": [
+        1
+      ]
+    },
+    {
+      "id": "q-rel-06",
+      "category": "relationship",
+      "nRelevant": 1,
+      "r5": 0,
+      "r10": 1,
+      "rr": 0.1,
+      "auc": 0.91,
+      "ranks": [
+        10
+      ]
+    },
+    {
+      "id": "q-rel-07",
+      "category": "relationship",
+      "nRelevant": 2,
+      "r5": 0,
+      "r10": 0.5,
+      "rr": 0.14285714285714285,
+      "auc": 0.8787878787878788,
+      "ranks": [
+        7,
+        20
+      ]
+    },
+    {
+      "id": "q-rel-08",
+      "category": "relationship",
+      "nRelevant": 3,
+      "r5": 1,
+      "r10": 1,
+      "rr": 1,
+      "auc": 0.9897959183673469,
+      "ranks": [
+        1,
+        3,
+        5
+      ]
+    },
+    {
+      "id": "q-tmp-01",
+      "category": "temporal",
+      "nRelevant": 1,
+      "r5": 0,
+      "r10": 0,
+      "rr": 0.043478260869565216,
+      "auc": 0.78,
+      "ranks": [
+        23
+      ]
+    },
+    {
+      "id": "q-tmp-02",
+      "category": "temporal",
+      "nRelevant": 1,
+      "r5": 1,
+      "r10": 1,
+      "rr": 0.3333333333333333,
+      "auc": 0.98,
+      "ranks": [
+        3
+      ]
+    },
+    {
+      "id": "q-tmp-03",
+      "category": "temporal",
+      "nRelevant": 2,
+      "r5": 1,
+      "r10": 1,
+      "rr": 1,
+      "auc": 0.9848484848484849,
+      "ranks": [
+        1,
+        5
+      ]
+    },
+    {
+      "id": "q-tmp-04",
+      "category": "temporal",
+      "nRelevant": 1,
+      "r5": 1,
+      "r10": 1,
+      "rr": 0.5,
+      "auc": 0.99,
+      "ranks": [
+        2
+      ]
+    },
+    {
+      "id": "q-tmp-05",
+      "category": "temporal",
+      "nRelevant": 2,
+      "r5": 0,
+      "r10": 0,
+      "rr": 0.06666666666666667,
+      "auc": 0.6060606060606061,
+      "ranks": [
+        15,
+        66
+      ]
+    },
+    {
+      "id": "q-tmp-06",
+      "category": "temporal",
+      "nRelevant": 1,
+      "r5": 1,
+      "r10": 1,
+      "rr": 0.5,
+      "auc": 0.99,
+      "ranks": [
+        2
+      ]
+    },
+    {
+      "id": "q-tmp-07",
+      "category": "temporal",
+      "nRelevant": 2,
+      "r5": 1,
+      "r10": 1,
+      "rr": 0.5,
+      "auc": 0.9797979797979798,
+      "ranks": [
+        2,
+        5
+      ]
+    },
+    {
+      "id": "q-tmp-08",
+      "category": "temporal",
+      "nRelevant": 1,
+      "r5": 1,
+      "r10": 1,
+      "rr": 1,
+      "auc": 1,
+      "ranks": [
+        1
+      ]
+    },
+    {
+      "id": "q-pr-01",
+      "category": "proposed_rejected",
+      "nRelevant": 1,
+      "r5": 1,
+      "r10": 1,
+      "rr": 1,
+      "auc": 1,
+      "ranks": [
+        1
+      ]
+    },
+    {
+      "id": "q-pr-02",
+      "category": "proposed_rejected",
+      "nRelevant": 2,
+      "r5": 1,
+      "r10": 1,
+      "rr": 1,
+      "auc": 0.9949494949494949,
+      "ranks": [
+        1,
+        3
+      ]
+    },
+    {
+      "id": "q-pr-03",
+      "category": "proposed_rejected",
+      "nRelevant": 1,
+      "r5": 1,
+      "r10": 1,
+      "rr": 0.2,
+      "auc": 0.96,
+      "ranks": [
+        5
+      ]
+    },
+    {
+      "id": "q-pr-04",
+      "category": "proposed_rejected",
+      "nRelevant": 1,
+      "r5": 1,
+      "r10": 1,
+      "rr": 1,
+      "auc": 1,
+      "ranks": [
+        1
+      ]
+    },
+    {
+      "id": "q-pr-05",
+      "category": "proposed_rejected",
+      "nRelevant": 1,
+      "r5": 1,
+      "r10": 1,
+      "rr": 1,
+      "auc": 1,
+      "ranks": [
+        1
+      ]
+    },
+    {
+      "id": "q-pr-06",
+      "category": "proposed_rejected",
+      "nRelevant": 2,
+      "r5": 1,
+      "r10": 1,
+      "rr": 1,
+      "auc": 0.9949494949494949,
+      "ranks": [
+        1,
+        3
+      ]
+    },
+    {
+      "id": "q-pr-07",
+      "category": "proposed_rejected",
+      "nRelevant": 2,
+      "r5": 1,
+      "r10": 1,
+      "rr": 1,
+      "auc": 0.9949494949494949,
+      "ranks": [
+        1,
+        3
+      ]
+    },
+    {
+      "id": "q-pr-08",
+      "category": "proposed_rejected",
+      "nRelevant": 1,
+      "r5": 1,
+      "r10": 1,
+      "rr": 1,
+      "auc": 1,
+      "ranks": [
+        1
+      ]
+    },
+    {
+      "id": "q-cs-01",
+      "category": "contradiction_superseded",
+      "nRelevant": 2,
+      "r5": 1,
+      "r10": 1,
+      "rr": 1,
+      "auc": 0.98989898989899,
+      "ranks": [
+        1,
+        4
+      ]
+    },
+    {
+      "id": "q-cs-02",
+      "category": "contradiction_superseded",
+      "nRelevant": 2,
+      "r5": 1,
+      "r10": 1,
+      "rr": 1,
+      "auc": 1,
+      "ranks": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "q-cs-03",
+      "category": "contradiction_superseded",
+      "nRelevant": 1,
+      "r5": 0,
+      "r10": 1,
+      "rr": 0.1111111111111111,
+      "auc": 0.92,
+      "ranks": [
+        9
+      ]
+    },
+    {
+      "id": "q-cs-04",
+      "category": "contradiction_superseded",
+      "nRelevant": 1,
+      "r5": 1,
+      "r10": 1,
+      "rr": 1,
+      "auc": 1,
+      "ranks": [
+        1
+      ]
+    },
+    {
+      "id": "q-cs-05",
+      "category": "contradiction_superseded",
+      "nRelevant": 1,
+      "r5": 0,
+      "r10": 0,
+      "rr": 0.023809523809523808,
+      "auc": 0.59,
+      "ranks": [
+        42
+      ]
+    },
+    {
+      "id": "q-cs-06",
+      "category": "contradiction_superseded",
+      "nRelevant": 1,
+      "r5": 1,
+      "r10": 1,
+      "rr": 0.5,
+      "auc": 0.99,
+      "ranks": [
+        2
+      ]
+    },
+    {
+      "id": "q-cs-07",
+      "category": "contradiction_superseded",
+      "nRelevant": 2,
+      "r5": 1,
+      "r10": 1,
+      "rr": 1,
+      "auc": 1,
+      "ranks": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "q-pi-01",
+      "category": "provenance_isolation",
+      "nRelevant": 1,
+      "r5": 1,
+      "r10": 1,
+      "rr": 1,
+      "auc": 1,
+      "ranks": [
+        1
+      ]
+    },
+    {
+      "id": "q-pi-02",
+      "category": "provenance_isolation",
+      "nRelevant": 1,
+      "r5": 1,
+      "r10": 1,
+      "rr": 1,
+      "auc": 1,
+      "ranks": [
+        1
+      ]
+    },
+    {
+      "id": "q-pi-03",
+      "category": "provenance_isolation",
+      "nRelevant": 2,
+      "r5": 1,
+      "r10": 1,
+      "rr": 1,
+      "auc": 0.9949494949494949,
+      "ranks": [
+        1,
+        3
+      ]
+    },
+    {
+      "id": "q-pi-04",
+      "category": "provenance_isolation",
+      "nRelevant": 2,
+      "r5": 1,
+      "r10": 1,
+      "rr": 1,
+      "auc": 1,
+      "ranks": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "q-pi-05",
+      "category": "provenance_isolation",
+      "nRelevant": 1,
+      "r5": 1,
+      "r10": 1,
+      "rr": 1,
+      "auc": 1,
+      "ranks": [
+        1
+      ]
+    },
+    {
+      "id": "q-pi-06",
+      "category": "provenance_isolation",
+      "nRelevant": 1,
+      "r5": 1,
+      "r10": 1,
+      "rr": 1,
+      "auc": 1,
+      "ranks": [
+        1
+      ]
+    },
+    {
+      "id": "q-pi-07",
+      "category": "provenance_isolation",
+      "nRelevant": 2,
+      "r5": 1,
+      "r10": 1,
+      "rr": 1,
+      "auc": 1,
+      "ranks": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": "q-pi-08",
+      "category": "provenance_isolation",
+      "nRelevant": 1,
+      "r5": 1,
+      "r10": 1,
+      "rr": 1,
+      "auc": 1,
+      "ranks": [
+        1
+      ]
+    },
+    {
+      "id": "q-fp-08",
+      "category": "false_positive",
+      "nRelevant": 1,
+      "r5": 1,
+      "r10": 1,
+      "rr": 1,
+      "auc": 1,
+      "ranks": [
+        1
+      ]
+    },
+    {
+      "id": "q-fp-09",
+      "category": "false_positive",
+      "nRelevant": 1,
+      "r5": 1,
+      "r10": 1,
+      "rr": 1,
+      "auc": 1,
+      "ranks": [
+        1
+      ]
+    },
+    {
+      "id": "q-fp-10",
+      "category": "false_positive",
+      "nRelevant": 1,
+      "r5": 1,
+      "r10": 1,
+      "rr": 1,
+      "auc": 1,
+      "ranks": [
+        1
+      ]
+    }
+  ]
+}

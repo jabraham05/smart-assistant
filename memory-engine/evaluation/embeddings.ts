@@ -24,6 +24,7 @@ export interface EmbeddingsFile {
   ollamaDigest: string;
   dimensions: number;
   encoding: string;
+  prefixes?: { query: string; document: string };
   turns: EmbeddingEntry[];
   queries: EmbeddingEntry[];
 }
@@ -70,6 +71,9 @@ export function validateEmbeddings(corpus: Corpus, file: EmbeddingsFile | null):
   if (file.ollamaDigest !== m.ollamaDigest) e.push(`embeddings.json: ollamaDigest ${file.ollamaDigest} != manifest ${m.ollamaDigest}`);
   if (file.dimensions !== m.dimensions) e.push(`embeddings.json: dimensions ${file.dimensions} != manifest ${m.dimensions}`);
   if (file.encoding !== ENCODING) e.push(`embeddings.json: encoding ${file.encoding} != ${ENCODING}`);
+  if (JSON.stringify(file.prefixes ?? null) !== JSON.stringify(m.prefixes ?? null)) {
+    e.push(`embeddings.json: prefixes ${JSON.stringify(file.prefixes ?? null)} != manifest ${JSON.stringify(m.prefixes ?? null)}`);
+  }
   const check = (kind: string, entries: EmbeddingEntry[], expected: Map<string, string>) => {
     const seen = new Set<string>();
     for (const x of entries) {

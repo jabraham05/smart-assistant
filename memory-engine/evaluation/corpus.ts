@@ -83,7 +83,9 @@ export interface Query {
 export interface Manifest {
   schemaVersion: number;
   corpusVersion: string;
-  embedding: { model: string; ollamaDigest: string; dimensions: number };
+  // prefixes: task prefixes prepended before embedding (corpus v2+);
+  // absent = raw text, as v1 and production embed today.
+  embedding: { model: string; ollamaDigest: string; dimensions: number; prefixes?: EmbeddingPrefixes };
   retrieval: {
     implementation: string;
     topK: number;
@@ -108,6 +110,8 @@ export interface Corpus {
 }
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
+export interface EmbeddingPrefixes { query: string; document: string }
+
 export function corpusDir(version = process.env.EVAL_CORPUS_VERSION || "v1"): string {
   return join(REPO_ROOT, "evaluation", "memory-retrieval", version);
 }

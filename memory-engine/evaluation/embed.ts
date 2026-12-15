@@ -48,8 +48,10 @@ async function main() {
     for (let i = 0; i < texts.length; i += 32) out.push(...(await embedTexts(config, texts.slice(i, i + 32))));
     return out;
   };
-  const turnVecs = await embedAll(corpus.turns.map((t) => t.content));
-  const queryVecs = await embedAll(corpus.queries.map((q) => q.text));
+  const pre = pin.prefixes ?? { query: "", document: "" };
+  if (pin.prefixes) console.log(`task prefixes: query ${JSON.stringify(pre.query)}, document ${JSON.stringify(pre.document)}`);
+  const turnVecs = await embedAll(corpus.turns.map((t) => pre.document + t.content));
+  const queryVecs = await embedAll(corpus.queries.map((q) => pre.query + q.text));
   const dims = new Set([...turnVecs, ...queryVecs].map((v) => v.length));
   if (dims.size !== 1) throw new Error(`model returned mixed dimensions: ${[...dims].join(", ")}`);
   const [dim] = dims;
@@ -64,6 +66,7 @@ async function main() {
     ollamaDigest: digest,
     dimensions: dim,
     encoding: ENCODING,
+    ...(pin.prefixes ? { prefixes: pin.prefixes } : {}),
     turns: entries(corpus.turns.map((t) => t.id), corpus.turns.map((t) => t.content), turnVecs),
     queries: entries(corpus.queries.map((q) => q.id), corpus.queries.map((q) => q.text), queryVecs),
   };
