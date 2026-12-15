@@ -204,6 +204,27 @@ WEATHER_INTENT = re.compile(
     r"this\s+(morning|afternoon|evening|weekend))\b|\bweather\s+in\s+\w+",
     re.IGNORECASE,
 )
+
+# Real, live-verified gap (Checkpoint 3, Workstream 2, traced 2026-12-10,
+# fix authorized 2026-12-14): "Forget that I told you my favorite color is
+# teal" got multiTurn=False, groups=[] from the classify model's own
+# judgment - memory_forget was never bound at all, so the turn never left
+# the fast path (see docs/checkpoint3-search-tool-reliability-
+# truthfulness-plan.md's trace investigation: this is a routing/binding
+# gap, not an enforcement one - is_confabulated_action's ACTION_TOOLS
+# membership fix in safety_net.py never gets a chance to run). Narrow by
+# design, same as WEATHER_INTENT: only a declarative "forget that/what I
+# told or said" shape, not every passing mention of "forget" - excludes
+# "don't forget"/"never forget"/etc. (a reminder, not a memory-deletion
+# request) via negative lookbehind, and deliberately does not match
+# "forget my X" (too broad - "if I forget my password" is not an action
+# request) absent live evidence that phrasing needs covering too.
+FORGET_INTENT = re.compile(
+    r"(?<!don't )(?<!do not )(?<!never )(?<!won't )(?<!wouldn't )"
+    r"(?<!shouldn't )(?<!can't )(?<!cannot )"
+    r"\bforget\s+(that\b|what\s+I\s+(told|said)\b|everything\s+I\s+(told|said)\b)",
+    re.IGNORECASE,
+)
 NEEDS_CURRENT_INFO_INTENT = re.compile(
     r"\b(latest|newest|most\s+recent|current)\s+(\w+\s+)?(version|release|price|update|model|edition)\b",
     re.IGNORECASE,
@@ -734,6 +755,10 @@ def _normalize_output(
         multi_turn = True
 
     if WEATHER_INTENT.search(chat_input) and "info" not in relevant_groups:
+        relevant_groups.append("info")
+        multi_turn = True
+
+    if FORGET_INTENT.search(chat_input) and "info" not in relevant_groups:
         relevant_groups.append("info")
         multi_turn = True
 
