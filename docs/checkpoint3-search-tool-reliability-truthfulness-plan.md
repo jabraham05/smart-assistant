@@ -690,8 +690,11 @@ superseding the earlier flip-count framing:**
    diagnose, not just `logger.exception` at the generic call site) before
    deciding whether argument-validation itself needs a deterministic
    assist.
-3. **Dry-cleaning reproducibility and non-determinism
-   characterization.** Now empirically grounded (above): ~3-in-8
+3. **Dry-cleaning non-determinism and future-commitment honesty.** Two
+   linked questions, kept separate: whether the model calls an
+   always-bound tool at all (non-determinism), and whether a
+   future-tense commitment made without a call is detected
+   (future-commitment honesty). Now empirically grounded (above): ~3-in-8
    confabulation rate under controlled, identical-condition repetition,
    with a precisely identified enforcement gap (future-tense commitment
    phrasing uncaught by regexes anchored to past-tense completion
