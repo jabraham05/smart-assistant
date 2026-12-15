@@ -30,7 +30,8 @@ explicitly.
    - every case's raw structured output per run;
    - the computed would-be status (active / proposed) per item;
    - the scored report.
-5. **Scoring** is mechanical, against your gold extractions. Normalization:
+5. **Scoring** is mechanical (`score.py`, frozen with the pack), against your
+   gold extractions. Normalization:
    case-insensitive names, trimmed, leading "the" ignored; "me" matched
    exactly. Cases where scoring needs judgement are listed for you, not
    decided silently.
