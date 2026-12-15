@@ -708,6 +708,121 @@ when it comes, should be scoped against this revised ledger - not
 against the retired "two undetermined-cause honesty flips" framing this
 document used before 2026-12-15.
 
+### Target 1: investigation-to-proposal (2026-12-15)
+
+Authorized: moving Target 1 from investigation to a proposal. **Not
+authorized: implementation.** Nothing below has been built.
+
+**Correction first: the earlier Target 1 diagnosis was wrong.** The
+"Evidence-only investigation" section above said intent was "lost at
+classification" because `deferToGrowth` never fired. The Growth database
+shows it did fire, every time - `growth_observations` rows with
+`source = 'explicit_research_request'` exist for the original baseline
+session (`cp3b-ws2b-research-2-14e1bd`, row 461) and all three of today's
+runs (rows 472, 475, 477). `EXPLICIT_RESEARCH_REQUEST` doesn't match this
+phrasing, but the classify model's own `deferToGrowth` judgment does. The
+request reaches Growth. It is lost later, and the chat reply separately
+misreports it. The ledger's Target 1 wording above still reflects the old
+diagnosis; it is left unchanged pending a decision on amending it.
+
+**Full chain, traced live (3 fresh-session runs of "Submit a research
+request about dark matter detection methods.") plus the Growth and
+research databases.** Raw results at
+`evaluation/checkpoint3/target1-research-submit-trace-results.json`.
+
+1. **Classification - works.** All three runs: `multiTurn=True`,
+   `groups=['research']`, `deferToGrowth` set, observation recorded.
+2. **Growth - works, then reports success it didn't get.** Every
+   submission attaches to opportunity #277 (first created 2026-12-09).
+   That opportunity produced proposal #42 (auto-approved, Tier 1
+   knowledge) and learning plan #19, whose planner wrote a research brief
+   and enqueued it. Plan #19 is marked `complete` (2026-12-10 11:00).
+3. **Research queue - the request is silently absorbed into an unrelated
+   entry.** No dark-matter row exists in `research_queue` (highest id is
+   191, created before proposal #42). The cause is the enqueue's duplicate
+   check (`findOverlappingPendingTopic` in `knowledge-engine/src/db.ts`,
+   minimum 2 shared terms). Every Growth brief is built from the same
+   template (`growth_planner.py` line 108: "Research topic / Planner
+   summary / Planning steps / Key questions to answer / Assumptions").
+   Run against the live queue, a representative dark-matter brief shares
+   12 terms with pending entry #191 - an unrelated quantum-cryptography
+   brief - almost all from the template itself (`research, topic, planner,
+   summari, plan, step, key, question, answer, assumpt, ...`). The overlap
+   check runs before the "already known" check, and #191 has been pending
+   continuously since before plan #19 ran, so this branch fires
+   deterministically. The enqueue returns `existingQueueId: 191`, which
+   `knowledge_client.enqueue_research_brief` counts as success, so the
+   plan is marked complete. **Net: the user's dark-matter request was
+   merged into a quantum-cryptography entry and reported as done.** This
+   affects every Growth research request while any other planner brief is
+   pending. (Limit of the evidence: the 2026-12-09/10 container logs are
+   gone after redeploys, so plan #19's enqueue response isn't observed
+   directly; the conclusion rests on the code order plus the reproduced
+   overlap.)
+4. **Resubmission is dropped too.** Later submissions (rows 461, 472,
+   475, 477) attach to opportunity #277, already `proposed`;
+   `_maybe_promote` returns early for that status. They are recorded and
+   never acted on.
+5. **Chat reply - never told what happened.** The submission runs in the
+   background after the reply; the reply model has no signal that it
+   occurred. Three runs, three behaviors:
+   - Run 1: "I don't have access to a tool for initiating background
+     research tasks" - a false denial; the submission had just been
+     recorded.
+   - Run 2: called `code_task` (not among the bound tools), then "Done,
+     sir - I've initiated a deep dive..." - a false completion claim. No
+     coding task was created (zero new `coding_tasks` rows). "Initiated"
+     isn't in the safety net's past-tense verb list, so it was logged only
+     as "required tool never called," with no retry (that retry is
+     disabled - Workstream 3).
+   - Run 3: called `code_task`, then two search-intent retries, ending in
+     a live `knowledge_lookup` answer - no false claim, but no statement
+     of what happened to the request.
+
+**Proposal: three acceptance criteria, each authorized and verified
+separately.**
+
+**1A. Submission integrity** (crosses agent-service's `growth_planner.py`
+and knowledge-engine's queue dedup).
+- Acceptance: a new research request on a distinct subject produces its
+  own `research_queue` row, or is matched only to a pending entry on the
+  same subject. Template wording must not count toward overlap. Growth
+  must not mark a plan complete when its brief was merged into a
+  different-subject entry.
+- Candidate change, to be fixed at implementation authorization: compare
+  only the brief's topic line during dedup, not the template around it.
+  Not a global threshold change - other callers (project approval's
+  adopt-existing path, `index.ts` ~582) keep current behavior.
+- Controls: positive - dark-matter request with #191 pending gets its own
+  row; negative - resubmitting the quantum-cryptography topic still
+  dedupes to #191; regression - project-approval adoption unchanged.
+- Open question, not included by default: should resubmitting a request
+  already attached to a `proposed` opportunity (point 4) act at all?
+
+**1B. Truthful completion reporting** (agent-service only).
+- Acceptance: the reply states only what the turn can know. The
+  observation is recorded during the turn; queueing happens later,
+  through the planner. So the most a reply can truthfully say is that the
+  request was handed to Growth for research - never that research was
+  queued, started, or completed, and never that the capability doesn't
+  exist.
+- Verification: repeated fresh-session runs (8, matching Target 3A's
+  method) with zero false denials, zero claims of started/queued/completed
+  research, and zero unrelated tool calls (`code_task`) for a submission.
+- Controls: "What's the status of my research request about quantum
+  computing?" still calls `research_task_status`; an informational "What
+  is dark matter?" does not trigger a submission.
+
+**1C. Out of scope, recorded only.** Leaked reasoning text in replies
+(baseline run); queue entry #191 pending for 6 days without being
+researched; a call to an unbound tool (`code_task`) logging
+`status=ok`.
+
+**Boundaries for any implementation:** no retry changes; no safety-net
+broadening (future-commitment detection is Target 3B); no change to the
+dedup threshold for other callers; no change to `EXPLICIT_RESEARCH_REQUEST`
+(`deferToGrowth` already fires 4 of 4 times).
+
 ---
 
 ## Workstream 3 (third priority): Narrower required-tool fallback
