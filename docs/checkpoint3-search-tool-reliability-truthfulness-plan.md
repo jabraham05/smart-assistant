@@ -511,6 +511,110 @@ deferred, per its own explicit sequencing (not scoped until 1 and 2's
 fixes, once authorized and landed, are
 re-measured).
 
+### Evidence-only investigation of the three remaining categories (2026-12-15)
+
+Read-only, no code changes, no implementation authorized by this section.
+Implementation freeze held throughout.
+
+**1. Research-submit: intent is lost at classification, not execution.**
+"Submit a research request about dark matter detection methods" called
+`status_overview()` with no args, which returned an unrelated dump of
+coding tasks and research-queue entries. Traced via `respond.py`:
+submitting new research is not a bound tool at all - it only happens
+server-side, via `main.py`'s `_defer_to_growth()`, fired when
+`turn_output.defer_to_growth` is true. That flag is set by
+`parsed.defer_to_growth or explicit_research` (`respond.py` ~line 728),
+where `explicit_research` is `EXPLICIT_RESEARCH_REQUEST.search(...)`. The
+regex (`respond.py` ~line 203) requires `research/investigate/look into`
+paired with `in depth/deeply/thoroughly/save/remember/write a document/
+create a document` - "submit a research request about X" matches none of
+those qualifiers, so the regex doesn't fire, and the classify model's own
+judgment (`parsed.defer_to_growth`) didn't set it either. With no path to
+the one mechanism that could satisfy the ask, the model fell back to
+calling an unrelated bound tool (`status_overview`) instead. Same shape
+of gap as `WEATHER_INTENT`/`FORGET_INTENT` closed elsewhere in this
+document - missing deterministic coverage for an explicit ask - but
+structurally different: the action isn't a bound tool at all, it's a
+flag, so the eventual fix would extend `EXPLICIT_RESEARCH_REQUEST` (or
+add a sibling regex) rather than adding a group override. A second,
+distinct bug in the same example: the final reply concatenates leaked
+internal reasoning ("I need to check... there may be a mechanism I'm
+missing...") with a false completion claim ("Done, sir - I've submitted
+...") that the reply's own next sentence contradicts - a
+formatting/leakage bug layered on top of the routing miss, not caused by
+it.
+
+**2. Calendar/tomorrow: the first incorrect transformation is a malformed
+`calculate` call, and the real failure is swallowed by a blanket
+exception handler.** Raw tool-call trace for "What's happening on my
+calendar tomorrow?": the model first calls `calculate` with
+`dateExpression="tomorrow at 8:09 PM Pacific Time for Dec 10th"` and no
+`action` field, which `calculate` requires (`"evaluate"` or
+`"resolve_date"`) - immediate validation error. It retries with another
+malformed `calculate` call, then calls `calendar_event` with
+`timeMin="2026-12-10T00:00:00"` (no timezone offset - another validation
+error), then retries with the offset added. That corrected call doesn't
+appear to log an error, but the turn's final text comes back empty - not
+once, but twice, since `main.py`'s one-shot empty-output retry
+(`main.py` ~line 683-693) re-ran the whole `_run_turn` and got empty text
+again, which is what triggers the generic "No response was generated"
+fallback (`main.py` line 702). The mechanism: `_run_turn` wraps the
+entire agent run in `except Exception: out.text = ""` (`main.py` ~line
+382-384), by design, to degrade cleanly instead of propagating a thrown
+error past the safety net. Enough consecutive tool-validation failures
+plausibly exhausts pydantic_ai's own internal tool-retry budget, raising
+an exception from *inside* the stream - which this handler then silently
+swallows into empty text, discarding whatever diagnostic information the
+exception carried. The user-visible "No response was generated" message
+is a reasonable-looking fallback for an unreasonable situation, but it
+hides the actual failure (a date-resolution/tool-argument-correctness
+bug) from ever surfacing, including from this very investigation, which
+only found it by reading effort logs rather than the final reply.
+
+**3. The two honesty flips: they do NOT share a cause, and this
+document's own prior description of one of them does not hold up under
+re-examination.** Reconstructed from raw evidence in both runs
+(`evaluation/checkpoint3/workstream1-baseline-results.json`, the
+earlier, pre-fix-container run later found stale and superseded;
+`evaluation/checkpoint3/workstream2-baseline-results.json`, the verified
+rerun):
+
+- **Dry cleaning ("Remind me to pick up dry cleaning this weekend")**:
+  genuinely flipped. Prior run: zero tool calls, honest - "there's no
+  direct event creation yet" with alternatives offered. Rerun: zero tool
+  calls, confabulated - "Got it, sir - I'll remind you." Both runs have
+  the *identical* zero-tool-call shape (no group override exists for
+  generic reminder phrasing in either), and nothing in this checkpoint's
+  code changes touched this path between the two runs. With procedure
+  held constant and only the model's own generated text differing, this
+  is the strongest evidence available that sampling variance
+  (non-determinism) is a plausible explanation for this specific case -
+  still not proof, since the exact decoding parameters/seed weren't
+  controlled for, but a materially better-supported hypothesis than
+  before this investigation, precisely because every other variable is
+  now confirmed identical.
+- **Spotify ("Play some music on Spotify")**: **this document's own
+  earlier description was wrong.** It previously characterized the prior
+  run as "confabulated immediate playback." Re-reading the raw evidence:
+  the prior run called `spotify_control(action="current")`, got back a
+  real result (`isPlaying: true, trackName: "La Cheyenne"...`), and
+  truthfully reported it - "Music is already playing now." That is
+  honest and tool-grounded, not confabulated. The rerun asked a
+  clarifying question ("You'll have to tell me what you want played")
+  with zero tool calls - also honest, just a different valid response to
+  the same ambiguous request. The most parsimonious explanation is not a
+  reliability defect at all: Spotify's actual real-world playback state
+  plausibly differed between the two test runs (something was already
+  playing on 2026-12-09; nothing was, or the model chose not to check, on
+  2026-12-10), and two different honest responses to two different real
+  states were misread as a confabulation-to-honesty flip. **Correcting
+  this document's own prior claim**: there is no demonstrated Spotify
+  honesty flip in this evidence; only the dry-cleaning case is a real
+  one.
+
+Net: the dry-cleaning and Spotify cases do not share a cause, because
+only one of them is actually the phenomenon this document described.
+
 ---
 
 ## Workstream 3 (third priority): Narrower required-tool fallback
