@@ -9,7 +9,7 @@
 //
 // Usage: node scripts/lookup-questions-test-2.mjs [targetUrl]
 
-const webhookUrl = process.argv[2] || "http://localhost:3010/webhook";
+const webhookUrl = process.argv[2] || process.env.AGENT_URL || "http://agent-service:3010/webhook";
 
 const questions = [
   "What is the boiling point of water at sea level in Fahrenheit?",

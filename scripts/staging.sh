@@ -8,6 +8,10 @@
 #   bash scripts/staging.sh down     remove every staging container, network, volume and the
 #                                    staging image; then prove nothing is left (STG-T4)
 #   bash scripts/staging.sh selftest up + seed + verify + down, from an empty state (STG-T1..T4)
+#   bash scripts/staging.sh id0-step1
+#                                    ID-0 step 1 evidence, from an empty state: up + seed, then
+#                                    agent-service with NO host port, reached only through the
+#                                    dev-harness (S1-T1..T4), then verify with it running, then down
 #
 # Never reads the production .env. Production credentials are compared only
 # by value against running production containers, and never printed.
@@ -23,6 +27,7 @@ dc() { docker compose -p "$PROJECT" -f "$DIR/docker-compose.staging.yml" --env-f
 PY="$(command -v python3 >/dev/null 2>&1 && python3 -c "" >/dev/null 2>&1 && echo python3 || echo python)"
 py() { "$PY" -I "$@"; }
 say() { echo "== $*"; }
+STAGING_IMAGES="amy-staging-memory-engine amy-staging-postgres amy-staging-seed amy-staging-agent-service amy-staging-dev-harness"
 
 init_env() {
   [ -f "$ENVF" ] && return 0
@@ -83,7 +88,7 @@ cmd_seed() {
 cmd_verify() {
   local rc=0
   say "STG-T2 (static): rendered staging configuration"
-  dc --profile pull --profile seed config --format json > "$TMP/config.json"
+  dc --profile pull --profile seed --profile agent config --format json > "$TMP/config.json"
   docker inspect $(docker ps -q --filter label=com.docker.compose.project=assistant) > "$TMP/prod.json" 2>/dev/null || echo "[]" > "$TMP/prod.json"
   py "$DIR/checks.py" config "$TMP/config.json" "$ENVF" "$TMP/prod.json" || rc=1
 
@@ -110,13 +115,13 @@ cmd_verify() {
 
 cmd_down() {
   say "removing staging (containers, networks, volumes, staging images)"
-  dc --profile pull --profile seed down -v --remove-orphans
-  docker image rm amy-staging-memory-engine amy-staging-postgres amy-staging-seed >/dev/null 2>&1 || true
+  dc --profile pull --profile seed --profile agent down -v --remove-orphans
+  docker image rm $STAGING_IMAGES >/dev/null 2>&1 || true
   local left=0
   [ -z "$(docker ps -aq --filter label=com.docker.compose.project=$PROJECT)" ] || { echo "FAIL  containers remain"; left=1; }
   [ -z "$(docker network ls -q --filter label=com.docker.compose.project=$PROJECT)" ] || { echo "FAIL  networks remain"; left=1; }
   [ -z "$(docker volume ls -q --filter label=com.docker.compose.project=$PROJECT)" ] || { echo "FAIL  volumes remain"; left=1; }
-  for img in amy-staging-memory-engine amy-staging-postgres amy-staging-seed; do
+  for img in $STAGING_IMAGES; do
     [ -z "$(docker image ls -q $img)" ] || { echo "FAIL  staging image $img remains"; left=1; }
   done
   if [ $left -eq 0 ]; then say "STG-T4: nothing left (containers, networks, volumes, images)"; fi
@@ -137,7 +142,79 @@ cmd_selftest() {
   return $rc
 }
 
+# ---- ID-0 step 1 (docs/memory-wp-id-0-auth-contract.md §3.7.7, §5 step 1) ----
+harness() { dc --profile agent run --rm -T dev-harness "$@"; }
+
+cmd_id0_step1_checks() {
+  local rc=0 out
+  say "pulling the small staging chat model into staging's own volume (egress network only)"
+  dc --profile pull run --rm ollama-pull-chat
+  say "building agent-service and dev-harness; starting redis + agent-service (no deps restarted)"
+  dc --profile agent build agent-service dev-harness
+  dc --profile agent up -d --no-deps redis agent-service
+
+  say "S1-T1: agent-service publishes no host port"
+  out="$(docker inspect ${PROJECT}-agent-service-1 --format '{{json .NetworkSettings.Ports}} {{json .HostConfig.PortBindings}}')"
+  if echo "$out" | grep -q HostPort; then echo "FAIL  agent-service has a host port binding: $out"; rc=1
+  else echo "PASS  agent-service: no host port binding ($out)"; fi
+
+  say "waiting for agent-service, probed from the dev-harness (the only way in)"
+  local up=0
+  for _ in $(seq 1 60); do
+    if harness -e 'fetch("http://agent-service:3010/docs").then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))' >/dev/null 2>&1; then up=1; break; fi
+    sleep 2
+  done
+  if [ $up -eq 1 ]; then echo "PASS  dev-harness reaches agent-service:3010 over staging-net"
+  else echo "FAIL  dev-harness never reached agent-service"; dc logs --tail 40 agent-service >&2; return 1; fi
+
+  say "S1-T2: a developer script runs end to end through the dev-harness"
+  local t0=$SECONDS
+  if out="$(harness chat.mjs "Say hello in five words." 2>&1)"; then
+    local reply; reply="$(printf '%s' "$out" | tr -d '[:space:]')"
+    if [ -n "$reply" ]; then echo "PASS  chat.mjs exit 0, streamed reply of ${#reply} non-space chars in $((SECONDS - t0))s"
+    else echo "FAIL  chat.mjs exited 0 but streamed no reply text"; rc=1; fi
+  else echo "FAIL  chat.mjs failed: $(printf '%s' "$out" | tail -3)"; rc=1; fi
+  # chat.mjs exits 0 even on a failed turn (it ignores error events), so the
+  # raw stream is checked too: 200, reply items, and no error event.
+  if out="$(harness --input-type=module - < "$DIR/stream-check.mjs" 2>&1)"; then echo "PASS  raw stream: $out"
+  else echo "FAIL  raw stream: $out"; rc=1; fi
+
+  say "S1-T3: from inside the dev-harness, production must be unreachable (and staging reachable)"
+  docker inspect $(docker ps -q --filter label=com.docker.compose.project=assistant) > "$TMP/prod.json" 2>/dev/null || echo "[]" > "$TMP/prod.json"
+  docker inspect $(docker ps -aq --filter label=com.docker.compose.project=$PROJECT) > "$TMP/staging.json"
+  local targets; targets="$(py "$DIR/checks.py" targets "$TMP/prod.json" "$TMP/staging.json")"
+  dc --profile agent run --rm -T -e ISOLATION_TARGETS="$targets" dev-harness --input-type=module - < "$DIR/isolation-check.mjs" || rc=1
+
+  say "S1-T4: agent-service's own outbound dependencies that exist only in production do not resolve"
+  if dc exec -T agent-service python -c '
+import socket, sys
+bad = []
+for h in ("event-bus", "knowledge-engine", "graphiti-service", "skills-mcp", "chat-ui", "n8n", "api.honcho.dev"):
+    try: socket.getaddrinfo(h, None); bad.append(h)
+    except OSError: pass
+print("resolved:", bad or "none"); sys.exit(1 if bad else 0)'; then echo "PASS  none of agent-service's production-only dependencies resolve from staging"
+  else echo "FAIL  a production-only dependency resolves from staging agent-service"; rc=1; fi
+  return $rc
+}
+
+cmd_id0_step1() {
+  if [ -n "$(docker ps -aq --filter label=com.docker.compose.project=$PROJECT)" ] || [ -n "$(docker volume ls -q --filter label=com.docker.compose.project=$PROJECT)" ]; then
+    echo "staging is not empty; run 'down' first (id0-step1 starts from an empty state)" >&2; exit 1
+  fi
+  local rc=0
+  cmd_up && say "STG-T1: bring-up from empty reached healthy" || rc=1
+  [ $rc -eq 0 ] && { cmd_seed || rc=1; }
+  [ $rc -eq 0 ] && { cmd_id0_step1_checks || rc=1; }
+  # verify runs with agent-service and redis up, so the STG-T2 config,
+  # runtime and isolation checks and the STG-T3 data check cover them too.
+  [ $rc -eq 0 ] && { cmd_verify || rc=1; }
+  cmd_down || rc=1
+  if [ $rc -eq 0 ]; then say "id0-step1: S1-T1..T4 and STG-T1..T4 PASSED"; else say "id0-step1: FAILED"; fi
+  return $rc
+}
+
 case "${1:-}" in
   up) cmd_up ;; seed) cmd_seed ;; verify) cmd_verify ;; down) cmd_down ;; selftest) cmd_selftest ;;
-  *) sed -n '2,12p' "$0"; exit 2 ;;
+  id0-step1) cmd_id0_step1 ;;
+  *) sed -n '2,16p' "$0"; exit 2 ;;
 esac

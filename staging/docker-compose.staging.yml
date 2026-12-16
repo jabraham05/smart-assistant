@@ -115,3 +115,56 @@ services:
       MEMORY_URL: http://memory-engine:3007
       SEED_TOKEN: ${STAGING_SEED_SECRET:?}
     networks: [staging-net]
+
+  # ---- ID-0 step 1 (profile "agent"): agent-service with NO host port,
+  # reached only by the dev-harness over staging-net. Placeholder persona
+  # and skills come from the fixture-only n8n database (postgres-init.sh).
+  # Every other dependency (Honcho, event-bus, knowledge-engine, graphiti,
+  # skills-mcp, the growth/skills/events databases) is deliberately absent:
+  # staging-net is internal, so those calls fail instead of reaching out.
+  ollama-pull-chat:
+    image: ollama/ollama
+    profiles: ["pull"]
+    entrypoint: ["/bin/sh", "-c", "ollama serve >/dev/null 2>&1 & sleep 3 && ollama pull ${STAGING_CHAT_MODEL:-qwen3:0.6b}"]
+    volumes:
+      - staging-ollama-data:/root/.ollama
+    networks: [staging-egress]
+
+  redis:
+    image: redis:7-alpine
+    profiles: ["agent"]
+    networks: [staging-net]
+
+  agent-service:
+    profiles: ["agent"]
+    build:
+      context: ../agent-service
+      dockerfile: Dockerfile
+    image: amy-staging-agent-service
+    environment:
+      PORT: "3010"
+      OLLAMA_HOST: http://ollama:11434
+      CHAT_MODEL: ${STAGING_CHAT_MODEL:-qwen3:0.6b}
+      CHAT_CLASSIFIER_MODEL: ${STAGING_CHAT_MODEL:-qwen3:0.6b}
+      GROWTH_JUDGE_MODEL: ${STAGING_CHAT_MODEL:-qwen3:0.6b}
+      POSTGRES_HOST: postgres
+      POSTGRES_PASSWORD: ${STAGING_POSTGRES_PASSWORD:?}
+      CHAT_DB_SCHEMA: public
+      REDIS_HOST: redis
+      MEMORY_ENGINE_URL: http://memory-engine:3007
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_started }
+      ollama: { condition: service_started }
+    networks: [staging-net]
+
+  # The same image definition production uses (scripts/dev-harness.Dockerfile).
+  dev-harness:
+    profiles: ["agent"]
+    build:
+      context: ../scripts
+      dockerfile: dev-harness.Dockerfile
+    image: amy-staging-dev-harness
+    environment:
+      AGENT_URL: http://agent-service:3010/webhook
+    networks: [staging-net]
