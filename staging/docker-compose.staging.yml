@@ -1,0 +1,117 @@
+# WP-STG: isolated staging environment (docs/memory-programme-scope.md).
+#
+# Separate Compose project, network, volumes, configuration and credentials.
+# Seeded only from the committed fixture corpus. It has NO route to
+# production: its runtime network is `internal: true`, so it can't reach
+# other Docker networks, the host's published ports (production publishes
+# chat-ui, agent-service, n8n, Ollama, ...), or the internet.
+#
+# Drive it with scripts/staging.sh (up | seed | verify | down). Don't run
+# `docker compose` on this file with the production .env: credentials come
+# only from staging/.env.staging, which staging.sh generates (gitignored).
+name: amy-staging
+
+networks:
+  # Every long-running staging service is on this network, and only this one.
+  staging-net:
+    internal: true
+  # Used ONLY by the one-shot model pull (profile "pull"), which holds no
+  # credentials and exits. verify fails if anything is attached at runtime.
+  staging-egress: {}
+
+volumes:
+  staging-postgres-data:
+  staging-ollama-data:
+
+services:
+  # No host bind mounts anywhere in staging: files are baked into staging
+  # images through build contexts. (On this machine Docker Desktop's view of
+  # paths under .claude/worktrees is a stale shadow, so bind mounts from a
+  # worktree silently show empty or old content; build contexts are uploaded
+  # and always current.)
+  postgres:
+    build:
+      # Production's memory schema, from the repo's own migrations
+      # (staging/postgres-init.sh says which and why).
+      context: ../postgres/init
+      additional_contexts:
+        staging: .
+      dockerfile_inline: |
+        FROM pgvector/pgvector:pg16
+        COPY *.sql /migrations/
+        COPY --from=staging postgres-init.sh /docker-entrypoint-initdb.d/00-staging-init.sh
+        # Executable, so the entrypoint runs it in its own process rather than
+        # sourcing it into its own shell.
+        RUN sed -i 's/\r$//' /docker-entrypoint-initdb.d/00-staging-init.sh && chmod 0755 /docker-entrypoint-initdb.d/00-staging-init.sh
+    image: amy-staging-postgres
+    environment:
+      POSTGRES_USER: assistant
+      POSTGRES_PASSWORD: ${STAGING_POSTGRES_PASSWORD:?run scripts/staging.sh, which generates staging/.env.staging}
+      POSTGRES_DB: postgres
+    volumes:
+      - staging-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      # Healthy only when the init marker exists (written after the last
+      # migration) and the server answers over TCP, not just the init socket.
+      test: ["CMD-SHELL", "psql -h 127.0.0.1 -U assistant -d postgres -Atc 'SELECT 1 FROM staging_init_complete' | grep -qx 1"]
+      interval: 3s
+      timeout: 3s
+      retries: 60
+    networks: [staging-net]
+
+  # Embeddings for memory-engine (CPU is enough for nomic-embed-text). A
+  # separate instance with its own volume, not production's Ollama.
+  ollama:
+    image: ollama/ollama
+    volumes:
+      - staging-ollama-data:/root/.ollama
+    networks: [staging-net]
+
+  ollama-pull:
+    image: ollama/ollama
+    profiles: ["pull"]
+    entrypoint: ["/bin/sh", "-c", "ollama serve >/dev/null 2>&1 & sleep 3 && ollama pull ${STAGING_EMBEDDING_MODEL:-nomic-embed-text}"]
+    volumes:
+      - staging-ollama-data:/root/.ollama
+    networks: [staging-egress]
+
+  memory-engine:
+    build:
+      context: ../memory-engine
+      dockerfile: Dockerfile
+    image: amy-staging-memory-engine
+    environment:
+      PORT: "3007"
+      POSTGRES_HOST: postgres
+      POSTGRES_PASSWORD: ${STAGING_POSTGRES_PASSWORD:?}
+      MEMORY_DB_NAME: memory
+      OLLAMA_HOST: http://ollama:11434
+      MEMORY_EMBEDDING_MODEL: ${STAGING_EMBEDDING_MODEL:-nomic-embed-text}
+      # Staging-only caller tokens; never production's.
+      MEMORY_API_TOKENS: ${STAGING_MEMORY_API_TOKENS:?}
+      # Fixture users only (the corpus's eval-u1, eval-u2).
+      MEMORY_ACTING_USERS: ${STAGING_ACTING_USERS:?}
+    depends_on:
+      postgres: { condition: service_healthy }
+      ollama: { condition: service_started }
+    networks: [staging-net]
+
+  # One-shot fixture seed (profile "seed"): the placeholder corpus, baked in,
+  # loaded over HTTP through memory-engine's real endpoints. Never a dump of
+  # live data.
+  seed:
+    build:
+      context: .
+      additional_contexts:
+        corpus: ../evaluation/memory-retrieval/v1
+      dockerfile_inline: |
+        FROM node:22-alpine
+        COPY seed.mjs /seed/seed.mjs
+        COPY --from=corpus corpus.json facts.json /corpus/
+    image: amy-staging-seed
+    profiles: ["seed"]
+    command: ["node", "/seed/seed.mjs"]
+    environment:
+      MEMORY_URL: http://memory-engine:3007
+      SEED_TOKEN: ${STAGING_SEED_SECRET:?}
+    networks: [staging-net]

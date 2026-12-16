@@ -25,3 +25,6 @@ homeassistant/config/*.db-*
 
 # Memory-retrieval benchmark runs (the locked baseline.json is committed)
 evaluation/memory-retrieval/*/runs/
+
+# WP-STG: generated staging-only credentials (scripts/staging.sh)
+staging/.env.staging
