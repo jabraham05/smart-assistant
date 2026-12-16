@@ -12,6 +12,9 @@
 #                                    ID-0 step 1 evidence, from an empty state: up + seed, then
 #                                    agent-service with NO host port, reached only through the
 #                                    dev-harness (S1-T1..T4), then verify with it running, then down
+#   bash scripts/staging.sh id0-step2
+#                                    ID-0 step 2 evidence: agent-service's Discord startup boundary
+#                                    (--network none) and discord-bot's compose profile (S2-T1..T4)
 #
 # Never reads the production .env. Production credentials are compared only
 # by value against running production containers, and never printed.
@@ -213,8 +216,62 @@ cmd_id0_step1() {
   return $rc
 }
 
+# ---- ID-0 step 2: Discord disabled (contract §3.7.4, ID-T9 startup + profile halves) ----
+# Runs the real staging-built agent-service image with --network none (nothing
+# to reach, nothing reachable), three ways. Synthetic token, never printed.
+s2_case() { # name, expect(refuse|start), extra docker-run env args...
+  local name="$1" expect="$2"; shift 2
+  local c="amy-staging-s2-$name" state logs
+  docker rm -f "$c" >/dev/null 2>&1 || true
+  docker run -d --name "$c" --network none -e POSTGRES_PASSWORD=staging-unused "$@" amy-staging-agent-service >/dev/null
+  for _ in $(seq 1 30); do
+    state="$(docker inspect "$c" --format '{{.State.Status}}')"
+    logs="$(docker logs "$c" 2>&1)"
+    [ "$state" = exited ] && break
+    printf '%s' "$logs" | grep -q "startup complete" && break
+    sleep 1
+  done
+  local code; code="$(docker inspect "$c" --format '{{.State.ExitCode}}')"
+  docker rm -f "$c" >/dev/null
+  if printf '%s' "$logs" | grep -qF "$S2_SECRET"; then echo "FAIL  S2 $name: the token secret appears in agent-service's output"; return 1; fi
+  if [ "$expect" = refuse ]; then
+    if [ "$state" = exited ] && [ "$code" != 0 ] && printf '%s' "$logs" | grep -q "AMY_DISCORD_ENABLED is not 1"; then
+      echo "PASS  S2 $name: agent-service refused to start (exit $code, discord boundary message, secret not printed)"
+    else echo "FAIL  S2 $name: expected a refused start, got state=$state exit=$code"; return 1; fi
+  else
+    if [ "$state" != exited ] && printf '%s' "$logs" | grep -q "startup complete"; then
+      echo "PASS  S2 $name: agent-service started (Application startup complete)"
+    else echo "FAIL  S2 $name: expected a normal start, got state=$state exit=$code: $(printf '%s' "$logs" | tail -2)"; return 1; fi
+  fi
+}
+
+cmd_id0_step2() {
+  local rc=0
+  init_env
+  say "building agent-service (staging image) from this checkout"
+  dc --profile agent build agent-service
+  S2_SECRET="$(py -c 'import secrets; print(secrets.token_hex(24))')"
+  say "S2-T1..T3: agent-service startup vs the Discord boundary"
+  s2_case discord-token-no-flag refuse -e "AGENT_SERVICE_TOKENS=chat-ui:${S2_SECRET}x,discord-bot:${S2_SECRET}" || rc=1
+  s2_case discord-token-flag-0   refuse -e "AGENT_SERVICE_TOKENS=discord-bot:${S2_SECRET}" -e AMY_DISCORD_ENABLED=0 || rc=1
+  s2_case discord-token-flag-1   start  -e "AGENT_SERVICE_TOKENS=discord-bot:${S2_SECRET}" -e AMY_DISCORD_ENABLED=1 || rc=1
+  s2_case no-tokens              start  || rc=1
+  s2_case chat-ui-token-only     start  -e "AGENT_SERVICE_TOKENS=chat-ui:${S2_SECRET}" || rc=1
+  say "S2-T4: production compose: discord-bot is not in any default profile"
+  local def withp
+  def="$(docker compose -f "$ROOT/docker-compose.yml" --env-file /dev/null config --services 2>/dev/null | grep -cx discord-bot || true)"
+  withp="$(docker compose -f "$ROOT/docker-compose.yml" --env-file /dev/null --profile discord config --services 2>/dev/null | grep -cx discord-bot || true)"
+  if [ "$def" = 0 ] && [ "$withp" = 1 ]; then echo "PASS  discord-bot: absent by default, present only under --profile discord (recoverable)"
+  else echo "FAIL  discord-bot: default=$def, with --profile discord=$withp"; rc=1; fi
+  docker image rm amy-staging-agent-service >/dev/null 2>&1 || true
+  [ -z "$(docker ps -aq --filter name=amy-staging-s2-)" ] && echo "PASS  no S2 containers left" || { echo "FAIL  S2 containers left"; rc=1; }
+  if [ "${KEEP_ENV:-0}" != "1" ] && [ -z "$(docker ps -aq --filter label=com.docker.compose.project=$PROJECT)" ]; then rm -f "$ENVF"; fi
+  if [ $rc -eq 0 ]; then say "id0-step2: S2-T1..T4 PASSED"; else say "id0-step2: FAILED"; fi
+  return $rc
+}
+
 case "${1:-}" in
   up) cmd_up ;; seed) cmd_seed ;; verify) cmd_verify ;; down) cmd_down ;; selftest) cmd_selftest ;;
-  id0-step1) cmd_id0_step1 ;;
-  *) sed -n '2,16p' "$0"; exit 2 ;;
+  id0-step1) cmd_id0_step1 ;; id0-step2) cmd_id0_step2 ;;
+  *) sed -n '2,18p' "$0"; exit 2 ;;
 esac

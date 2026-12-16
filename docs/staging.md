@@ -7,6 +7,7 @@ touches production data or credentials.
 ```bash
 bash scripts/staging.sh selftest   # from empty: up, seed, verify, down (STG-T1..T4)
 bash scripts/staging.sh id0-step1  # from empty: ID-0 step 1 evidence (S1-T1..T4), then verify, down
+bash scripts/staging.sh id0-step2  # ID-0 step 2 evidence: Discord startup boundary + profile (S2-T1..T4)
 bash scripts/staging.sh up         # start (generates staging-only credentials once)
 bash scripts/staging.sh seed       # load the placeholder fixture corpus through the real API
 bash scripts/staging.sh verify     # isolation + data checks (run it after every change to staging)
@@ -145,3 +146,22 @@ What staging agent-service is, and isn't:
   sends memory-engine no caller token today, so its memory calls are
   refused too (WP-ID adds the token).
 - **not authenticated**: ID-0's caller auth is a later rollout step.
+
+## ID-0 step 2: Discord disabled
+
+`bash scripts/staging.sh id0-step2` is the S-checkpoint evidence for ID-0
+step 2 (contract §3.7.4, the startup and profile halves of ID-T9). It
+builds the staging agent-service image and runs it with `--network none`
+(nothing reachable either way), using a synthetic token that is never
+printed:
+
+| case | expected |
+|---|---|
+| `discord-bot` token, no `AMY_DISCORD_ENABLED` | refuses to start, with the boundary message, and the secret is not in the output |
+| `discord-bot` token, `AMY_DISCORD_ENABLED=0` | refuses to start (only exactly `1` enables) |
+| `discord-bot` token, `AMY_DISCORD_ENABLED=1` | starts |
+| no tokens / `chat-ui` token only | starts |
+| production `docker-compose.yml` | `discord-bot` is absent from the default services, present only under `--profile discord` |
+
+The third ID-T9 half (refusing a `discord-bot` caller per request, 401)
+needs caller authentication, so it lands with ID-0 step 4.
