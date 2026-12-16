@@ -1,20 +1,13 @@
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 
-// Single shared-secret login, since this is a single-user system (see
-// docs/iphone-pwa-implementation-plan.md section 8) - no user table, no
-// per-user sessions, just "knows the password or doesn't".
+// The shared password stays the login secret (single owner, see
+// docs/iphone-pwa-implementation-plan.md section 8). What it issues changed in
+// ID-0 step 3: per-session / per-device credentials stored as hashes in the
+// auth database (lib/authn/), replacing the stateless expiresAt.HMAC token.
 export const SESSION_COOKIE_NAME = "amy_session";
-const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
-export const SESSION_MAX_AGE_SECONDS = SESSION_TTL_MS / 1000;
 
 function digest(input: string) {
   return createHash("sha256").update(input).digest();
-}
-
-function hmac(input: string) {
-  const secret = process.env.AMY_AUTH_PASSWORD;
-  if (!secret) throw new Error("AMY_AUTH_PASSWORD is not set");
-  return createHmac("sha256", secret).update(input).digest("hex");
 }
 
 // Fixed-length digests either side so timingSafeEqual never throws on a
@@ -26,24 +19,12 @@ export function checkPassword(candidate: string): boolean {
   return timingSafeEqual(digest(candidate), digest(expected));
 }
 
-export function createSessionToken(): string {
-  const expiresAt = Date.now() + SESSION_TTL_MS;
-  return `${expiresAt}.${hmac(String(expiresAt))}`;
-}
-
-export function isValidSessionToken(token: string | undefined): boolean {
-  if (!token) return false;
-  const [expiresAtRaw, signature] = token.split(".");
-  if (!expiresAtRaw || !signature) return false;
-  const expiresAt = Number(expiresAtRaw);
-  if (!Number.isFinite(expiresAt) || expiresAt < Date.now()) return false;
-  try {
-    const expected = Buffer.from(hmac(expiresAtRaw), "hex");
-    const actual = Buffer.from(signature, "hex");
-    return expected.length === actual.length && timingSafeEqual(expected, actual);
-  } catch {
-    return false;
-  }
+// The retired stateless token, "<expiresAtMs>.<hex HMAC-SHA256>". From step 3
+// on it authorizes exactly two things (contract §3.7.3): POST
+// /api/auth/logout and rendering /login. Its format is all that matters now.
+const LEGACY_TOKEN_RE = /^\d{10,}\.[0-9a-f]{64}$/;
+export function looksLikeLegacyToken(token: string | undefined | null): boolean {
+  return !!token && LEGACY_TOKEN_RE.test(token);
 }
 
 // Amy's Display (docs/amy-display.md): the Pi's kiosk browser can't type a

@@ -18,7 +18,14 @@ export default function LoginPage() {
         body: JSON.stringify({ password }),
       });
       if (!res.ok) {
-        setError("Incorrect password.");
+        if (res.status === 429) {
+          const wait = Number(res.headers.get("Retry-After") ?? "0");
+          setError(`Too many attempts. Try again in ${wait > 90 ? `${Math.ceil(wait / 60)} minutes` : `${wait} seconds`}.`);
+        } else if (res.status === 503) {
+          setError("Login is unavailable right now.");
+        } else {
+          setError("Incorrect password.");
+        }
         return;
       }
       // Hard navigation, not router.replace(): any page visited while

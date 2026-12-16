@@ -20,10 +20,9 @@ export interface ChatMessage {
 export interface ChatRequest {
   message: string;
   sessionId: string;
-  // Which Amy identity (lib/identity.ts) this turn is attributed to -
-  // optional on the wire (the API route defaults it) but always sent by
-  // the real browser client.
-  userId?: string;
+  // No userId: since ID-0 step 3 the turn's identity is the verified
+  // credential's principal, set server-side (api/chat/route.ts). A userId
+  // a client still sends (the pre-step-5 iOS app) is ignored.
 }
 
 // Raw event shape streamed by chat-orchestrator (and, before it, n8n's Chat

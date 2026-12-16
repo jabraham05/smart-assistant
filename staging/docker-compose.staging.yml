@@ -48,6 +48,7 @@ services:
       POSTGRES_USER: assistant
       POSTGRES_PASSWORD: ${STAGING_POSTGRES_PASSWORD:?run scripts/staging.sh, which generates staging/.env.staging}
       POSTGRES_DB: postgres
+      AMY_AUTH_DB_PASSWORD: ${STAGING_AUTH_DB_PASSWORD:-}
     volumes:
       - staging-postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -167,4 +168,56 @@ services:
     image: amy-staging-dev-harness
     environment:
       AGENT_URL: http://agent-service:3010/webhook
+    networks: [staging-net]
+
+  # ---- ID-0 step 3 (profile "auth"): chat-ui as the identity provider ----
+  # The production chat-ui image definition, built from this checkout, against
+  # staging Postgres's `auth` database as the restricted amy_auth role. No host
+  # port: reached only by auth-check over staging-net. Placeholder owner ID.
+  chat-ui:
+    profiles: ["auth"]
+    build:
+      context: ..
+      dockerfile: chat-ui/Dockerfile
+    image: amy-staging-chat-ui
+    environment:
+      # agent-service and its profile endpoint are replaced by webhook-echo,
+      # which records what chat-ui forwards (ID-T1).
+      N8N_WEBHOOK_URL: http://webhook-echo:3010/webhook
+      AGENT_SERVICE_URL: http://webhook-echo:3010
+      AMY_AUTH_PASSWORD: ${STAGING_AUTH_PASSWORD:?}
+      AMY_OWNER_ID: staging-owner
+      AMY_PUBLIC_ORIGINS: http://chat-ui:3000
+      AUTH_DB_HOST: postgres
+      AUTH_DB_NAME: auth
+      AUTH_DB_USER: amy_auth
+      AUTH_DB_PASSWORD: ${STAGING_AUTH_DB_PASSWORD:?}
+    depends_on:
+      postgres: { condition: service_healthy }
+      webhook-echo: { condition: service_started }
+    networks: [staging-net]
+
+  # Stand-in for agent-service: answers /webhook with a one-item stream and
+  # /user-profile with an empty profile, and records each request for GET /last.
+  webhook-echo:
+    profiles: ["auth"]
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM node:22-alpine
+        COPY webhook-echo.mjs /app/webhook-echo.mjs
+        USER node
+        CMD ["node", "/app/webhook-echo.mjs"]
+    image: amy-staging-webhook-echo
+    networks: [staging-net]
+
+  # The ID-0 step 3 HTTP checks (staging/auth-check.mjs, piped on stdin).
+  auth-check:
+    profiles: ["auth"]
+    image: node:22-alpine
+    entrypoint: ["node"]
+    environment:
+      BASE: http://chat-ui:3000
+      ECHO: http://webhook-echo:3010
+      STAGING_AUTH_PASSWORD: ${STAGING_AUTH_PASSWORD:?}
     networks: [staging-net]
