@@ -5,8 +5,9 @@
 // Trigger's Production URL. Both speak the identical NDJSON contract, so
 // no code here needs to know which one it's talking to.
 // Usage: node scripts/chat.mjs "your message here" [--user=<id>]
-// Requires N8N_CHAT_WEBHOOK_URL, e.g.:
-//   http://localhost:3010/webhook       (agent-service)
+// Requires AGENT_URL or N8N_CHAT_WEBHOOK_URL, e.g.:
+//   http://agent-service:3010/webhook   (agent-service, from the dev-harness
+//                                        container; it has no host port)
 //   http://localhost:5678/webhook/...   (n8n Chat workflow, rollback path)
 //
 // --user/AMY_USER_ID picks which identity this turn is attributed to
@@ -22,9 +23,11 @@ import { dirname, join } from "node:path";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const sessionFile = join(__dirname, "..", ".chat-session-id");
 
-const webhookUrl = process.env.N8N_CHAT_WEBHOOK_URL;
+// AGENT_URL is set by the dev-harness container (docker-compose.yml,
+// profile "dev"): agent-service has no host port (ID-0 step 1).
+const webhookUrl = process.env.AGENT_URL || process.env.N8N_CHAT_WEBHOOK_URL;
 if (!webhookUrl) {
-  console.error("Set N8N_CHAT_WEBHOOK_URL to the Chat Trigger node's Production URL");
+  console.error("Set AGENT_URL (or N8N_CHAT_WEBHOOK_URL); run via: docker compose --profile dev run --rm dev-harness chat.mjs <message>");
   process.exit(1);
 }
 

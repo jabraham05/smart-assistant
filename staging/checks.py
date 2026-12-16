@@ -178,7 +178,10 @@ def cmd_targets(prod_inspect_path, staging_inspect_path):
         "mustNotResolve": sorted(names),
         "mustConnect": [{"label": "staging postgres", "host": "postgres", "port": 5432},
                         {"label": "staging ollama", "host": "ollama", "port": 11434},
-                        {"label": "staging memory-engine", "host": "memory-engine", "port": 3007}],
+                        {"label": "staging memory-engine", "host": "memory-engine", "port": 3007}]
+                       # ID-0 step 1 (profile "agent"): when they run, the harness must reach them.
+                       + [{"label": f"staging {svc}", "host": svc, "port": port}
+                          for svc, port in (("agent-service", 3010), ("redis", 6379)) if svc in staging_services],
         "stagingAddresses": staging_addrs,
     }))
 

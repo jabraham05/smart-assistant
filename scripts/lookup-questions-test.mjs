@@ -8,7 +8,7 @@
 //
 // Usage: node scripts/lookup-questions-test.mjs [targetUrl]
 
-const webhookUrl = process.argv[2] || "http://localhost:3010/webhook";
+const webhookUrl = process.argv[2] || process.env.AGENT_URL || "http://agent-service:3010/webhook";
 
 const questions = [
   "Who won the most recent Super Bowl?",

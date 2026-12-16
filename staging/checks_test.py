@@ -102,5 +102,48 @@ class ConfigCheck(unittest.TestCase):
         self.assertEqual(run_config(GOOD_CONFIG, prod=[])[0], 1)
 
 
+def run_targets(prod, staging):
+    with tempfile.TemporaryDirectory() as d:
+        pp, sp = os.path.join(d, "prod.json"), os.path.join(d, "staging.json")
+        for path, content in ((pp, prod), (sp, staging)):
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(content, f)
+        p = subprocess.run([sys.executable, "-I", CHECKS, "targets", pp, sp], capture_output=True, text=True)
+        return json.loads(p.stdout)
+
+
+def staging_container(svc, ip):
+    return {"Name": f"/amy-staging-{svc}-1",
+            "Config": {"Labels": {"com.docker.compose.project": "amy-staging", "com.docker.compose.service": svc}},
+            "NetworkSettings": {"Networks": {"amy-staging_staging-net": {"IPAddress": ip, "Gateway": "172.30.0.1"}}}}
+
+
+PROD_AGENT = [{"Name": "/assistant-agent-service-1",
+               "Config": {"Labels": {"com.docker.compose.project": "assistant", "com.docker.compose.service": "agent-service"},
+                          "ExposedPorts": {"3010/tcp": {}}},
+               "NetworkSettings": {"Ports": {"3010/tcp": [{"HostIp": "127.0.0.1", "HostPort": "3010"}]},
+                                   "Networks": {"assistant_assistant-net": {"IPAddress": "172.20.0.9"}}}}]
+
+
+class TargetsForIdStep1(unittest.TestCase):
+    def test_agent_profile_adds_positive_controls(self):
+        t = run_targets(PROD_AGENT, [staging_container("memory-engine", "172.30.0.3"),
+                                     staging_container("agent-service", "172.30.0.4"),
+                                     staging_container("redis", "172.30.0.5")])
+        hosts = {c["host"] for c in t["mustConnect"]}
+        self.assertTrue({"agent-service", "redis"} <= hosts)
+
+    def test_no_agent_controls_without_agent_profile(self):
+        t = run_targets(PROD_AGENT, [staging_container("memory-engine", "172.30.0.3")])
+        self.assertFalse({"agent-service", "redis"} & {c["host"] for c in t["mustConnect"]})
+
+    def test_production_agent_service_and_its_host_port_must_fail(self):
+        t = run_targets(PROD_AGENT, [staging_container("memory-engine", "172.30.0.3")])
+        fails = {(c["host"], c["port"]) for c in t["mustFail"]}
+        self.assertIn(("172.20.0.9", 3010), fails)                  # production container itself
+        self.assertIn(("host.docker.internal", 3010), fails)       # the host-published port
+        self.assertIn("assistant-agent-service-1", t["mustNotResolve"])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

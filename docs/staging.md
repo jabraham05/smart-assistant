@@ -6,6 +6,7 @@ touches production data or credentials.
 
 ```bash
 bash scripts/staging.sh selftest   # from empty: up, seed, verify, down (STG-T1..T4)
+bash scripts/staging.sh id0-step1  # from empty: ID-0 step 1 evidence (S1-T1..T4), then verify, down
 bash scripts/staging.sh up         # start (generates staging-only credentials once)
 bash scripts/staging.sh seed       # load the placeholder fixture corpus through the real API
 bash scripts/staging.sh verify     # isolation + data checks (run it after every change to staging)
@@ -83,8 +84,9 @@ So the test detects the leak it exists for.
 
 ## Limits and rules
 
-- **Staging hosts the memory services only** (postgres, ollama,
-  memory-engine).
+- **Staging hosts the memory services** (postgres, ollama,
+  memory-engine), plus, under the `agent` profile, agent-service, redis
+  and the dev-harness (ID-0 step 1, below).
   - Adding a service (agent-service for WP-ID/WP7, chat-ui) needs that
     service's dependencies to exist in staging too.
   - In particular, agent-service must have **no** production LLM-provider,
@@ -112,3 +114,34 @@ So the test detects the leak it exists for.
    shadow (July 2026 content), so a bind mount from a worktree shows empty or
    old files without any error. Build contexts are unaffected. Hence no bind
    mounts in staging.
+
+## ID-0 step 1: agent-service without a host port
+
+`bash scripts/staging.sh id0-step1` is the S-checkpoint evidence for ID-0
+rollout step 1 (`docs/memory-wp-id-0-auth-contract.md` §3.7.7, §5). From an
+empty staging it runs up and seed, then:
+
+| id | check |
+|---|---|
+| S1-T1 | staging agent-service has no host port binding |
+| S1-T2 | `chat.mjs` runs end to end **through the dev-harness** (built from `scripts/dev-harness.Dockerfile`, the same file production uses): exit 0 with a non-empty reply; and, because `chat.mjs` ignores error events and exits 0 on a failed turn, `staging/stream-check.mjs` checks the raw stream: HTTP 200, at least one reply item, **zero** error events |
+| S1-T3 | the isolation probe, run **from inside the dev-harness**: every production container, production service name and host-published port is unreachable; staging agent-service, redis, postgres, ollama and memory-engine are reachable |
+| S1-T4 | agent-service's production-only dependencies (event-bus, knowledge-engine, graphiti-service, skills-mcp, chat-ui, n8n, Honcho cloud) do not resolve from staging |
+
+Then the full `verify` runs with agent-service up, so its config, runtime
+attachment, ports and the data check cover the new containers, and
+`down` removes everything.
+
+What staging agent-service is, and isn't:
+- a **small CPU chat model** (`STAGING_CHAT_MODEL`, default `qwen3:0.6b`)
+  pulled into staging's own volume. It proves the path, not answer quality.
+- a **fixture-only `n8n` database** with a placeholder persona and no
+  skills. Never the real persona.
+- **empty growth, skills and events databases**, built from the repo's own
+  migrations (an explicit list in `staging/postgres-init.sh`; a turn fails
+  without them). Schema only, no data.
+- **no Honcho key**, and none of the HTTP services agent-service calls
+  besides memory-engine; those calls fail inside staging. agent-service
+  sends memory-engine no caller token today, so its memory calls are
+  refused too (WP-ID adds the token).
+- **not authenticated**: ID-0's caller auth is a later rollout step.

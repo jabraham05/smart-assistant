@@ -531,8 +531,12 @@ services:
       context: ./agent-service
       dockerfile: Dockerfile
     restart: unless-stopped
-    ports:
-      - "3010:3010"
+    # No host port (ID-0 step 1, docs/memory-wp-id-0-auth-contract.md
+    # §3.7.7). /webhook is still unauthenticated and trusts the caller's
+    # userId until ID-0's caller auth lands, so it is reachable only from
+    # inside the Docker network: chat-ui, discord-bot and the dev-harness
+    # below. Removing the port is network containment, not authentication.
+    # Do not republish it, not even on 127.0.0.1.
     environment:
       PORT: "3010"
       OLLAMA_HOST: http://ollama:11434
@@ -560,6 +564,25 @@ services:
     volumes:
       - skills-library-data:/data/skills
     depends_on: [postgres, redis, ollama, skills-mcp, event-bus, memory-engine, graphiti-service]
+    networks: [assistant-net]
+
+  # The developer scripts' way in to agent-service now that it has no host
+  # port (ID-0 step 1). Profile "dev": never started by `up`. No depends_on,
+  # so running it never starts or recreates anything. Usage:
+  #   docker compose --profile dev run --rm --build dev-harness chat.mjs "hi"
+  #   docker compose --profile dev run --rm dev-harness regression-suite.mjs
+  #   docker compose --profile dev run --rm dev-harness eval-harness.mjs eval-fixtures/<file>.json
+  # Image: scripts/dev-harness.Dockerfile (five scripts + eval-fixtures,
+  # baked in; staging builds the same file). The scripts default to the
+  # test identity; the harness has no host port and no secrets.
+  dev-harness:
+    profiles: ["dev"]
+    build:
+      context: ./scripts
+      dockerfile: dev-harness.Dockerfile
+    image: amy-dev-harness
+    environment:
+      AGENT_URL: http://agent-service:3010/webhook
     networks: [assistant-net]
 
   # Phase 3 of the infrastructure rebuild's storage backend - the graph

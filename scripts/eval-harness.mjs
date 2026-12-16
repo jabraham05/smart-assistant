@@ -14,7 +14,8 @@
 // unverified against the current live service, not a proven-working tool.
 //
 // Usage: node scripts/eval-harness.mjs <fixture.json> [targetUrl]
-//   targetUrl defaults to http://localhost:3010/webhook (agent-service).
+//   targetUrl defaults to $AGENT_URL, else http://agent-service:3010/webhook
+//   (agent-service, reachable only inside Docker: run via the dev-harness).
 //   Use an n8n Chat Trigger Production URL for rollback-path comparison
 //   (classification-event lookup will just come back empty in that case -
 //   n8n's workflow never had an equivalent instrumented event).
@@ -27,7 +28,7 @@ if (!fixturePath) {
   process.exit(1);
 }
 
-const webhookUrl = urlArg || "http://localhost:3010/webhook";
+const webhookUrl = urlArg || process.env.AGENT_URL || "http://agent-service:3010/webhook";
 const dashboardQueryUrl = process.env.DASHBOARD_URL
   ? `${process.env.DASHBOARD_URL}/api/database/query`
   : "http://localhost:3006/api/database/query";

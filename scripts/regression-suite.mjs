@@ -15,12 +15,13 @@
 // against them - no separate DB lookup needed.
 //
 // Usage: node scripts/regression-suite.mjs [targetUrl]
-//   targetUrl defaults to http://localhost:3010/webhook (agent-service).
+//   targetUrl defaults to $AGENT_URL, else http://agent-service:3010/webhook
+//   (agent-service, reachable only inside Docker: run via the dev-harness).
 //   Exits non-zero if any case fails, so it's safe to wire into a
 //   pre-flight check after a model upgrade, prompt change, or retrieval
 //   modification - exactly what this was asked to guard.
 
-const webhookUrl = process.argv[2] || "http://localhost:3010/webhook";
+const webhookUrl = process.argv[2] || process.env.AGENT_URL || "http://agent-service:3010/webhook";
 
 // Same two checks respond.py's validate_acknowledgment uses (Fix #2) -
 // duplicated here deliberately rather than imported: this needs to
