@@ -137,8 +137,35 @@ def _float_env(env: dict[str, str], name: str, default: float) -> float:
     return float(value) if value else default
 
 
+def agent_service_caller_names(raw: str | None) -> set[str]:
+    """Caller NAMES from AGENT_SERVICE_TOKENS ("name:secret,name:secret", the
+    same shape as memory-engine's MEMORY_API_TOKENS). Secrets are never
+    returned, logged or compared here."""
+    names = set()
+    for part in (raw or "").split(","):
+        name, sep, _secret = part.partition(":")
+        if sep and name.strip():
+            names.add(name.strip())
+    return names
+
+
+def check_discord_boundary(env: dict[str, str]) -> None:
+    """ID-0 step 2 (docs/memory-wp-id-0-auth-contract.md §3.7.4, ID-T9):
+    Discord is disabled for the initial WP-ID rollout. Refuse to start if a
+    discord-bot caller token is configured unless AMY_DISCORD_ENABLED=1, so
+    Discord can't be re-enabled by a token alone. Fails closed: any
+    discord-bot entry counts, whatever its secret. (Refusing a discord-bot
+    caller per request needs caller auth: ID-0 step 4.)"""
+    if "discord-bot" in agent_service_caller_names(env.get("AGENT_SERVICE_TOKENS")) and env.get("AMY_DISCORD_ENABLED") != "1":
+        raise RuntimeError(
+            "AGENT_SERVICE_TOKENS has a discord-bot caller but AMY_DISCORD_ENABLED is not 1: "
+            "Discord is disabled for the ID-0 rollout (docs/memory-wp-id-0-auth-contract.md §3.7.4)"
+        )
+
+
 def load_config(env: dict[str, str] | None = None) -> Config:
     env = env if env is not None else dict(os.environ)
+    check_discord_boundary(env)
 
     postgres_password = env.get("POSTGRES_PASSWORD")
     if not postgres_password:

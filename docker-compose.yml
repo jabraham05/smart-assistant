@@ -534,8 +534,8 @@ services:
     # No host port (ID-0 step 1, docs/memory-wp-id-0-auth-contract.md
     # §3.7.7). /webhook is still unauthenticated and trusts the caller's
     # userId until ID-0's caller auth lands, so it is reachable only from
-    # inside the Docker network: chat-ui, discord-bot and the dev-harness
-    # below. Removing the port is network containment, not authentication.
+    # inside the Docker network: chat-ui and the dev-harness below
+    # (discord-bot is disabled, profile "discord", ID-0 step 2). Removing the port is network containment, not authentication.
     # Do not republish it, not even on 127.0.0.1.
     environment:
       PORT: "3010"
@@ -724,7 +724,15 @@ services:
   # published port, no public tunnel needed, same "n8n reached internally
   # over assistant-net" pattern as chat-ui, just a different client. Only
   # relays DMs from DISCORD_ALLOWED_USER_ID; everyone else is ignored.
+  # DISABLED for the initial ID-0 rollout (step 2, docs/memory-wp-id-0-auth-
+  # contract.md §3.7.4): it posts to /webhook with userId = the Discord user,
+  # an identity source WP-ID does not cover. Profile "discord" keeps it out of
+  # every default `up`; code and configuration stay for recovery. Re-enabling
+  # is its own approved change: the bot must take the user from the gateway
+  # event's author, never a request field, with ownership tests passing on
+  # staging first, and AMY_DISCORD_ENABLED=1 set on agent-service.
   discord-bot:
+    profiles: ["discord"]
     build:
       context: ./discord-bot
       dockerfile: Dockerfile
