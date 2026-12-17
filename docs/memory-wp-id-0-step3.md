@@ -40,17 +40,40 @@ unchanged (step 4); the iOS app is unchanged (step 5).
    sends `Origin` on a `POST`, so it can't obtain a body token.
 4. **The CSRF secret lives in `auth_meta`** (generated at first start), not
    in a new environment variable, so there is nothing new to provision.
+5. **`AMY_OWNER_ID` is the existing Honcho peer `user`, not a newly
+   generated ID** (contract §3.5 assumed a fresh ID plus a migration of
+   `admin`). See "Owner ID" below.
+
+## Owner ID (decided 2026-12-17)
+
+A read-only summary of the Honcho workspace (counts and hashes only, no
+content) found the owner's history is almost all under the peer `user`, not
+`admin`:
+
+| peer | messages | sessions | peer cards | derived conclusions |
+|---|---|---|---|---|
+| `user` (Jul–Nov 4) | 1,061 | 632 | 15 lines; 7 lines about Amy | 1,461 about itself, 3,191 about Amy |
+| `admin` (Nov 30–Dec 2, iOS) | 13 | 1 (`amy-main`) | empty | 36 |
+| one other early peer (name withheld) | 0 | 0 | 8 lines | 0 |
+
+Copying to a new ID would carry messages but not Honcho's derived memory
+(cards, conclusions), which would be re-derived from scratch under new
+timestamps. So **`AMY_OWNER_ID=user`**: no migration, no copy, nothing
+lost. `user` is not a test identity in agent-service (`is_test_user` matches
+only `test` and the empty ID).
+
+Consequences:
+- From the step 3 deploy on, web and iOS turns are attributed to `user`
+  (chat-ui overrides the `admin` the current iOS app sends).
+- `admin`'s 13 messages and 36 conclusions stay where they are, as an
+  archive. Folding them into `user` would be a separate, approved write.
+- Many of `user`'s 632 sessions are old single-message verification and eval
+  runs. They are left as they are; cleaning them up isn't part of ID-0.
 
 ## Deploy order (not deployed; each step separately approved)
 
-Decided 2026-12-15: the owner-ID migration happens **before** this deploys,
-so the first login under step 3 lands on the migrated Honcho peer.
-
-1. Read-only verification summary of the Honcho `admin` peer (review).
-2. Hashed backup of that peer (approval).
-3. Copy/rename `admin` → the new `AMY_OWNER_ID`, with count parity (approval).
-4. Deploy step 3 (approval):
-   - generate `AUTH_DB_PASSWORD`; set `AMY_OWNER_ID` and
+1. Deploy step 3 (approval):
+   - generate `AUTH_DB_PASSWORD`; set `AMY_OWNER_ID=user` and
      `AMY_PUBLIC_ORIGINS` (exact origins the PWA is opened from, e.g. the
      Tailscale HTTPS name and `http://localhost:3000`) in `.env`;
    - apply `41-create-auth-db.sql` once:
