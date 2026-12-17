@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { AppDrawer } from "@/components/AppDrawer";
+import { AuthFetch } from "@/components/AuthFetch";
 import { ConnectionBanner } from "@/components/ConnectionBanner";
 import "./globals.css";
 
@@ -37,6 +38,7 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="flex h-full flex-col">
+        <AuthFetch />
         <ConnectionBanner />
         <div className="flex min-h-0 flex-1 flex-col md:flex-row">
           <AppDrawer />

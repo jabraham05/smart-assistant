@@ -684,12 +684,25 @@ services:
       # nearer rollback, has been retired and deleted - see
       # docs/chat-orchestrator.md).
       N8N_WEBHOOK_URL: http://agent-service:3010/webhook
-      # Single shared-secret login (src/lib/auth.ts, src/proxy.ts) - every
-      # route except /login, /api/auth/login, /api/health, and the PWA
-      # install assets requires this password, since chat-ui is about to
-      # be reachable beyond localhost (Tailscale) and currently has no
-      # auth at all. Single-user system, so one password, not a user table.
+      # Login password (src/lib/auth.ts). Since ID-0 step 3 it issues
+      # per-session / per-device credentials stored as hashes in the `auth`
+      # database (src/lib/authn/, docs/memory-wp-id-0-auth-contract.md §3.1);
+      # changing it revokes every credential at the next start.
       AMY_AUTH_PASSWORD: ${AMY_AUTH_PASSWORD}
+      # The principal every credential is issued to (single owner). Unset =
+      # login and every authenticated route answer 503 (fail closed).
+      AMY_OWNER_ID: ${AMY_OWNER_ID:-}
+      # Exact origins the browser UI is served from, comma-separated (e.g.
+      # https://<host>.<tailnet>.ts.net,http://localhost:3000). Cookie-
+      # authenticated state changes and browser logins from any other
+      # Origin are refused (CSRF, contract §3.7.1). Unset = fail closed.
+      AMY_PUBLIC_ORIGINS: ${AMY_PUBLIC_ORIGINS:-}
+      # Credential store: the `auth` database as its restricted role
+      # (postgres/init/41-create-auth-db.sql). Unreachable = 503 everywhere.
+      AUTH_DB_HOST: postgres
+      AUTH_DB_NAME: auth
+      AUTH_DB_USER: amy_auth
+      AUTH_DB_PASSWORD: ${AUTH_DB_PASSWORD:-}
       # Amy's Display kiosk (docs/amy-display.md): read-only token the Pi's
       # browser opens /display?token=... with - only accepted on /display
       # and /api/display/{stream,state}, never as a general login. Unset =
@@ -697,12 +710,6 @@ services:
       DISPLAY_ACCESS_TOKEN: ${DISPLAY_ACCESS_TOKEN:-}
       HONCHO_API_KEY: ${HONCHO_API_KEY}
       HONCHO_WORKSPACE_ID: smart-assistant
-      # Identity picker choices (src/lib/identity.ts) - comma-separated,
-      # first entry is the default. "test" should always be included so
-      # there's a safe choice; add a real id here (and bootstrap its peer
-      # card via scripts/set-peer-cards.mjs --user=<id>) to make it
-      # selectable from the UI.
-      NEXT_PUBLIC_AMY_USER_IDS: ${NEXT_PUBLIC_AMY_USER_IDS:-test}
       # Read-only event-bus visibility panel (see the "event-bus" toggle
       # in ChatWindow.tsx / GET /api/events) - a debugging/observability
       # surface, nothing here ever writes to event-bus.
@@ -716,7 +723,7 @@ services:
       # agent-service's own /growth/* routes directly, same pattern as
       # SKILLS_MCP_URL/EVENT_BUS_URL above.
       AGENT_SERVICE_URL: http://agent-service:3010
-    depends_on: [agent-service, event-bus, skills-mcp]
+    depends_on: [agent-service, event-bus, skills-mcp, postgres]
     networks: [assistant-net]
 
   # Discord bridge: lets the user talk to Amy from their phone over DM,

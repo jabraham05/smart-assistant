@@ -56,6 +56,13 @@ INSERT INTO public.personas VALUES ('Amy', 'You are a staging test assistant. Re
 CREATE TABLE public.skills (name text PRIMARY KEY, description text, kind text, status text, instructions text);
 SQL
 echo "staging-init: n8n fixture database (placeholder persona) created"
+# ID-0 step 3: chat-ui's credential store, the repo's own migration, applied
+# last (as in production) so its REVOKE CONNECT ... FROM PUBLIC covers every
+# database above. Staging-only amy_auth password from .env.staging.
+if [ -n "${AMY_AUTH_DB_PASSWORD:-}" ]; then
+  echo "staging-init: applying 41-create-auth-db.sql"
+  psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d postgres -v amy_auth_password="$AMY_AUTH_DB_PASSWORD" -f "$M/41-create-auth-db.sql"
+fi
 # Marker for the health check: written only after every migration succeeded.
 psql -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d postgres -c "CREATE TABLE staging_init_complete (at timestamptz DEFAULT now()); INSERT INTO staging_init_complete DEFAULT VALUES"
 echo "staging-init: complete"

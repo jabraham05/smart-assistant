@@ -15,6 +15,10 @@
 #   bash scripts/staging.sh id0-step2
 #                                    ID-0 step 2 evidence: agent-service's Discord startup boundary
 #                                    (--network none) and discord-bot's compose profile (S2-T1..T4)
+#   bash scripts/staging.sh id0-step3
+#                                    ID-0 step 3 evidence, from an empty state: staging Postgres with
+#                                    the auth database, the staging-built chat-ui, a webhook-echo
+#                                    stand-in for agent-service; ID-T1/T12..T18 over HTTP, then down
 #
 # Never reads the production .env. Production credentials are compared only
 # by value against running production containers, and never printed.
@@ -30,10 +34,19 @@ dc() { docker compose -p "$PROJECT" -f "$DIR/docker-compose.staging.yml" --env-f
 PY="$(command -v python3 >/dev/null 2>&1 && python3 -c "" >/dev/null 2>&1 && echo python3 || echo python)"
 py() { "$PY" -I "$@"; }
 say() { echo "== $*"; }
-STAGING_IMAGES="amy-staging-memory-engine amy-staging-postgres amy-staging-seed amy-staging-agent-service amy-staging-dev-harness"
+STAGING_IMAGES="amy-staging-memory-engine amy-staging-postgres amy-staging-seed amy-staging-agent-service amy-staging-dev-harness amy-staging-chat-ui amy-staging-webhook-echo"
 
 init_env() {
-  [ -f "$ENVF" ] && return 0
+  if [ -f "$ENVF" ]; then
+    # Older env files predate ID-0 step 3: add its two staging-only secrets.
+    py - "$ENVF" <<'PY'
+import secrets, sys
+p = sys.argv[1]; text = open(p, encoding="utf-8").read()
+add = "".join(f"{k}={secrets.token_hex(24)}\n" for k in ("STAGING_AUTH_PASSWORD", "STAGING_AUTH_DB_PASSWORD") if f"\n{k}=" not in "\n" + text)
+if add: open(p, "a", newline="\n").write(add)
+PY
+    return 0
+  fi
   py - "$ENVF" <<'PY'
 import secrets, sys
 seed = secrets.token_hex(24)
@@ -43,7 +56,9 @@ open(sys.argv[1], "w", newline="\n").write(
     f"STAGING_SEED_SECRET={seed}\n"
     f"STAGING_MEMORY_API_TOKENS=agent-service:{seed}\n"
     "STAGING_ACTING_USERS=eval-u1,eval-u2\n"
-    "STAGING_EMBEDDING_MODEL=nomic-embed-text\n")
+    "STAGING_EMBEDDING_MODEL=nomic-embed-text\n"
+    f"STAGING_AUTH_PASSWORD={secrets.token_hex(24)}\n"
+    f"STAGING_AUTH_DB_PASSWORD={secrets.token_hex(24)}\n")
 PY
   say "generated $ENVF (staging-only credentials)"
 }
@@ -91,7 +106,7 @@ cmd_seed() {
 cmd_verify() {
   local rc=0
   say "STG-T2 (static): rendered staging configuration"
-  dc --profile pull --profile seed --profile agent config --format json > "$TMP/config.json"
+  dc --profile pull --profile seed --profile agent --profile auth config --format json > "$TMP/config.json"
   docker inspect $(docker ps -q --filter label=com.docker.compose.project=assistant) > "$TMP/prod.json" 2>/dev/null || echo "[]" > "$TMP/prod.json"
   py "$DIR/checks.py" config "$TMP/config.json" "$ENVF" "$TMP/prod.json" || rc=1
 
@@ -118,7 +133,7 @@ cmd_verify() {
 
 cmd_down() {
   say "removing staging (containers, networks, volumes, staging images)"
-  dc --profile pull --profile seed --profile agent down -v --remove-orphans
+  dc --profile pull --profile seed --profile agent --profile auth down -v --remove-orphans
   docker image rm $STAGING_IMAGES >/dev/null 2>&1 || true
   local left=0
   [ -z "$(docker ps -aq --filter label=com.docker.compose.project=$PROJECT)" ] || { echo "FAIL  containers remain"; left=1; }
@@ -270,8 +285,140 @@ cmd_id0_step2() {
   return $rc
 }
 
+# ---- ID-0 step 3: chat-ui credentials (contract §3.1, §3.4, §3.7; ID-T1, T12..T18) ----
+envv() { grep "^$1=" "$ENVF" | cut -d= -f2-; }
+
+# Every (method, path) the API exposes, read from the source tree so the
+# legacy-token check (ID-T14) covers routes added later too. Dynamic
+# segments get a placeholder UUID.
+routes_inventory() {
+  local app="$ROOT/chat-ui/src/app" f path m
+  find "$app/api" -name route.ts | sort | while read -r f; do
+    path="${f#"$app"}"; path="${path%/route.ts}"
+    path="$(printf '%s' "$path" | sed -E 's/\[[^]]+\]/00000000-0000-0000-0000-000000000000/g')"
+    for m in $(grep -oE 'export (async )?(function|const) (GET|POST|PUT|PATCH|DELETE)\b' "$f" | awk '{print $NF}'); do
+      echo "$m $path"
+    done
+  done
+}
+
+# One auth-check phase. State between phases (staging-only synthetic
+# credentials) goes through the environment and $TMP, never the terminal.
+ac_phase() {
+  local phase="$1" out rc=0 st
+  say "auth-check phase: $phase"
+  out="$(PHASE="$phase" STATE="$(cat "$TMP/state.json" 2>/dev/null || echo '{}')" ROUTES="$ROUTES" NEW_PASSWORD="${NEW_PASSWORD:-}" \
+    dc --profile auth run --rm -T -e PHASE -e STATE -e ROUTES -e NEW_PASSWORD auth-check --input-type=module - < "$DIR/auth-check.mjs" 2>&1)" || rc=1
+  printf '%s\n' "$out" | grep -v '^STATE '
+  st="$(printf '%s\n' "$out" | sed -n 's/^STATE //p' | tail -1)"
+  [ -n "$st" ] && printf '%s' "$st" > "$TMP/state.json"
+  return $rc
+}
+state_get() { py -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d[sys.argv[2]][sys.argv[3]])' "$TMP/state.json" "$1" "$2"; }
+wait_chat_ui() {
+  for _ in $(seq 1 60); do
+    if dc --profile auth run --rm -T auth-check -e 'fetch(process.env.BASE+"/api/health").then(r=>r.json()).then(j=>process.exit(j.auth==="up"?0:1)).catch(()=>process.exit(1))' >/dev/null 2>&1; then
+      say "chat-ui up, auth database reachable"; return 0
+    fi
+    sleep 2
+  done
+  echo "chat-ui never reported auth up" >&2; dc --profile auth logs --tail 40 chat-ui >&2; return 1
+}
+psql_auth() { psql_s -d auth -c "$1"; }
+
+cmd_id0_step3_checks() {
+  local rc=0 out db authpw
+  ROUTES="$(routes_inventory)"
+  authpw="$(envv STAGING_AUTH_DB_PASSWORD)"
+
+  say "building postgres, chat-ui (production Dockerfile, this checkout) and webhook-echo"
+  dc build postgres || return 1
+  dc --profile auth build chat-ui webhook-echo || return 1
+  dc up -d --wait postgres
+  dc --profile auth up -d --no-deps webhook-echo chat-ui
+  wait_chat_ui || return 1
+
+  say "ID-T18: the restricted role (amy_auth) reaches only the auth database"
+  for db in postgres memory research events skills growth n8n; do
+    out="$(dc exec -T -e PGPASSWORD="$authpw" postgres psql -h 127.0.0.1 -U amy_auth -d "$db" -Atc 'select 1' 2>&1 || true)"
+    if echo "$out" | grep -q "permission denied for database"; then echo "PASS  amy_auth refused on $db"
+    else echo "FAIL  amy_auth on $db: $out"; rc=1; fi
+  done
+  out="$(dc exec -T -e PGPASSWORD="$authpw" postgres psql -h 127.0.0.1 -U amy_auth -d auth -Atc 'select count(*) from auth_credentials' 2>&1 || true)"
+  if [ "$out" = "0" ]; then echo "PASS  amy_auth connects to auth (0 credentials before any login)"; else echo "FAIL  amy_auth on auth: $out"; rc=1; fi
+  out="$(psql_s -d postgres -c "select rolsuper::text||rolcreatedb::text||rolcreaterole::text||rolreplication::text||rolbypassrls::text from pg_roles where rolname='amy_auth'")"
+  if [ "$out" = "falsefalsefalsefalsefalse" ]; then echo "PASS  amy_auth: no superuser, createdb, createrole, replication or bypassrls"
+  else echo "FAIL  amy_auth attributes: $out"; rc=1; fi
+  out="$(psql_s -d auth -c "select string_agg(distinct tableowner, ',') from pg_tables where schemaname='public'")"
+  if [ "$out" = "amy_auth" ]; then echo "PASS  every auth table is owned by amy_auth"; else echo "FAIL  auth table owners: $out"; rc=1; fi
+  echo "NOTE  the shared superuser 'assistant' (production's only other role) can still read auth: documented deviation, only hashes are stored"
+
+  ac_phase main || rc=1
+  out="$(psql_s -d postgres -c "select string_agg(distinct usename, ',') from pg_stat_activity where datname='auth' and backend_type='client backend' and usename <> 'assistant'")"
+  if [ "$out" = "amy_auth" ]; then echo "PASS  ID-T18 chat-ui's connections to auth are amy_auth"; else echo "FAIL  connections to auth: $out"; rc=1; fi
+  out="$(psql_auth "select count(*) from auth_credentials where octet_length(token_sha256) <> 32")"
+  if [ "$out" = "0" ]; then echo "PASS  every stored credential is a 32-byte SHA-256 only"; else echo "FAIL  $out credentials with a non-hash token column"; rc=1; fi
+
+  ac_phase lifecycle || rc=1
+
+  say "ID-T16: aging rows in the real store (browser past expires_at; iOS idle 91 days; iOS family 181 days old)"
+  psql_auth "update auth_credentials set expires_at = now() - interval '1 second' where id = '$(state_get C id)'"
+  psql_auth "update auth_credentials set created_at = now() - interval '91 days', last_used_at = now() - interval '91 days', expires_at = now() + interval '1 day' where id = '$(state_get I3 id)'"
+  psql_auth "update auth_credentials set family_issued_at = now() - interval '181 days', expires_at = now() + interval '1 day' where id = '$(state_get I4 id)'"
+  ac_phase expiry || rc=1
+
+  say "ID-T17: restarting chat-ui with a different password (startup fingerprint check)"
+  NEW_PASSWORD="$(py -c 'import secrets; print(secrets.token_hex(24))')"
+  STAGING_AUTH_PASSWORD="$NEW_PASSWORD" dc --profile auth up -d --no-deps --force-recreate chat-ui
+  wait_chat_ui || return 1
+  ac_phase passwordChanged || rc=1
+  out="$(psql_auth "select count(*) from auth_audit where event = 'revoke_all' and detail->>'reason' = 'password_changed' and (detail->>'count')::int > 0")"
+  if [ "$out" = "1" ]; then echo "PASS  password change audited once as revoke_all/password_changed"; else echo "FAIL  password_changed audit rows: $out"; rc=1; fi
+
+  say "ID-T15: Postgres stopped"
+  dc stop postgres
+  ac_phase dbDown || rc=1
+  dc start postgres
+  ac_phase dbUp || rc=1
+
+  say "hygiene: no raw credential or password in the audit table or chat-ui's logs"
+  psql_auth "select event || ' ' || coalesce(source, '') || ' ' || detail::text from auth_audit" > "$TMP/audit.txt"
+  dc --profile auth logs --no-color chat-ui > "$TMP/chatui.log" 2>&1
+  for f in audit.txt chatui.log; do
+    if grep -qE 'amy_[sd]_[A-Za-z0-9_-]{20}' "$TMP/$f" || grep -qF "$(envv STAGING_AUTH_PASSWORD)" "$TMP/$f" || grep -qF "$NEW_PASSWORD" "$TMP/$f" || grep -qF "wrong-password" "$TMP/$f"; then
+      echo "FAIL  $f contains a credential or password"; rc=1
+    else echo "PASS  $f: no token, no password ($(wc -l < "$TMP/$f") lines)"; fi
+  done
+  echo "      audit events: $(cut -d' ' -f1 "$TMP/audit.txt" | sort | uniq -c | awk '{printf "%s=%s ", $2, $1}')"
+
+  say "STG-T2: staging configuration and runtime isolation with the auth services"
+  dc --profile pull --profile seed --profile agent --profile auth config --format json > "$TMP/config.json"
+  docker inspect $(docker ps -q --filter label=com.docker.compose.project=assistant) > "$TMP/prod.json" 2>/dev/null || echo "[]" > "$TMP/prod.json"
+  py "$DIR/checks.py" config "$TMP/config.json" "$ENVF" "$TMP/prod.json" || rc=1
+  docker inspect $(docker ps -aq --filter label=com.docker.compose.project=$PROJECT) > "$TMP/staging.json"
+  docker network inspect ${PROJECT}_staging-net > "$TMP/nets.json"
+  py "$DIR/checks.py" runtime "$TMP/staging.json" "$TMP/nets.json" || rc=1
+  local targets; targets="$(py "$DIR/checks.py" targets "$TMP/prod.json" "$TMP/staging.json")"
+  # Positive controls = the staging services this run starts (no memory stack here).
+  targets="$(py -c 'import json,sys; t=json.loads(sys.argv[1]); t["mustConnect"]=[{"label":"staging postgres","host":"postgres","port":5432},{"label":"staging chat-ui","host":"chat-ui","port":3000},{"label":"staging webhook-echo","host":"webhook-echo","port":3010}]; print(json.dumps(t))' "$targets")"
+  dc --profile auth run --rm -T -e ISOLATION_TARGETS="$targets" auth-check --input-type=module - < "$DIR/isolation-check.mjs" || rc=1
+  return $rc
+}
+
+cmd_id0_step3() {
+  if [ -n "$(docker ps -aq --filter label=com.docker.compose.project=$PROJECT)" ] || [ -n "$(docker volume ls -q --filter label=com.docker.compose.project=$PROJECT)" ]; then
+    echo "staging is not empty; run 'down' first (id0-step3 starts from an empty state)" >&2; exit 1
+  fi
+  init_env
+  local rc=0
+  cmd_id0_step3_checks || rc=1
+  cmd_down || rc=1
+  if [ $rc -eq 0 ]; then say "id0-step3: ID-T1, T12..T18 (chat-ui halves) and STG-T2/T4 PASSED"; else say "id0-step3: FAILED"; fi
+  return $rc
+}
+
 case "${1:-}" in
   up) cmd_up ;; seed) cmd_seed ;; verify) cmd_verify ;; down) cmd_down ;; selftest) cmd_selftest ;;
-  id0-step1) cmd_id0_step1 ;; id0-step2) cmd_id0_step2 ;;
-  *) sed -n '2,18p' "$0"; exit 2 ;;
+  id0-step1) cmd_id0_step1 ;; id0-step2) cmd_id0_step2 ;; id0-step3) cmd_id0_step3 ;;
+  *) sed -n '2,22p' "$0"; exit 2 ;;
 esac

@@ -3,3 +3,4 @@
 *
 !seed.mjs
 !postgres-init.sh
+!webhook-echo.mjs

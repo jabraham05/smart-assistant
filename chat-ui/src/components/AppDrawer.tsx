@@ -108,9 +108,14 @@ function DrawerContent({ onNavigate }: { onNavigate?: () => void }) {
       <div className="flex shrink-0 items-center justify-between border-t border-white/10 px-5 py-3">
         <p className="font-mono text-[10px] tracking-wide text-zinc-600">smart-assistant</p>
         {pathname !== "/login" && (
-          <LogoutButton className="text-[11px] text-zinc-500 transition-colors hover:text-zinc-300">
-            Log out
-          </LogoutButton>
+          <div className="flex items-center gap-3">
+            <Link href="/devices" className="text-[11px] text-zinc-500 transition-colors hover:text-zinc-300">
+              Devices
+            </Link>
+            <LogoutButton className="text-[11px] text-zinc-500 transition-colors hover:text-zinc-300">
+              Log out
+            </LogoutButton>
+          </div>
         )}
       </div>
     </div>

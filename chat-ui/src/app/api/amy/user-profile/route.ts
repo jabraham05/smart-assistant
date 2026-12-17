@@ -1,11 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requestAuth } from "@/lib/authn/runtime";
 import { getUserProfile } from "@/lib/profile-client";
-import { DEFAULT_USER_ID } from "@/lib/identity";
 
+// ID-0 step 3 (contract §3.3): the profile is the verified principal's. The
+// userId query parameter is gone; one that's still sent is ignored.
 export async function GET(req: NextRequest) {
+  const auth = requestAuth(req);
+  if (!auth) return NextResponse.json({ error: "unauthenticated" }, { status: 401 });
   try {
-    const userId = req.nextUrl.searchParams.get("userId") || DEFAULT_USER_ID;
-    const profile = await getUserProfile(userId);
+    const profile = await getUserProfile(auth.principal);
     return NextResponse.json(profile);
   } catch (e) {
     console.error("failed to fetch user profile from agent-service:", e);

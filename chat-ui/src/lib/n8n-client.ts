@@ -6,7 +6,9 @@ const N8N_WEBHOOK_URL = process.env.N8N_WEBHOOK_URL;
 // Returns the raw streaming response from n8n's Chat Trigger (responseMode:
 // "streaming") so the caller can pipe it straight through to the browser
 // instead of waiting for the full reply.
-export async function streamFromN8n(request: ChatRequest): Promise<Response> {
+// `principal` is the verified credential's principal (ID-0 step 3), never a
+// client-supplied value.
+export async function streamFromN8n(request: ChatRequest, principal: string): Promise<Response> {
   if (!N8N_WEBHOOK_URL) {
     throw new Error("N8N_WEBHOOK_URL is not configured");
   }
@@ -15,7 +17,7 @@ export async function streamFromN8n(request: ChatRequest): Promise<Response> {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     // n8n's Chat Trigger expects `chatInput`/`sessionId`, not our own ChatRequest shape.
-    body: JSON.stringify({ chatInput: request.message, sessionId: request.sessionId, userId: request.userId }),
+    body: JSON.stringify({ chatInput: request.message, sessionId: request.sessionId, userId: principal }),
   });
 
   if (!res.ok || !res.body) {
