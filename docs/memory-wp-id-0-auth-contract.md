@@ -1,10 +1,14 @@
 # WP-ID / ID-0: identity and device authentication contract (for approval)
 
-Status: **specification only; revision 2 (2026-12-15).** Your decisions on
-§7 and the seven required changes are applied (§3.7, §4, §5, §8). It is
-awaiting your approval as implementation-ready. No code, schema or
-deployment change. WP-ID implementation starts only after you approve
-(scope review, 2026-12-15). It implements D1 (`docs/memory-programme-scope.md`):
+Status: **revision 3 (2026-12-17): the approved contract, updated with what
+was built.** Revision 2 (2026-12-15) applied your decisions on §7 and the
+seven required changes (§3.7, §4, §5, §8). Revision 3 records:
+- rollout steps 1–3 as built and deployed (§5, §8.2);
+- decision 8, the owner ID is the existing Honcho peer `user` (§2, §3.5);
+- decision 9, the gate before enforcement (§5 step 6);
+- the implementation deviations you accepted (§8.3).
+
+This document changes no code itself. It implements D1 (`docs/memory-programme-scope.md`):
 - one immutable owner ID, resolved by the backend;
 - clients can't choose user IDs;
 - `MEMORY_ACTING_USERS` holds only the owner ID;
@@ -44,9 +48,11 @@ contract therefore covers the server side first.
    the request body or query.** A `userId` sent by any client is ignored for
    authorization. Its presence is logged as a deprecation for one release,
    then rejected.
-2. **One owner ID.** `AMY_OWNER_ID` is opaque (`owner-<uuid v4>`), generated
-   once, recorded in the deployment's configuration, and **immutable**.
-   Changing it is a data migration, not a configuration edit.
+2. **One owner ID.** `AMY_OWNER_ID` is recorded in the deployment's
+   configuration and is **immutable**. Changing it is a data migration, not a
+   configuration edit. Revision 2 planned an opaque, newly generated ID
+   (`owner-<uuid v4>`). **Decision 8 (2026-12-17)** set it instead to `user`,
+   the existing Honcho peer that holds the owner's history (§3.5).
 3. **Credentials identify a device or session, and map to a principal.**
    Today the principal is always the owner. A later multi-user version adds
    rows mapping credentials to other principals, with no change to the
@@ -76,6 +82,12 @@ nothing: exactly two routes, listed in §3.7.3.
 **Pairing code: rejected (decision 2).** The app already logs in with the
 password and keeps the credential in the Keychain. A pairing flow would add a
 workflow without solving a problem the current login has.
+
+**As built (step 3).** Until the iOS app changes (step 5), a login request
+without an `Origin` header counts as a native client. It gets an `ios`
+credential in the response body, named "iOS app". A browser always sends
+`Origin` on a `POST`, so it can't obtain a body token. After step 5, the app
+sends its device name.
 
 ### 3.2 chat-ui → agent-service (and other internal callers)
 
@@ -150,10 +162,50 @@ holds login-abuse state (§3.7.2). `auth_meta` holds a password fingerprint
 No raw tokens are ever stored or logged. There is an audit row on issue
 and on revoke.
 
+**As built (step 3, deviation accepted):**
+- The `auth` database is owned by the restricted role `amy_auth`, and `CONNECT`
+  is revoked from `PUBLIC` on every database. `amy_auth` reaches only `auth`
+  (ID-T18).
+- Production Postgres has one other login role, `assistant`. Every service
+  shares it, and it is a superuser, which bypasses `CONNECT` privileges. So
+  "no other service can read `auth`" holds only for `amy_auth`.
+- What `auth` holds limits the damage. It stores hashes, a salted scrypt
+  password fingerprint and the CSRF signing secret (`auth_meta`), so a read
+  yields no usable credential.
+- Per-service database roles would close this gap. They are a separate work
+  package, outside ID-0.
+
 ### 3.5 Owner ID and existing data
 
+**Revision 3: decision 8 replaces the `admin` migration below.** The
+read-only verification it required ran on 2026-12-16 and 2026-12-17 (counts and
+hashes only, no content). It found the owner's history lives under the
+Honcho peer **`user`**, not `admin`:
+
+| peer | messages | sessions | peer cards | derived conclusions |
+|---|---|---|---|---|
+| `user` (2026-07 to 11-04) | 1,061 | 632 | 15 lines; 7 lines about Amy | 1,461 about itself, 3,191 about Amy |
+| `admin` (iOS, 11-30 to 12-02) | 13 | 1 (`amy-main`) | empty | 36 |
+| one other early peer (name withheld) | 0 | 0 | 8 lines | 0 |
+
+Copying a peer to a new ID carries its messages but not Honcho's derived
+memory (cards, conclusions). That would be re-derived from scratch, under
+new timestamps. So:
+- **`AMY_OWNER_ID=user`** (deployed 2026-12-17). There is no migration and no
+  copy, and nothing is lost. `user` is not a test identity
+  (agent-service's `is_test_user` matches only `test` and the empty ID).
+- **`admin` stays as an archive**: 13 messages, 36 conclusions. Folding it
+  into `user` would be a separate write, needing its own approval.
+- The other early peer is left untouched.
+- Many of `user`'s sessions are old single-message verification and eval runs.
+  Cleaning them up is outside ID-0.
+- The verification output (hashes) is kept outside the repository, in the
+  deployment's job records.
+
+The revision 2 text follows, kept for the record. It does not apply.
+
 - `AMY_OWNER_ID` is generated once at WP-ID rollout.
-- **Existing `admin` data:**
+- **Existing `admin` data (revision 2, superseded):**
   - Postgres memory has 0 rows for `admin`; live memory holds test users
     only.
   - Honcho (hosted) may hold an `admin` peer from iOS usage.
@@ -222,6 +274,15 @@ security boundary.
 - A success resets that address's counter.
 - Every failure is audited, without the submitted password.
 - Responses don't distinguish failure reasons.
+- **As built (step 3, deviation accepted):** the "source address" is the
+  first `X-Forwarded-For` entry.
+  - Through `tailscale serve`, the HTTPS path, Tailscale sets it to the real
+    client. This was verified live: a failed login was keyed on a tailnet
+    address.
+  - Through direct access to port 3000 (LAN or localhost), the client can
+    choose it, so the per-address limit is advisory there.
+  - The global slowdown (2 s per attempt above the threshold) is the
+    backstop on every path.
 
 **3.7.3 Legacy stateless tokens.** From the moment chat-ui's new credentials
 deploy (rollout step 3), an old `expiresAt.HMAC` token authorizes **exactly
@@ -315,6 +376,12 @@ under `AMY_OWNER_ID`, with 0 turns under any client-chosen ID.
 
 ## 5. Rollout order (fail closed, each step separately approved)
 
+Status at revision 3 (2026-12-17):
+- steps 1–3 are deployed (§8.2);
+- step 7 is superseded by decision 8;
+- step 4 is next, in staging first;
+- step 6 is gated (decision 9).
+
 1. **Remove host port 3010.**
    - The `amy-dev-harness` runner comes first, so the developer scripts keep
      working inside the Docker network.
@@ -335,15 +402,28 @@ under `AMY_OWNER_ID`, with 0 turns under any client-chosen ID.
    dev-harness get their caller tokens.
 5. **iOS:** stop sending `userId`; send a device name at login; rotation.
 6. **Switch agent-service to `enforce`**; set `MEMORY_ACTING_USERS=<owner>`.
-7. **The `admin` Honcho migration** (§3.5), only after your approval of the
-   verification summary.
+   **Gate (decision 9): not authorized until both of these are done:**
+   - **The iOS migration (step 5)** is deployed to the app actually in use
+     and verified there: device name sent, rotation working, no `userId` in
+     its requests.
+   - **The caller inventory** is complete. It lists every process that
+     calls agent-service (services, scheduled jobs, n8n workflows,
+     developer scripts, the Pi), each with its caller name and token. In
+     `log` mode, agent-service then records no unexpected or unidentified
+     caller.
+
+   Production enforcement needs its own approval, after both.
+7. ~~**The `admin` Honcho migration** (§3.5)~~. **Superseded by decision 8**
+   (`AMY_OWNER_ID=user`; nothing to migrate).
 8. **Verify ID-T2/T6/T8/T15 live.** Only then may WP7's real-user writes
    start.
 
 **Rollback:**
 - Set `AGENT_SERVICE_AUTH=log`. Credentials stay valid.
 - Host port 3010 is **not** republished; it was removed as a security fix.
-- The Honcho migration is reversible from its backup.
+- There is no Honcho migration to reverse (decision 8).
+- chat-ui (step 3) is rolled back by recreating it from the previous image,
+  which is kept tagged. The `auth` database can stay.
 
 ## 6. Out of scope
 
@@ -375,3 +455,30 @@ Tailscale/HTTPS setup itself.
 - **removal of host port 3010 as a required first step** (§3.7.7, §5 step 1).
 
 That last item supersedes the loopback recommendation of 1a86be4f.
+
+### 8.1 Decisions after revision 2
+
+| # | decision | date | applied in |
+|---|---|---|---|
+| 8 | `AMY_OWNER_ID=user`, the existing Honcho peer that holds the owner's history. No migration; `admin` kept as an archive. Supersedes decision 4's migration | 2026-12-17 | §2, §3.5, §5 step 7 |
+| 9 | production enforcement (step 6) is not authorized until the iOS migration (step 5) and the caller inventory are complete; it needs its own approval after both | 2026-12-17 | §5 step 6 |
+
+### 8.2 Implementation record
+
+| step | PR | deployed | evidence |
+|---|---|---|---|
+| 1 host port 3010 removed; `dev-harness` | #142 | yes | WP-STG S1-T1…T4; live listener check |
+| 2 Discord disabled; agent-service startup boundary | #143 | yes | WP-STG S2-T1…T4; agent-service unit tests |
+| 3 chat-ui credentials, `auth` database | #144 | yes, 2026-12-17 | WP-STG `staging.sh id0-step3`, 245 PASS / 0 FAIL; production live checks 29/29 plus database isolation (`docs/memory-wp-id-0-step3.md`) |
+
+### 8.3 Implementation deviations (accepted)
+
+1. **Shared superuser can read `auth`** (§3.4 "As built").
+2. **The per-address login limit trusts `X-Forwarded-For`**: it is real
+   behind `tailscale serve`, and advisory on direct port 3000 (§3.7.2 "As
+   built").
+3. **A login without an `Origin` header counts as iOS until step 5** (§3.1
+   "As built").
+4. **The CSRF signing secret is generated at first start and stored in
+   `auth_meta`**, so there is no new environment variable.
+5. **The owner ID is not a generated `owner-<uuid>`** (decision 8).
