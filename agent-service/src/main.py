@@ -17,6 +17,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 import time
 from collections import Counter
 from collections.abc import AsyncIterator
@@ -48,6 +49,7 @@ from . import (
     response_blocks,
     session_memory,
 )
+from . import caller_auth
 from .agent import AgentDeps, build_agent
 from .detached_stream import detach
 from .config import Config, TEST_USER_ID, load_config
@@ -96,7 +98,13 @@ def _preview(value: str, limit: int = 300) -> str:
     return compact if len(compact) <= limit else compact[:limit] + "…"
 
 config = load_config()
+# ID-0 step 4 (docs/memory-wp-id-0-step4-callers.md): caller credentials,
+# log mode unless AGENT_SERVICE_AUTH=enforce. Raises at startup on a bad mode
+# or an enforce config with nothing to check against.
+caller_auth_settings = caller_auth.settings_from_env(dict(os.environ))
+caller_auth.log_startup(caller_auth_settings)
 app = FastAPI()
+app.add_middleware(caller_auth.CallerAuthMiddleware, settings=caller_auth_settings)
 app.include_router(growth_routes.build_router(config))
 app.include_router(profile_routes.build_router(config))
 
@@ -393,7 +401,10 @@ async def webhook(request: Request):
     # (see config.is_test_user) - defaults to the safe test identity so a
     # caller that forgets this field (including a stray curl/manual test)
     # can never accidentally write into a real identity's data.
-    user_id = body.get("userId") or TEST_USER_ID
+    # ID-0 step 4: a caller-verified principal (X-Amy-Principal from an
+    # authenticated caller, within its policy) wins over the body's userId.
+    # Without one (log mode, unmigrated caller) the existing behaviour stays.
+    user_id = caller_auth.resolve_for_scope(request.scope, body.get("userId"), TEST_USER_ID, "body")
     if not chat_input or not session_id:
         return {"error": "chatInput and sessionId are required"}, 400
 

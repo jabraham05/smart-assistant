@@ -50,7 +50,7 @@ if (existsSync(sessionFile)) {
 
 const res = await fetch(webhookUrl, {
   method: "POST",
-  headers: { "Content-Type": "application/json" },
+  headers: { "Content-Type": "application/json", "X-Amy-Principal": userId, ...(process.env.AGENT_SERVICE_TOKEN ? { Authorization: `Bearer ${process.env.AGENT_SERVICE_TOKEN}` } : {}) },
   body: JSON.stringify({ chatInput: message, sessionId, userId }),
 });
 

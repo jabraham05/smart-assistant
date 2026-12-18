@@ -164,6 +164,9 @@ services:
     restart: unless-stopped
     environment:
       PORT: "3001"
+      # ID-0 step 4: skills-mcp's caller credential for agent-service's
+      # /growth/* (src/lib/growth-client.ts). It asserts no principal.
+      AGENT_SERVICE_TOKEN: ${AGENT_SERVICE_TOKEN_SKILLS_MCP:-}
       HONCHO_API_KEY: ${HONCHO_API_KEY}
       HONCHO_WORKSPACE_ID: smart-assistant
       HOME_LOCATION: ${HOME_LOCATION}
@@ -539,6 +542,21 @@ services:
     # Do not republish it, not even on 127.0.0.1.
     environment:
       PORT: "3010"
+      # ID-0 step 4 caller auth (src/caller_auth.py,
+      # docs/memory-wp-id-0-step4-callers.md). One credential per caller;
+      # an unset secret renders as "name:" and is ignored. Adding a caller
+      # is a code change (CALLER_POLICIES), not an entry here. A discord-bot
+      # entry is refused at startup (step 2).
+      AGENT_SERVICE_TOKENS: chat-ui:${AGENT_SERVICE_TOKEN_CHAT_UI:-},dev-harness:${AGENT_SERVICE_TOKEN_DEV_HARNESS:-},skills-mcp:${AGENT_SERVICE_TOKEN_SKILLS_MCP:-}
+      # log = record every missing/invalid/unexpected caller, block nothing
+      # (except a disabled caller). enforce = rollout step 6, which needs
+      # its own approval (contract §5, decision 9).
+      AGENT_SERVICE_AUTH: ${AGENT_SERVICE_AUTH:-log}
+      # The only principal chat-ui may assert besides test identities.
+      AMY_OWNER_ID: ${AMY_OWNER_ID:-}
+      # 1 = callers may assert test identities (test, eval-*). Off in
+      # production by contract; see the inventory's open point 2.
+      AMY_ALLOW_TEST_IDENTITIES: ${AMY_ALLOW_TEST_IDENTITIES:-}
       OLLAMA_HOST: http://ollama:11434
       # Swapped from the config.py default (qwen3:8b) - live-verified this
       # session: smaller VRAM footprint at the same 16384 context (6.11GB
@@ -588,6 +606,8 @@ services:
     image: amy-dev-harness
     environment:
       AGENT_URL: http://agent-service:3010/webhook
+      # ID-0 step 4: dev-harness's own caller credential (test identities only).
+      AGENT_SERVICE_TOKEN: ${AGENT_SERVICE_TOKEN_DEV_HARNESS:-}
     networks: [assistant-net]
 
   # Phase 3 of the infrastructure rebuild's storage backend - the graph
@@ -723,6 +743,9 @@ services:
       # agent-service's own /growth/* routes directly, same pattern as
       # SKILLS_MCP_URL/EVENT_BUS_URL above.
       AGENT_SERVICE_URL: http://agent-service:3010
+      # ID-0 step 4: chat-ui's caller credential for agent-service
+      # (src/lib/agent-service-auth.ts); sent with X-Amy-Principal.
+      AGENT_SERVICE_TOKEN: ${AGENT_SERVICE_TOKEN_CHAT_UI:-}
     depends_on: [agent-service, event-bus, skills-mcp, postgres]
     networks: [assistant-net]
 

@@ -1,4 +1,5 @@
 import type { ChatRequest } from "@/types/chat";
+import { agentServiceHeaders } from "./agent-service-auth";
 
 // Server-side only: the n8n webhook URL never reaches the browser.
 const N8N_WEBHOOK_URL = process.env.N8N_WEBHOOK_URL;
@@ -15,7 +16,7 @@ export async function streamFromN8n(request: ChatRequest, principal: string): Pr
 
   const res = await fetch(N8N_WEBHOOK_URL, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...agentServiceHeaders(principal) },
     // n8n's Chat Trigger expects `chatInput`/`sessionId`, not our own ChatRequest shape.
     body: JSON.stringify({ chatInput: request.message, sessionId: request.sessionId, userId: principal }),
   });

@@ -6,10 +6,12 @@
 // assembly already relies on (profile_routes.py - ported from
 // chat-orchestrator, now retired, see docs/chat-orchestrator.md), rather
 // than re-implemented here.
+import { agentServiceHeaders } from "./agent-service-auth";
+
 const AGENT_SERVICE_URL = process.env.AGENT_SERVICE_URL ?? "http://agent-service:3010";
 
 export async function getPersona(): Promise<string | null> {
-  const res = await fetch(`${AGENT_SERVICE_URL}/persona`, { cache: "no-store" });
+  const res = await fetch(`${AGENT_SERVICE_URL}/persona`, { cache: "no-store", headers: agentServiceHeaders() });
   if (!res.ok) {
     throw new Error(`agent-service /persona failed with ${res.status}`);
   }
@@ -25,7 +27,9 @@ export interface UserProfile {
 export async function getUserProfile(userId: string): Promise<UserProfile> {
   const url = new URL(`${AGENT_SERVICE_URL}/user-profile`);
   url.searchParams.set("user_id", userId);
-  const res = await fetch(url, { cache: "no-store" });
+  // The verified principal goes in X-Amy-Principal; user_id stays for
+  // compatibility (agent-service prefers the verified header).
+  const res = await fetch(url, { cache: "no-store", headers: agentServiceHeaders(userId) });
   if (!res.ok) {
     throw new Error(`agent-service /user-profile failed with ${res.status}`);
   }

@@ -1,5 +1,11 @@
 import type { Config } from "../config.js";
 
+// ID-0 step 4: caller credential for agent-service (never a principal:
+// /growth/* isn't user-scoped).
+export function agentServiceHeaders(config: Config): Record<string, string> {
+  return config.agentServiceToken ? { Authorization: `Bearer ${config.agentServiceToken}` } : {};
+}
+
 // Thin proxy to agent-service's /growth/* routes (growth_routes.py) - the
 // Growth engine's own data access lives in agent-service, not here, same
 // "MCP tool calls the owning service's HTTP API" pattern task-context-
@@ -33,7 +39,7 @@ export interface GrowthProposal {
 export async function listOpportunities(config: Config, status?: string): Promise<GrowthOpportunity[]> {
   const url = new URL("/growth/opportunities", config.agentServiceUrl);
   if (status) url.searchParams.set("status", status);
-  const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+  const res = await fetch(url, { headers: agentServiceHeaders(config), signal: AbortSignal.timeout(10_000) });
   if (!res.ok) throw new Error(`agent-service returned ${res.status}`);
   const data = (await res.json()) as { opportunities: GrowthOpportunity[] };
   return data.opportunities;
@@ -42,7 +48,7 @@ export async function listOpportunities(config: Config, status?: string): Promis
 export async function listProposals(config: Config, status?: string): Promise<GrowthProposal[]> {
   const url = new URL("/growth/proposals", config.agentServiceUrl);
   if (status) url.searchParams.set("status", status);
-  const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+  const res = await fetch(url, { headers: agentServiceHeaders(config), signal: AbortSignal.timeout(10_000) });
   if (!res.ok) throw new Error(`agent-service returned ${res.status}`);
   const data = (await res.json()) as { proposals: GrowthProposal[] };
   return data.proposals;
@@ -51,7 +57,7 @@ export async function listProposals(config: Config, status?: string): Promise<Gr
 export async function approveProposal(config: Config, proposalId: number, notes?: string): Promise<Record<string, unknown>> {
   const res = await fetch(new URL(`/growth/proposals/${proposalId}/approve`, config.agentServiceUrl), {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...agentServiceHeaders(config) },
     body: JSON.stringify({ notes }),
     signal: AbortSignal.timeout(60_000), // can trigger a golden-transcript regression check
   });
@@ -62,7 +68,7 @@ export async function approveProposal(config: Config, proposalId: number, notes?
 export async function rejectProposal(config: Config, proposalId: number, notes?: string): Promise<Record<string, unknown>> {
   const res = await fetch(new URL(`/growth/proposals/${proposalId}/reject`, config.agentServiceUrl), {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...agentServiceHeaders(config) },
     body: JSON.stringify({ notes }),
     signal: AbortSignal.timeout(10_000),
   });
@@ -86,7 +92,7 @@ export interface PersonaProposal {
 export async function getPersonaProposal(config: Config, name = "Amy"): Promise<PersonaProposal> {
   const url = new URL("/growth/persona-proposal", config.agentServiceUrl);
   url.searchParams.set("name", name);
-  const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+  const res = await fetch(url, { headers: agentServiceHeaders(config), signal: AbortSignal.timeout(10_000) });
   if (!res.ok) throw new Error(`agent-service returned ${res.status}`);
   return res.json();
 }
@@ -94,7 +100,7 @@ export async function getPersonaProposal(config: Config, name = "Amy"): Promise<
 export async function promotePersonaProposal(config: Config, name = "Amy"): Promise<Record<string, unknown>> {
   const res = await fetch(new URL("/growth/persona-proposal/promote", config.agentServiceUrl), {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...agentServiceHeaders(config) },
     body: JSON.stringify({ name }),
     signal: AbortSignal.timeout(10_000),
   });
@@ -105,7 +111,7 @@ export async function promotePersonaProposal(config: Config, name = "Amy"): Prom
 export async function dismissPersonaProposal(config: Config, name = "Amy", reason?: string): Promise<Record<string, unknown>> {
   const res = await fetch(new URL("/growth/persona-proposal/dismiss", config.agentServiceUrl), {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...agentServiceHeaders(config) },
     body: JSON.stringify({ name, reason }),
     signal: AbortSignal.timeout(10_000),
   });
@@ -144,7 +150,7 @@ export async function startTeachingSession(
 ): Promise<Record<string, unknown>> {
   const res = await fetch(new URL("/growth/teaching-sessions", config.agentServiceUrl), {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...agentServiceHeaders(config) },
     body: JSON.stringify({ mode, content, sessionId, finalizeImmediately }),
     // finalizeImmediately chains a judge classification call AND, for
     // skill/behavior, a plausibility/regression check - two sequential
@@ -165,7 +171,7 @@ export async function captureTeachingContent(
 ): Promise<{ ok: boolean; error?: string }> {
   const res = await fetch(new URL(`/growth/teaching-sessions/${teachingSessionId}/capture`, config.agentServiceUrl), {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...agentServiceHeaders(config) },
     body: JSON.stringify({ content }),
     signal: AbortSignal.timeout(10_000),
   });
@@ -179,6 +185,7 @@ export async function finalizeTeachingSession(
 ): Promise<Record<string, unknown>> {
   const res = await fetch(new URL(`/growth/teaching-sessions/${teachingSessionId}/finalize`, config.agentServiceUrl), {
     method: "POST",
+    headers: agentServiceHeaders(config),
     // Runs a judge classification call, and - for skill/behavior categories
     // that clear the proposal threshold - a plausibility/regression check
     // too (same cost shape approve already has).
@@ -194,6 +201,7 @@ export async function abandonTeachingSession(
 ): Promise<{ ok: boolean; teachingSessionId: number; status: string }> {
   const res = await fetch(new URL(`/growth/teaching-sessions/${teachingSessionId}/abandon`, config.agentServiceUrl), {
     method: "POST",
+    headers: agentServiceHeaders(config),
     signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) throw new Error(`agent-service returned ${res.status}`);
@@ -202,6 +210,7 @@ export async function abandonTeachingSession(
 
 export async function getTeachingSession(config: Config, teachingSessionId: number): Promise<TeachingSession> {
   const res = await fetch(new URL(`/growth/teaching-sessions/${teachingSessionId}`, config.agentServiceUrl), {
+    headers: agentServiceHeaders(config),
     signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) throw new Error(`agent-service returned ${res.status}`);

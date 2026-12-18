@@ -4,6 +4,8 @@
 // Next.js API route, never the browser. Growth's own data access lives in
 // agent-service (growth_routes.py), not a dedicated microservice - this
 // mirrors that directly rather than adding another hop.
+import { agentServiceHeaders } from "./agent-service-auth";
+
 const AGENT_SERVICE_URL = process.env.AGENT_SERVICE_URL ?? "http://agent-service:3010";
 
 export interface GrowthOpportunity {
@@ -147,7 +149,7 @@ async function getJson<T>(path: string, params?: Record<string, string | number 
       if (v !== undefined) url.searchParams.set(k, String(v));
     }
   }
-  const res = await fetch(url, { cache: "no-store" });
+  const res = await fetch(url, { cache: "no-store", headers: agentServiceHeaders() });
   if (!res.ok) throw new Error(`agent-service ${path} failed with ${res.status}`);
   return res.json();
 }
@@ -155,7 +157,7 @@ async function getJson<T>(path: string, params?: Record<string, string | number 
 async function postJson<T>(path: string, body?: Record<string, unknown>): Promise<T> {
   const res = await fetch(new URL(path, AGENT_SERVICE_URL), {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...agentServiceHeaders() },
     body: JSON.stringify(body ?? {}),
     // Approving a proposal can trigger a golden-transcript regression
     // check (several real LLM calls) - matches growth-client.ts's own

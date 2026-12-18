@@ -10,9 +10,9 @@ same "HTTP surface alongside the webhook" pattern growth_routes.py uses.
 
 from __future__ import annotations
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 
-from . import db, honcho_client
+from . import caller_auth, db, honcho_client
 from .config import TEST_USER_ID, Config
 
 
@@ -25,7 +25,9 @@ def build_router(config: Config) -> APIRouter:
         return {"systemPrompt": system_prompt}
 
     @router.get("/user-profile")
-    async def get_user_profile(user_id: str = TEST_USER_ID):
+    async def get_user_profile(request: Request, user_id: str = TEST_USER_ID):
+        # ID-0 step 4: the caller-verified principal wins over the query param.
+        user_id = caller_auth.resolve_for_scope(request.scope, request.query_params.get("user_id"), TEST_USER_ID, "query")
         user_card = await honcho_client.get_user_card(config, user_id)
         user_card_for_amy = await honcho_client.get_user_card_for_amy(config, user_id)
         return {"userCard": user_card, "userCardForAmy": user_card_for_amy}

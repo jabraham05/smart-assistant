@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { Config } from "../config.js";
 import { errorResult, textResult } from "../types.js";
+import { agentServiceHeaders } from "../lib/growth-client.js";
 
 export function registerGrowthResearchRequest(server: McpServer, config: Config, sessionId?: string): void {
   server.registerTool(
@@ -22,7 +23,7 @@ export function registerGrowthResearchRequest(server: McpServer, config: Config,
       try {
         const response = await fetch(`${config.agentServiceUrl}/growth/research-requests`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", ...agentServiceHeaders(config) },
           body: JSON.stringify({ topic, sessionId }),
           signal: AbortSignal.timeout(15_000),
         });

@@ -7,7 +7,7 @@
 // item with text, and no error event. Exit 0 only if all three hold.
 const res = await fetch(process.env.AGENT_URL, {
   method: "POST",
-  headers: { "content-type": "application/json" },
+  headers: { "content-type": "application/json", "x-amy-principal": "test", ...(process.env.AGENT_SERVICE_TOKEN ? { Authorization: `Bearer ${process.env.AGENT_SERVICE_TOKEN}` } : {}) },
   body: JSON.stringify({ chatInput: "Reply with the word ready.", sessionId: `stg-s1t2-${Date.now()}`, userId: "test" }),
 });
 const events = (await res.text())
