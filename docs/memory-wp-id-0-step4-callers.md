@@ -79,27 +79,21 @@ zero unexplained records.
 Adding a caller is a code change (`agent-service/src/caller_auth.py`), not an
 environment edit, the same rule memory-engine follows.
 
-## Open points for review
+## Decisions (recorded in the contract, rev 4)
 
-1. **skills-mcp is a caller the contract didn't list.** It is added here with
-   the narrowest policy (`/growth/*`, no principal). Rev 3's table should gain
-   this row when the contract is next revised.
-2. **`AMY_ALLOW_TEST_IDENTITIES` in production.** With the flag off, as the
-   contract specifies for production, dev-harness can't assert even `test`
-   under enforcement. That would make the developer scripts unusable against
-   production. In `log` mode it is only recorded. Decide before step 6: either
-   turn the flag on in production, or accept that the scripts run only in
-   staging. Only `test` itself is kept from writing (`is_test_user`).
-   `eval-*` identities do write (Honcho already holds several `test-user-*`
-   peers from earlier runs), so if the flag is on in production, those
-   writes are real.
+1. **skills-mcp is an approved caller** (decision 10): `/growth/*` only, no
+   principal assertion. Added to contract §3.2.
+2. **`AMY_ALLOW_TEST_IDENTITIES` stays off in production** (decision 11).
+   Developer and evaluation scripts run only against isolated staging or
+   evaluation. `eval-*` identities write real data (only `test` itself is kept
+   from writing, `is_test_user`), so they must not be used in production.
 
 ## Implementation (step 4, `log` mode)
 
 | piece | where |
 |---|---|
 | caller policy, credential check, decision, log record | `agent-service/src/caller_auth.py` (`CALLER_POLICIES`, `decide`, `CallerAuthMiddleware`, a pure ASGI middleware, so streaming passes through untouched) |
-| identity used by `/webhook` and `/user-profile` | `caller_auth.resolve_for_scope`: a verified principal wins over the body/query value, and a conflict is logged as `body_user_id_ignored` / `query_user_id_ignored`. Without one, the existing behaviour is kept (log mode) |
+| identity used by `/webhook` and `/user-profile` | `caller_auth.resolve_for_scope`: only a verified principal selects the identity. A body `userId` / query `user_id` is never authority: with a verified principal a differing value is recorded as `body_user_id_ignored` / `query_user_id_ignored`; without one the request is served as `test` and any other claim is recorded as `body_user_id_unverified` / `query_user_id_unverified` |
 | chat-ui | `src/lib/agent-service-auth.ts`: `Authorization: Bearer $AGENT_SERVICE_TOKEN`, and `X-Amy-Principal` = the step 3 verified principal, on `/webhook` and `/user-profile`. Every other agent-service call gets the credential only |
 | skills-mcp | `src/lib/growth-client.ts` `agentServiceHeaders(config)` on all 12 `/growth/*` calls and `growth-research-request.ts`. No principal |
 | dev-harness scripts | `chat.mjs` (principal = its `--user`, default `test`), `eval-harness`, `regression-suite`, `lookup-questions-test{,-2}` (principal `test`) |
@@ -113,12 +107,16 @@ environment edit, the same rule memory-engine follows.
   - `disabled_caller`;
   - `route_not_allowed`;
   - `principal_not_allowed`, `principal_missing` and `principal_without_credential`;
-  - `body_user_id_ignored` and `query_user_id_ignored`.
+  - `body_user_id_ignored` and `query_user_id_ignored` (verified principal used);
+  - `body_user_id_unverified` and `query_user_id_unverified` (test identity used).
 - **Blocking:** in `log` mode nothing is blocked except a disabled caller (discord-bot, refused in every mode, §3.7.4). `enforce` (401 for credential failures, 403 for policy failures) is implemented and unit-tested, and is not enabled anywhere.
 - **No secrets in the log:**
   - credentials are never logged, only the matched caller's name;
   - identities appear as `owner`, `test:<id>` or `other#<sha256 prefix>`, never as a raw unknown ID;
   - config warnings name the caller, never the secret.
+
+**Deploy consequence:** chat-ui's caller credential must be configured in
+the same deployment, or the owner's own turns run as `test`.
 
 **Unchanged:**
 - retry and safety-net behaviour (the middleware runs before the handler and never touches the stream);

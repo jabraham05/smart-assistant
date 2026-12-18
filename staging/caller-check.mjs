@@ -121,5 +121,29 @@ await turnOk("V7 body userId conflicts with the verified principal", await direc
 expect({ name: "V7", match: { ua: "step4-V7" }, want: { caller: "chat-ui", violations: [], principal: "owner", action: "allowed" }, source: "self" });
 expect({ name: "V7b", match: { violations: ["body_user_id_ignored"] }, want: { caller: "chat-ui", claim: "test:eval-other", principal: "owner", action: "verified principal used" } });
 
+// ---- identity claims without a verified principal (PR #145 revision) ------
+// Served in log mode, but run as the test identity: the owner claimed in the
+// body userId / query user_id is recorded (privacy-safe), never used.
+const claims = [
+  ["I1", "unauthenticated body userId=owner", {}, ["missing_credential"], "-"],
+  ["I2", "dev-harness (valid token) body userId=owner", { token: T.dev }, ["principal_missing"], "dev-harness"],
+  ["I3", "chat-ui without a principal, body userId=owner", { token: T.chat }, ["principal_missing"], "chat-ui"],
+  ["I4", "chat-ui with a disallowed principal, body userId=owner", { token: T.chat, principal: "someone-else" }, ["principal_not_allowed"], "chat-ui"],
+];
+for (const [name, label, opts, violations, caller] of claims) {
+  await turnOk(`${name} ${label}`, await direct(name, "/webhook", { ...opts, body: turn({ userId: OWNER }) }));
+  expect({ name, match: { ua: `step4-${name}` }, want: { caller, violations, principal: "none", action: "allowed (log only)" }, source: "self" });
+}
+expect({ name: "I1-I4 body claims", match: { violations: ["body_user_id_unverified"] }, count: 4, want: { claim: "owner", principal: "none", used: "test:test", action: "test default used" } });
+for (const [name, label, opts, violations, caller] of [
+  ["I5", "unauthenticated /user-profile?user_id=owner", {}, ["missing_credential"], "-"],
+  ["I6", "chat-ui without a principal, /user-profile?user_id=owner", { token: T.chat }, ["principal_missing"], "chat-ui"],
+]) {
+  const r = await direct(name, `/user-profile?user_id=${encodeURIComponent(OWNER)}`, opts);
+  if (r.status === 200) pass(`${name} ${label}: http 200, not blocked`); else fail(`${name} ${label}: http ${r.status}`);
+  expect({ name, match: { ua: `step4-${name}` }, want: { caller, violations, principal: "none", action: "allowed (log only)" }, source: "self" });
+}
+expect({ name: "I5-I6 query claims", match: { violations: ["query_user_id_unverified"] }, count: 2, want: { claim: "owner", principal: "none", used: "test:test", action: "test default used" } });
+
 console.log(failed ? `caller-check: ${failed} FAILED` : "caller-check: all requests served (log mode blocked nothing)");
 process.exit(failed ? 1 : 0);

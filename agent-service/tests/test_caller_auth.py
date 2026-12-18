@@ -157,11 +157,14 @@ def test_resolve_prefers_verified_principal_and_logs_override(caplog):
     assert "body_user_id_ignored" in caplog.text and "someone-else" not in caplog.text
 
 
-def test_resolve_keeps_existing_behaviour_without_principal():
+def test_resolve_never_trusts_the_request_without_a_principal(caplog):
+    caplog.set_level(logging.INFO)
     s = settings()
     d = ca.decide(s, "POST", "/webhook", None, OWNER)
-    assert ca.resolve_user_id(s, d, OWNER, "test", "body") == OWNER  # log mode: unchanged, but recorded
+    assert ca.resolve_user_id(s, d, OWNER, "test", "body") == "test"  # served, as the test identity
+    assert "body_user_id_unverified" in caplog.text
     assert ca.resolve_user_id(s, d, None, "test", "body") == "test"
+    assert ca.resolve_user_id(s, None, OWNER, "test", "query") == "test"
 
 
 def test_describe_identity_never_logs_raw_unknown_ids():
@@ -212,7 +215,7 @@ async def test_log_mode_passes_all_traffic_and_records_it(caplog):
     cases = [
         ({"authorization": bearer(CHAT), "x-amy-principal": OWNER}, {"userId": "spoof"}, OWNER, [], "chat-ui"),
         ({"authorization": bearer(DEV), "x-amy-principal": "test"}, {}, "test", [], "dev-harness"),
-        ({}, {"userId": "legacy"}, "legacy", ["missing_credential"], "-"),
+        ({}, {"userId": "legacy"}, "test", ["missing_credential"], "-"),
         ({"authorization": bearer("w" * 40), "x-amy-principal": OWNER}, {}, "test", ["invalid_credential", "principal_without_credential"], "-"),
         ({"authorization": bearer(DEV), "x-amy-principal": OWNER}, {}, "test", ["principal_not_allowed"], "dev-harness"),
     ]

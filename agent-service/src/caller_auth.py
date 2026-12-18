@@ -12,7 +12,8 @@ caller credential counts for nothing.
 AGENT_SERVICE_AUTH:
 - "log" (the default, and the only mode step 4 deploys): every decision is
   logged; nothing is blocked except a disabled caller (discord-bot, ID-T9).
-  Requests without a verified principal keep their existing behaviour.
+  A request without a verified principal is still served, but always as the
+  safe test identity: a body userId / query user_id is never authority.
 - "enforce" (rollout step 6, separately approved): violations are refused.
 
 Credentials never appear in logs: only the caller NAME of a matched token,
@@ -227,12 +228,15 @@ def log_decision(settings: AuthSettings, d: Decision, method: str, path: str, so
     (logger.warning if d.violations else logger.info)(line)
 
 
-def log_identity_override(settings: AuthSettings, d: Decision, where: str, claimed: str) -> None:
+def log_identity_claim(settings: AuthSettings, d: Decision | None, violation: str, claimed: str, used: str, action: str) -> None:
+    """Record a body/query identity claim that was NOT used, privacy-safe
+    (owner / test:<id> / other#<hash>, never a raw unknown ID)."""
     logger.warning(
         "caller_auth " + json.dumps({
-            "mode": settings.mode, "outcome": "violation", "violations": [f"{where}_user_id_ignored"],
-            "caller": d.caller or "-", "claim": describe_identity(settings, claimed),
-            "principal": describe_identity(settings, d.principal), "action": "verified principal used",
+            "mode": settings.mode, "outcome": "violation", "violations": [violation],
+            "caller": (d.caller if d else None) or "-", "claim": describe_identity(settings, claimed),
+            "principal": describe_identity(settings, d.principal if d else None),
+            "used": describe_identity(settings, used), "action": action,
         }, separators=(",", ":"))
     )
 
@@ -240,17 +244,22 @@ def log_identity_override(settings: AuthSettings, d: Decision, where: str, claim
 def resolve_user_id(settings: AuthSettings, d: Decision | None, claimed: str | None, default: str, where: str) -> str:
     """The identity a user-scoped handler acts for.
 
-    A verified principal always wins over a body/query value (a differing one
-    is logged). Without one, log mode keeps the existing behaviour (the
-    request's value, else the safe test default); the middleware has already
-    recorded the violation. Under enforce, such requests never reach here.
+    Only a verified principal (an authenticated caller asserting an identity
+    its policy allows) can select an identity. A body userId / query user_id
+    is never authority: with a verified principal it is ignored (a differing
+    one is recorded as {where}_user_id_ignored); without one the request is
+    served as the safe test default and any other claim is recorded as
+    {where}_user_id_unverified. Under enforce, user-scoped requests without a
+    verified principal are refused before reaching here.
     """
     claimed = (claimed or "").strip() or None
     if d is not None and d.principal:
         if claimed and claimed != d.principal:
-            log_identity_override(settings, d, where, claimed)
+            log_identity_claim(settings, d, f"{where}_user_id_ignored", claimed, d.principal, "verified principal used")
         return d.principal
-    return claimed or default
+    if claimed and claimed != default:
+        log_identity_claim(settings, d, f"{where}_user_id_unverified", claimed, default, "test default used")
+    return default
 
 
 def resolve_for_scope(scope: dict, claimed: str | None, default: str, where: str) -> str:
@@ -258,8 +267,8 @@ def resolve_for_scope(scope: dict, claimed: str | None, default: str, where: str
     state = scope.get("state") or {}
     settings = state.get("caller_auth_settings")
     decision = state.get("caller_auth")
-    if settings is None:  # app built without the middleware (unit tests of other modules)
-        return (claimed or "").strip() or default
+    if settings is None:  # app built without the middleware: no verified principal exists
+        return default
     return resolve_user_id(settings, decision, claimed, default, where)
 
 

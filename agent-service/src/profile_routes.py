@@ -26,7 +26,8 @@ def build_router(config: Config) -> APIRouter:
 
     @router.get("/user-profile")
     async def get_user_profile(request: Request, user_id: str = TEST_USER_ID):
-        # ID-0 step 4: the caller-verified principal wins over the query param.
+        # ID-0 step 4: only the caller-verified principal selects the profile;
+        # the query param is never authority (unverified => test identity).
         user_id = caller_auth.resolve_for_scope(request.scope, request.query_params.get("user_id"), TEST_USER_ID, "query")
         user_card = await honcho_client.get_user_card(config, user_id)
         user_card_for_amy = await honcho_client.get_user_card_for_amy(config, user_id)

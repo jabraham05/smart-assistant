@@ -401,9 +401,10 @@ async def webhook(request: Request):
     # (see config.is_test_user) - defaults to the safe test identity so a
     # caller that forgets this field (including a stray curl/manual test)
     # can never accidentally write into a real identity's data.
-    # ID-0 step 4: a caller-verified principal (X-Amy-Principal from an
-    # authenticated caller, within its policy) wins over the body's userId.
-    # Without one (log mode, unmigrated caller) the existing behaviour stays.
+    # ID-0 step 4: only a caller-verified principal (X-Amy-Principal from an
+    # authenticated caller, within its policy) selects the identity. The
+    # body's userId is never authority: without a verified principal the
+    # turn runs as the safe test identity (and the claim is recorded).
     user_id = caller_auth.resolve_for_scope(request.scope, body.get("userId"), TEST_USER_ID, "body")
     if not chat_input or not session_id:
         return {"error": "chatInput and sessionId are required"}, 400
