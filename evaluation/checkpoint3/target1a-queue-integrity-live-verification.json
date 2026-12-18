@@ -1,0 +1,28 @@
+{
+  "fix": "PR #135, merged and deployed at c58584dc; deployed build confirmed to contain BRIEF_SUBJECT_PATTERN in /app/dist/db.js",
+  "date": "2026-12-15",
+  "pre_deploy_sql_check_against_live_queue": [
+    {"case": "dark-matter planner brief", "expected": "no match", "result": "overlap 0 with #190 and #191"},
+    {"case": "same-subject quantum brief", "expected": "dedupe to #191", "result": "overlap 6 with #191"},
+    {"case": "plain Porsche topic", "expected": "dedupe to #190", "result": "overlap 8 with #190"},
+    {"case": "unrelated plain topic", "expected": "no match", "result": "overlap 0"}
+  ],
+  "live_endpoint_controls": [
+    {"case": "same-subject quantum brief POST /research-queue", "expected": "no insert, existingQueueId 191", "result": "200 queued=false, overlaps already-queued #191"},
+    {"case": "plain Porsche topic POST /research-queue", "expected": "no insert, existingQueueId 190", "result": "200 queued=false, existingQueueId 190"}
+  ],
+  "end_to_end": {
+    "chat_request": "Submit a research request about the acoustics of Neolithic chambered cairns.",
+    "session_id": "cp3t1a-e2e-620d34",
+    "chain": [
+      "growth_observations #480 (explicit_research_request)",
+      "opportunity #281 -> proposal #45 auto-approved (tier1)",
+      "learning plan #20: first planner attempt hit httpx.ReadTimeout after 150s (Ollama busy with the chat reply) -> abandoned",
+      "Growth's existing retry_pending_knowledge_research run once by hand (normally nightly); only plan #20 was eligible",
+      "planner brief enqueued -> research_queue #192 (pending, trigger_source growth_opportunity:281)",
+      "learning plan #20 -> complete"
+    ],
+    "counterfactual": {"old_full_text_overlap_192_vs_191": 18, "new_subject_line_overlap_192_vs_191": 0}
+  },
+  "chat_reply_out_of_scope_1B": "I'm starting that now, sir - submitting to search into Neolithic chambered cairns ... (claims research started; request was only recorded at that point)"
+}
