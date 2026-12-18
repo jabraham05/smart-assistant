@@ -19,6 +19,10 @@
 #                                    ID-0 step 3 evidence, from an empty state: staging Postgres with
 #                                    the auth database, the staging-built chat-ui, a webhook-echo
 #                                    stand-in for agent-service; ID-T1/T12..T18 over HTTP, then down
+#   bash scripts/staging.sh id0-step4
+#                                    ID-0 step 4 evidence, from an empty state: the real agent-service
+#                                    in caller-auth log mode behind the real chat-ui and dev-harness;
+#                                    legitimate traffic unblocked, every violation recorded, no leaks
 #
 # Never reads the production .env. Production credentials are compared only
 # by value against running production containers, and never printed.
@@ -41,8 +45,9 @@ init_env() {
     # Older env files predate ID-0 step 3: add its two staging-only secrets.
     py - "$ENVF" <<'PY'
 import secrets, sys
+CALLER_TOKENS = ("STAGING_AGENT_TOKEN_CHAT_UI", "STAGING_AGENT_TOKEN_DEV_HARNESS", "STAGING_AGENT_TOKEN_SKILLS_MCP", "STAGING_AGENT_TOKEN_UNKNOWN")
 p = sys.argv[1]; text = open(p, encoding="utf-8").read()
-add = "".join(f"{k}={secrets.token_hex(24)}\n" for k in ("STAGING_AUTH_PASSWORD", "STAGING_AUTH_DB_PASSWORD") if f"\n{k}=" not in "\n" + text)
+add = "".join(f"{k}={secrets.token_hex(24)}\n" for k in ("STAGING_AUTH_PASSWORD", "STAGING_AUTH_DB_PASSWORD", *CALLER_TOKENS) if f"\n{k}=" not in "\n" + text)
 if add: open(p, "a", newline="\n").write(add)
 PY
     return 0
@@ -58,7 +63,8 @@ open(sys.argv[1], "w", newline="\n").write(
     "STAGING_ACTING_USERS=eval-u1,eval-u2\n"
     "STAGING_EMBEDDING_MODEL=nomic-embed-text\n"
     f"STAGING_AUTH_PASSWORD={secrets.token_hex(24)}\n"
-    f"STAGING_AUTH_DB_PASSWORD={secrets.token_hex(24)}\n")
+    f"STAGING_AUTH_DB_PASSWORD={secrets.token_hex(24)}\n"
+    + "".join(f"STAGING_AGENT_TOKEN_{k}={secrets.token_hex(24)}\n" for k in ("CHAT_UI", "DEV_HARNESS", "SKILLS_MCP", "UNKNOWN")))
 PY
   say "generated $ENVF (staging-only credentials)"
 }
@@ -417,8 +423,100 @@ cmd_id0_step3() {
   return $rc
 }
 
+# ---- ID-0 step 4: agent-service caller auth, log mode (docs/memory-wp-id-0-step4-callers.md) ----
+cmd_id0_step4_checks() {
+  local rc=0 out invalid chatip selfip
+  say "pulling the small staging chat model into staging's own volume (egress network only)"
+  dc --profile pull run --rm ollama-pull-chat
+  say "building agent-service, dev-harness and chat-ui from this checkout"
+  dc --profile agent build agent-service dev-harness || return 1
+  dc --profile auth build chat-ui || return 1
+  dc --profile agent up -d --no-deps redis agent-service
+  # chat-ui talks to the REAL agent-service in this run (step 3 used webhook-echo).
+  STAGING_CHATUI_AGENT_BASE=http://agent-service:3010 dc --profile auth up -d --no-deps chat-ui
+  local up=0
+  for _ in $(seq 1 60); do
+    if harness -e 'fetch("http://agent-service:3010/docs").then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))' >/dev/null 2>&1; then up=1; break; fi
+    sleep 2
+  done
+  [ $up -eq 1 ] || { echo "FAIL  agent-service never came up"; dc logs --tail 40 agent-service >&2; return 1; }
+  wait_chat_ui || return 1
+
+  say "C4-T1: agent-service starts in log mode with one credential per caller; the unknown caller is ignored"
+  dc logs --no-color --no-log-prefix agent-service > "$TMP/agent.log" 2>&1
+  if grep -q "caller_auth mode=log callers=chat-ui,dev-harness,skills-mcp owner=set test_identities=allowed" "$TMP/agent.log"; then echo "PASS  startup: mode=log, callers=chat-ui,dev-harness,skills-mcp"
+  else echo "FAIL  startup line missing: $(grep 'caller_auth mode' "$TMP/agent.log")"; rc=1; fi
+  if grep -q "ignoring a token for unknown caller 'pi-display'" "$TMP/agent.log"; then echo "PASS  startup: the token for 'pi-display' (no policy) is ignored"
+  else echo "FAIL  no warning for the unknown caller"; rc=1; fi
+
+  say "C4-T2: legitimate dev-harness traffic is not blocked (chat.mjs and the raw stream)"
+  if out="$(harness chat.mjs "Reply with the word ready." 2>&1)" && [ -n "$(printf '%s' "$out" | tr -d '[:space:]')" ]; then echo "PASS  chat.mjs: streamed a reply"
+  else echo "FAIL  chat.mjs: $(printf '%s' "$out" | tail -3)"; rc=1; fi
+  if out="$(harness --input-type=module - < "$DIR/stream-check.mjs" 2>&1)"; then echo "PASS  raw stream as dev-harness: $out"
+  else echo "FAIL  raw stream: $out"; rc=1; fi
+
+  say "C4-T3: chat-ui and skills-mcp traffic is not blocked; every violation class is served in log mode"
+  invalid="$(py -c 'import secrets; print(secrets.token_hex(24))')"
+  out="$(dc --profile agent run --rm -T -e TOKEN_INVALID="$invalid" caller-check --input-type=module - < "$DIR/caller-check.mjs" 2>&1)" || rc=1
+  printf '%s\n' "$out" | grep -E '^(PASS|FAIL|caller-check)' || true
+  printf '%s\n' "$out" | sed -n 's/^EXPECT //p' > "$TMP/expect.jsonl"
+  selfip="$(printf '%s\n' "$out" | sed -n 's/^SELF //p' | py -c 'import json,sys; print(json.load(sys.stdin)["ip"])')"
+  chatip="$(docker inspect ${PROJECT}-chat-ui-1 --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}')"
+  # The two dev-harness requests above (UA "node", like chat-ui's).
+  printf '%s\n' '{"name":"D1","match":{"caller":"dev-harness","route":"POST /webhook","ua":"node"},"count":2,"want":{"violations":[],"claim":"test:test","principal":"test:test","action":"allowed"}}' >> "$TMP/expect.jsonl"
+  py -c 'import json,sys; print(json.dumps({"self":sys.argv[1],"chat-ui":sys.argv[2]}))' "$selfip" "$chatip" > "$TMP/ips.json"
+
+  say "C4-T4: agent-service recorded every request accurately, and nothing else"
+  dc logs --no-color --no-log-prefix agent-service > "$TMP/agent.log" 2>&1
+  py "$DIR/caller_records.py" "$TMP/agent.log" "$TMP/expect.jsonl" "$TMP/ips.json" || rc=1
+  echo "      records by outcome: $(grep -o '"violations":\[[^]]*\]' "$TMP/agent.log" | sort | uniq -c | awk '{printf "%s %s; ", $1, $2}')"
+
+  say "C4-T5: no credential, password or spoofed identity leaks into any log"
+  dc --profile auth logs --no-color chat-ui > "$TMP/chatui.log" 2>&1
+  printf '%s\n' "$out" > "$TMP/check.out"
+  local f k leak
+  for f in agent.log chatui.log check.out; do
+    leak=""
+    for k in STAGING_AGENT_TOKEN_CHAT_UI STAGING_AGENT_TOKEN_DEV_HARNESS STAGING_AGENT_TOKEN_SKILLS_MCP STAGING_AGENT_TOKEN_UNKNOWN STAGING_AUTH_PASSWORD; do
+      grep -qF "$(envv $k)" "$TMP/$f" && leak="$leak $k"
+    done
+    grep -qF "$invalid" "$TMP/$f" && leak="$leak invalid-token"
+    grep -qE 'amy_[sd]_[A-Za-z0-9_-]{20}' "$TMP/$f" && leak="$leak device-credential"
+    if [ -n "$leak" ]; then echo "FAIL  $f contains:$leak"; rc=1
+    else echo "PASS  $f: none of the 4 caller tokens, the invalid token, the login password or a device credential ($(wc -l < "$TMP/$f") lines)"; fi
+  done
+  if grep -qF "someone-else" "$TMP/agent.log"; then echo "FAIL  agent.log contains a raw non-owner identity"; rc=1
+  else echo "PASS  agent.log: unknown identities appear only as other#<hash>"; fi
+  if grep -qF "intruder" "$TMP/agent.log"; then echo "FAIL  the client's spoofed identity reached agent-service"; rc=1
+  else echo "PASS  the client's spoofed userId / X-Amy-Principal never reached agent-service"; fi
+
+  say "STG-T2: staging configuration and runtime isolation with the step 4 services"
+  dc --profile pull --profile seed --profile agent --profile auth config --format json > "$TMP/config.json"
+  docker inspect $(docker ps -q --filter label=com.docker.compose.project=assistant) > "$TMP/prod.json" 2>/dev/null || echo "[]" > "$TMP/prod.json"
+  py "$DIR/checks.py" config "$TMP/config.json" "$ENVF" "$TMP/prod.json" || rc=1
+  docker inspect $(docker ps -aq --filter label=com.docker.compose.project=$PROJECT) > "$TMP/staging.json"
+  docker network inspect ${PROJECT}_staging-net > "$TMP/nets.json"
+  py "$DIR/checks.py" runtime "$TMP/staging.json" "$TMP/nets.json" || rc=1
+  local targets; targets="$(py "$DIR/checks.py" targets "$TMP/prod.json" "$TMP/staging.json")"
+  targets="$(py -c 'import json,sys; t=json.loads(sys.argv[1]); t["mustConnect"]=[{"label":"staging postgres","host":"postgres","port":5432},{"label":"staging chat-ui","host":"chat-ui","port":3000},{"label":"staging agent-service","host":"agent-service","port":3010}]; print(json.dumps(t))' "$targets")"
+  dc --profile agent run --rm -T -e ISOLATION_TARGETS="$targets" caller-check --input-type=module - < "$DIR/isolation-check.mjs" || rc=1
+  return $rc
+}
+
+cmd_id0_step4() {
+  if [ -n "$(docker ps -aq --filter label=com.docker.compose.project=$PROJECT)" ] || [ -n "$(docker volume ls -q --filter label=com.docker.compose.project=$PROJECT)" ]; then
+    echo "staging is not empty; run 'down' first (id0-step4 starts from an empty state)" >&2; exit 1
+  fi
+  local rc=0
+  cmd_up || rc=1
+  [ $rc -eq 0 ] && { cmd_id0_step4_checks || rc=1; }
+  cmd_down || rc=1
+  if [ $rc -eq 0 ]; then say "id0-step4: C4-T1..T5 and STG-T1/T2/T4 PASSED"; else say "id0-step4: FAILED"; fi
+  return $rc
+}
+
 case "${1:-}" in
   up) cmd_up ;; seed) cmd_seed ;; verify) cmd_verify ;; down) cmd_down ;; selftest) cmd_selftest ;;
-  id0-step1) cmd_id0_step1 ;; id0-step2) cmd_id0_step2 ;; id0-step3) cmd_id0_step3 ;;
-  *) sed -n '2,22p' "$0"; exit 2 ;;
+  id0-step1) cmd_id0_step1 ;; id0-step2) cmd_id0_step2 ;; id0-step3) cmd_id0_step3 ;; id0-step4) cmd_id0_step4 ;;
+  *) sed -n '2,26p' "$0"; exit 2 ;;
 esac

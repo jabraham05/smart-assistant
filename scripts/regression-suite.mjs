@@ -39,7 +39,7 @@ async function runFixture(message) {
   const sessionId = `regression-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const res = await fetch(webhookUrl, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "X-Amy-Principal": "test", ...(process.env.AGENT_SERVICE_TOKEN ? { Authorization: `Bearer ${process.env.AGENT_SERVICE_TOKEN}` } : {}) },
     body: JSON.stringify({ chatInput: message, sessionId }),
   });
   const text = await res.text();

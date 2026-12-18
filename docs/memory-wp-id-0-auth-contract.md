@@ -8,6 +8,12 @@ seven required changes (§3.7, §4, §5, §8). Revision 3 records:
 - decision 9, the gate before enforcement (§5 step 6);
 - the implementation deviations you accepted (§8.3).
 
+Revision 4 (2026-12-18, with step 4, PR #145) adds:
+- decision 10, skills-mcp is an approved caller (§3.2);
+- decision 11, test identities stay off in production (§3.2, §8.1);
+- §3.2 "As built (step 4)": without a verified principal a request is served
+  as the test identity, never as a body or query identity.
+
 This document changes no code itself. It implements D1 (`docs/memory-programme-scope.md`):
 - one immutable owner ID, resolved by the backend;
 - clients can't choose user IDs;
@@ -93,8 +99,8 @@ sends its device name.
 
 - agent-service accepts `/webhook` and every user-scoped route **only from
   authenticated internal callers.**
-  - `AGENT_SERVICE_TOKENS="chat-ui:<secret>,dev-harness:<secret>"`, the
-    same shape and parsing as memory-engine's `MEMORY_API_TOKENS`.
+  - `AGENT_SERVICE_TOKENS="chat-ui:<secret>,dev-harness:<secret>,skills-mcp:<secret>"`,
+    the same shape and parsing as memory-engine's `MEMORY_API_TOKENS`.
     **No `discord-bot` entry** while Discord is disabled (§3.7.4).
   - Empty means every request is refused (503), never open.
 - The caller asserts the principal in a header, `X-Amy-Principal`, which
@@ -105,7 +111,32 @@ sends its device name.
 | `chat-ui` | `AMY_OWNER_ID` | from the verified credential's principal (§3.1); never from the body |
 | `discord-bot` | **nothing: disabled for the initial rollout** (decision 5, §3.7.4) | any request presenting a `discord-bot` caller is refused. agent-service won't start if a `discord-bot` token is configured while `AMY_DISCORD_ENABLED` is unset |
 | `dev-harness` | test identities only, never `AMY_OWNER_ID` | the developer scripts (§1a), running inside the Docker network (§3.7.7) |
-| test identities (`test`, `eval-*`) | only when `AMY_ALLOW_TEST_IDENTITIES=1` | off in production; on in staging and evaluation |
+| `skills-mcp` (decision 10) | **nothing**: no principal assertion | its Growth tools call `/growth/*` only, which isn't user-scoped; any other route is a policy violation |
+| test identities (`test`, `eval-*`) | only when `AMY_ALLOW_TEST_IDENTITIES=1` | **off in production** (decision 11); on in isolated staging and evaluation only |
+
+**Test identities in production (decision 11).** `AMY_ALLOW_TEST_IDENTITIES`
+stays off in production. The developer and evaluation scripts (dev-harness:
+`chat.mjs`, `eval-harness`, `regression-suite`, `lookup-questions-test*`) run
+only against isolated staging (WP-STG) or an evaluation environment, never
+against production. Only the identity `test` itself is kept from writing
+(`is_test_user`); **`eval-*` identities write real data** (memory, Growth,
+Honcho) like any other identity, so they must not be used in production.
+
+**As built (step 4, PR #145).**
+- The policy table is code (`agent-service/src/caller_auth.py`,
+  `CALLER_POLICIES`), not configuration: chat-ui (all routes), dev-harness
+  (`/webhook`), skills-mcp (`/growth/*`), discord-bot (disabled).
+- Only a verified principal (an authenticated caller asserting an identity
+  its policy allows) selects the identity of `/webhook` and `/user-profile`.
+  A body `userId` or query `user_id` is never authority: with a verified
+  principal it is ignored; without one, `log` mode serves the request as the
+  test identity `test`. Either way the claim is recorded privacy-safe
+  (`owner`, `test:<id>` or `other#<hash>`).
+- **Deploy consequence:** chat-ui's caller credential must be configured in
+  the same deployment as this change, or the owner's own turns run as `test`.
+- An empty `AGENT_SERVICE_TOKENS` in `log` mode serves every request (and
+  records each as `missing_credential`); `enforce` refuses to start without a
+  token and an owner ID, rather than answering 503.
 
 - agent-service passes the principal to memory-engine as `X-Amy-User-Id`.
   `MEMORY_ACTING_USERS` is exactly `AMY_OWNER_ID`, plus the test identities
@@ -462,6 +493,8 @@ That last item supersedes the loopback recommendation of 1a86be4f.
 |---|---|---|---|
 | 8 | `AMY_OWNER_ID=user`, the existing Honcho peer that holds the owner's history. No migration; `admin` kept as an archive. Supersedes decision 4's migration | 2026-12-17 | §2, §3.5, §5 step 7 |
 | 9 | production enforcement (step 6) is not authorized until the iOS migration (step 5) and the caller inventory are complete; it needs its own approval after both | 2026-12-17 | §5 step 6 |
+| 10 | skills-mcp is an approved caller of agent-service, restricted to `/growth/*`, with no principal assertion (found by the step 4 caller inventory, `docs/memory-wp-id-0-step4-callers.md`) | 2026-12-18 | §3.2 |
+| 11 | `AMY_ALLOW_TEST_IDENTITIES` stays off in production. Developer and evaluation scripts run only against isolated staging or evaluation. `eval-*` identities can write real data and must not be used in production | 2026-12-18 | §3.2 |
 
 ### 8.2 Implementation record
 

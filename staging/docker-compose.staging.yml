@@ -153,6 +153,13 @@ services:
       CHAT_DB_SCHEMA: public
       REDIS_HOST: redis
       MEMORY_ENGINE_URL: http://memory-engine:3007
+      # ID-0 step 4: caller auth in log mode, staging-only credentials. The
+      # pi-display entry is deliberately a caller with no policy: it must be
+      # ignored at startup and its token treated as invalid (unknown caller).
+      AGENT_SERVICE_TOKENS: chat-ui:${STAGING_AGENT_TOKEN_CHAT_UI:-},dev-harness:${STAGING_AGENT_TOKEN_DEV_HARNESS:-},skills-mcp:${STAGING_AGENT_TOKEN_SKILLS_MCP:-},pi-display:${STAGING_AGENT_TOKEN_UNKNOWN:-}
+      AGENT_SERVICE_AUTH: log
+      AMY_OWNER_ID: staging-owner
+      AMY_ALLOW_TEST_IDENTITIES: "1"
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_started }
@@ -168,6 +175,7 @@ services:
     image: amy-staging-dev-harness
     environment:
       AGENT_URL: http://agent-service:3010/webhook
+      AGENT_SERVICE_TOKEN: ${STAGING_AGENT_TOKEN_DEV_HARNESS:-}
     networks: [staging-net]
 
   # ---- ID-0 step 3 (profile "auth"): chat-ui as the identity provider ----
@@ -183,8 +191,11 @@ services:
     environment:
       # agent-service and its profile endpoint are replaced by webhook-echo,
       # which records what chat-ui forwards (ID-T1).
-      N8N_WEBHOOK_URL: http://webhook-echo:3010/webhook
-      AGENT_SERVICE_URL: http://webhook-echo:3010
+      # ID-0 step 4 points these at the real agent-service instead
+      # (STAGING_CHATUI_AGENT_BASE, set only by staging.sh id0-step4).
+      N8N_WEBHOOK_URL: ${STAGING_CHATUI_AGENT_BASE:-http://webhook-echo:3010}/webhook
+      AGENT_SERVICE_URL: ${STAGING_CHATUI_AGENT_BASE:-http://webhook-echo:3010}
+      AGENT_SERVICE_TOKEN: ${STAGING_AGENT_TOKEN_CHAT_UI:-}
       AMY_AUTH_PASSWORD: ${STAGING_AUTH_PASSWORD:?}
       AMY_OWNER_ID: staging-owner
       AMY_PUBLIC_ORIGINS: http://chat-ui:3000
@@ -220,4 +231,22 @@ services:
       BASE: http://chat-ui:3000
       ECHO: http://webhook-echo:3010
       STAGING_AUTH_PASSWORD: ${STAGING_AUTH_PASSWORD:?}
+    networks: [staging-net]
+
+  # ID-0 step 4: the caller-auth probe (staging/caller-check.mjs, piped on
+  # stdin). Holds the staging caller tokens so it can play each caller and
+  # each violation; staging-only values, never printed.
+  caller-check:
+    profiles: ["agent"]
+    image: node:22-alpine
+    entrypoint: ["node"]
+    environment:
+      BASE: http://chat-ui:3000
+      AGENT: http://agent-service:3010
+      OWNER: staging-owner
+      STAGING_AUTH_PASSWORD: ${STAGING_AUTH_PASSWORD:?}
+      TOKEN_CHAT_UI: ${STAGING_AGENT_TOKEN_CHAT_UI:-}
+      TOKEN_DEV_HARNESS: ${STAGING_AGENT_TOKEN_DEV_HARNESS:-}
+      TOKEN_SKILLS_MCP: ${STAGING_AGENT_TOKEN_SKILLS_MCP:-}
+      TOKEN_UNKNOWN_CALLER: ${STAGING_AGENT_TOKEN_UNKNOWN:-}
     networks: [staging-net]
