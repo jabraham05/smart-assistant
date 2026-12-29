@@ -45,6 +45,7 @@ from . import (
     knowledge_client,
     memory_client,
     profile_routes,
+    research_submission,
     response_blocks,
     session_memory,
 )
@@ -503,26 +504,22 @@ async def webhook(request: Request):
                     )
                 )
 
+            submission_state: research_submission.SubmissionState | None = None
             if turn_output.defer_to_growth:
                 # Direct call into Growth's own acceptance path, not a
-                # model-driven tool call - growth_research_request (the MCP
-                # tool/endpoint) still exists for other callers, but the
-                # chat turn no longer needs the model to correctly invoke a
-                # tool to get this far: the payload is built server-side
+                # model-driven tool call - the payload is built server-side
                 # from chat_input, so the user's original question can't be
-                # dropped by a mis-phrased tool-call argument. Independent
-                # of multi_turn - answering now and separately enqueuing
-                # research aren't mutually exclusive.
-                async def _defer_to_growth() -> None:
-                    opportunity_id = await growth_db.record_observation(
-                        config, user_id, "explicit_research_request", chat_input[:200],
-                        {"chatInput": chat_input, "injectedKnowledge": [k.content[:500] for k in relevant_knowledge_results]},
-                        session_id=session_id, category="knowledge", auto_promote=False,
-                    )
-                    if opportunity_id is not None:
-                        asyncio.create_task(growth_db.promote_observation_opportunity(config, opportunity_id))
-
-                asyncio.create_task(_defer_to_growth())
+                # dropped by a mis-phrased tool-call argument. Awaited (not
+                # backgrounded) so the reply can state only what was
+                # actually recorded; promotion and planning still run in
+                # the background.
+                submission_state = await research_submission.submit(
+                    config, user_id, chat_input,
+                    {"chatInput": chat_input, "injectedKnowledge": [k.content[:500] for k in relevant_knowledge_results]},
+                    session_id,
+                )
+                logger.info("research submission session=%s state=%s", session_id, submission_state.value)
+                system_prompt += research_submission.REPLY_RULE
 
             if turn_output.behavior_feedback:
                 asyncio.create_task(
@@ -1182,6 +1179,14 @@ async def webhook(request: Request):
                     # re-emit it explicitly or the client is left with
                     # nothing for the rest of the turn.
                     yield emit("item", final_text)
+
+            # After every retry above has settled, so no retry can drop it;
+            # before the tone backstop, which re-emits final_text whole.
+            submission_ack = research_submission.acknowledgment(submission_state) if submission_state else None
+            if submission_ack:
+                separator = "\n\n" if final_text.strip() else ""
+                yield emit("item", separator + submission_ack)
+                final_text = final_text.rstrip() + separator + submission_ack
 
             # Deterministic tone backstop - runs after every retry above
             # (including the trailing-confirmation one) has settled, since
