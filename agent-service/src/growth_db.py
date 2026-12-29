@@ -372,6 +372,21 @@ async def promote_opportunity_to_proposal(config: Config, opportunity_id: int) -
         return None
 
 
+async def find_open_opportunity_id(config: Config, summary: str) -> int | None:
+    """The opportunity record_observation would attach `summary` to, if one
+    already exists - same title match and status filter it uses."""
+    title = summary.strip()[:200]
+    if not title:
+        return None
+    pool = await _get_pool(config)
+    return await pool.fetchval(
+        "SELECT id FROM growth_opportunities "
+        "WHERE lower(title) = lower($1) AND status NOT IN ('rejected', 'dormant') "
+        "ORDER BY id DESC LIMIT 1",
+        title,
+    )
+
+
 async def record_observation(
     config: Config,
     user_id: str,
